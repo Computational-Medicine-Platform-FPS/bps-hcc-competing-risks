@@ -27,12 +27,12 @@ stages:
     - set_population_params
     - outcome_generation_params
     outs:
-    - ${general_params.repo_data_folder}/validation/
+    - ${general_params.repo_data_folder}/population/
   set_history:
     cmd: pixi run python src/set_history.py
     deps:
     - src/set_history.py
-    - ${general_params.repo_data_folder}/validation/
+    - ${general_params.repo_data_folder}/population/
     params:
     - general_params.repo_data_folder
     - set_population_params.static_type_concept_ids

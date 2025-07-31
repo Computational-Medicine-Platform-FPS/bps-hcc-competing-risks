@@ -117,7 +117,7 @@ def main(params):
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
     input_dir = repo_data_folder / "raw/"
-    output_dir = repo_data_folder / "validation/"
+    output_dir = repo_data_folder / "population/"
     os.makedirs(output_dir, exist_ok=True)
 
     # -- Start TeeOutput ----------------------------------------------
