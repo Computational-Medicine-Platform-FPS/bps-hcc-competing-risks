@@ -186,3 +186,26 @@ stages:
       md5: db14eebbb148db7e2c3549f67b19f4a4.dir
       size: 1159910
       nfiles: 6
+  predict:
+    cmd: pixi run python src/predict.py
+    deps:
+    - path: ./data//train/
+      hash: md5
+      md5: db14eebbb148db7e2c3549f67b19f4a4.dir
+      size: 1159910
+      nfiles: 6
+    - path: src/predict.py
+      hash: md5
+      md5: b9cf23992bb27413bea43e648cbbcd8a
+      size: 3680
+    params:
+      params.yaml:
+        general_params.random_state: 42
+        general_params.repo_data_folder: ./data/
+        predict_params:
+    outs:
+    - path: ./data//predict
+      hash: md5
+      md5: 1309ccecd080707967fad8fadb245a2e.dir
+      size: 1262376
+      nfiles: 2
