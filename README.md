@@ -53,7 +53,7 @@ The pipeline can be summarized in the following diagram:
 
 ```mermaid
 flowchart TD
-        node1["retrieve_raw_dat<br><i>data/raw/</i>"]
+        node1["retrieve_raw_data<br><i>data/raw/</i>"]
         node2["set_population<br><i>data/population/</i>"]
         node3["set_history<br><i>data/history/</i>"]
         node4["featurize<br><i>data/features/</i>"]
