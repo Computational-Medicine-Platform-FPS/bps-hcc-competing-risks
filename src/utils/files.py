@@ -1,0 +1,95 @@
+"""This script contains functions that help with file management."""
+
+import os
+
+import pandas as pd
+import polars as pl
+import yaml
+
+
+def read_params(params_file: str = "./params.yaml") -> dict:
+    """Read a yaml file and return as a dict
+        Parameters
+    ----------
+    params_file: str
+        Path to params file. Defaults to params.yaml in current directory.
+
+    Returns:
+        params: dict
+        Python dictionary with parameters
+    """
+    with open(params_file, "r", encoding="utf-8") as config_file:
+        # Use safe_load to prevent arbitrary code execution
+        params = yaml.safe_load(config_file)
+    return params
+
+
+def read_raw_table(
+    omop_table_name: str, output_frame: str = "pandas"
+) -> pd.DataFrame | pl.DataFrame:
+    """Reads the omop table and returns a pandas dataframe with
+    its contents
+
+    Parameters
+    ----------
+    omop_table_name : str
+        Name of the requested OMOP table
+    output_frame : str, default pandas
+        Type of dataframe to return. Currently supports:
+        - pandas dataframe
+        - polars dataframe
+
+    Returns
+    -------
+    pd.DataFrame
+        Dataframe with the data contained in the OMOP table
+    """
+
+    params = read_params("./params.yaml")
+    repo_data_folder = params["general_params"]["repo_data_folder"]
+    repo_data_folder = os.path.abspath(repo_data_folder)
+    filename = f"{repo_data_folder}/raw/{omop_table_name.upper()}.parquet"
+    df = pl.read_parquet(filename)
+    if output_frame == "pandas":
+        return df.to_pandas()
+    elif output_frame == "polars":
+        return df
+    else:
+        raise ValueError("Requested output_frame not supported")
+
+
+def read_history_table(
+    omop_table_name: str, output_frame: str = "pandas"
+) -> pd.DataFrame | pl.DataFrame:
+    """Reads the omop table and returns a pandas dataframe with
+    its contents
+
+    Parameters
+    ----------
+    omop_table_name : str
+        Name of the requested OMOP table
+    output_frame : str, default pandas
+        Type of dataframe to return. Currently supports:
+        - pandas dataframe
+        - polars dataframe
+
+    Returns
+    -------
+    pd.DataFrame
+        Dataframe with the data contained in the OMOP table
+    """
+
+    params = read_params("./params.yaml")
+    repo_data_folder = params["general_params"]["repo_data_folder"]
+    repo_data_folder = os.path.abspath(repo_data_folder)
+    filename = f"{repo_data_folder}/history/{omop_table_name.upper()}.parquet"
+    df = pl.read_parquet(filename)
+    if output_frame == "pandas":
+        return df.to_pandas()
+    elif output_frame == "polars":
+        return df
+    else:
+        raise ValueError("Requested output_frame not supported")
+
+
+# %%

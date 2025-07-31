@@ -1,0 +1,11 @@
+fileignoreconfig:
+- filename: pixi.lock
+  checksum: ""
+  ignore_detectors: 
+    - filename
+    - filecontent
+- filename: dvc.lock
+  checksum: ""
+  ignore_detectors: 
+    - filename
+    - filecontent

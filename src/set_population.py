@@ -1,0 +1,254 @@
+"""
+This script applies the validation scheme defined in:
+
+    Yeh MCH, Wang YH, Yang HC, Bai KJ, Wang HH, Li YCJ
+    Artificial Intelligence–Based Prediction of Lung Cancer Risk Using Nonimaging Electronic Medical Records: Deep Learning Approach
+    J Med Internet Res 2021;23(8):e26256
+    https://doi.org/10.2196/26256
+
+The validation does the following:
+- It restricts the data to records occurring after a 'start_year' and before an 'end_year',
+defined in section validation_params in params.yaml
+- It generates a table, outcome.parquet, with columns:
+    - person_id: The id of the patient
+    - index_date: The date of the main diagnosis that we want to predict
+        - For patients with the diagnosis this date will be the actual diagnosis date.
+        - For patients without the diagnosis this date will be assigned at random.
+    - outcome: Bool indicating if the patient has the main diagnosis (1) or not (0).
+"""
+
+import argparse
+import os
+import pathlib
+import shutil
+import sys
+
+import pandas as pd
+import polars as pl
+
+from src.cohort_generation.genby_record_presence import genby_record_presence
+from src.utils.files import read_params, read_raw_table
+from src.utils.tables import (
+    get_date_columns,
+    getfilter_between_years,
+    getfilter_type_concept,
+)
+from src.utils.TeeOutput import TeeOutput, print_params
+
+
+def filter_population(
+    df: pd.DataFrame | pl.DataFrame,
+    start_year: str,
+    end_year: str,
+    static_type_concept_ids: list,
+    verbose: int = 0,
+) -> pl.DataFrame:
+    """Return a filtered dataframe.
+
+    Filters by starting and ending years, keeping records with
+    specified type_concept_ids.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        OMOP table to filter
+    start_year : str
+        Limiting starting year. i.e. All records starting before this will be removed
+    end_year : str
+        Limiting ending year. i.e. All records ending after this will be removed
+    static_type_concept_ids : list
+        List of *_type_concept_id codes that will be kept
+    verbose :  int
+        Verbosity level:
+        - 0 No messages
+        - 1 Print which columns are being used for start and end
+
+    Returns
+    -------
+    pd.Series
+        Series of bools indicating which records fulfil the conditions
+    """
+    # == PREPARATION ==================================================
+    # Convert to polars if needed
+    if isinstance(df, pd.DataFrame):
+        df = pl.from_pandas(df)
+
+    start_date_col, end_date_col = get_date_columns(df)
+    if verbose >= 1:
+        print(f"  Using: start = {start_date_col}, end = {end_date_col}")
+
+    # -- Define date condition
+    filter_start, filter_end = getfilter_between_years(df, start_year, end_year)
+
+    # -- Define the condition of protected records
+    filter_static_records = getfilter_type_concept(df, static_type_concept_ids)
+
+    # We want records that:
+    # - Happen before end_date end_date
+    # - Either:
+    #   - Happen after start_date
+    #   - Are static records
+    filtered_df = df.filter(filter_end & (filter_start | filter_static_records))
+
+    return filtered_df
+
+
+def main(params):
+
+    # -- Parameters ---------------------------------------------------
+    gen_params = params["general_params"]
+    validation_params = params["set_population_params"]
+    outcome_params = params["outcome_generation_params"]
+    positive_outcome = outcome_params["positive_outcome_params"]
+
+    # Some tables have dates, but they should not be restricted
+    ignored_tables = [
+        "PERSON",
+        "CONCEPT",
+        "CONCEPT_RELATIONSHIP",
+        "VOCABULARY",
+        "COHORT_DEFINITION",
+        "COHORT",
+        "CDM_SOURCE",
+        "OBSERVATION_PERIOD",
+    ]
+
+    # Create dirs
+    repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
+    input_dir = repo_data_folder / "raw/"
+    output_dir = repo_data_folder / "validation/"
+    os.makedirs(output_dir, exist_ok=True)
+
+    # -- Start TeeOutput ----------------------------------------------
+    original_stdout = sys.stdout
+    tee = TeeOutput(output_dir / "output.log")
+    sys.stdout = tee
+
+    # -- Print params info --------------------------------------------
+    print("Parameters used:", flush=True)
+    print(f" random_state: {gen_params['random_state']}")
+    for pname, pvalue in validation_params.items():
+        print_params(pname, pvalue)
+    for pname, pvalue in outcome_params.items():
+        print_params(pname, pvalue)
+
+    print("Ignored_tables are:", flush=True)
+    for table in ignored_tables:
+        print(f" {table}")
+
+    # -- Restrict to validation time range ----------------------------
+    # Iterate over OMOP tables and erase any records outside the validation range
+    print("Processing files...")
+
+    # Save dummy for visit and target tables
+    visit_table = None
+    target_table = None
+
+    # Iterate over files
+    for f in os.listdir(input_dir):
+        table_name = f.split(".")[0]
+
+        # -- Do not process if we should not filter dates on this table
+        if table_name in ignored_tables:
+            shutil.copyfile(
+                input_dir / f,
+                output_dir / f,
+            )
+            continue
+
+        # -- Read the file
+        print(f" Processing {table_name}")
+        df = read_raw_table(table_name, output_frame="polars")
+
+        # -- Filter the dataframe
+        # Only keep things in the past if they are chronic/static
+        df = filter_population(
+            df,
+            validation_params["start_year"],
+            validation_params["end_year"],
+            validation_params["static_type_concept_ids"],
+        )
+
+        # If it is the target table, save it for later
+        if table_name == positive_outcome["target_table"]:
+            target_table = df.clone()
+        # Same with VISIT_OCCURRENCE
+        if table_name == "VISIT_OCCURRENCE":
+            visit_table = df.clone()
+
+        # -- Save
+        df.write_parquet(output_dir / f)
+
+    # == GENERATE OUTCOME =============================================
+    print("Generating outcomes table...", flush=True)
+
+    # Load required tables
+    person_table = read_raw_table("PERSON", output_frame="polars")
+
+    # If needed, filter dates in visit and target table
+    # - We only want to assign as index_dates those between start_year and end_year
+    if visit_table is None:
+        print(" Refiltering VISIT_OCCURRENCE...")
+        visit_table = read_raw_table("VISIT_OCCURRENCE", output_frame="polars")
+        visit_table = filter_population(
+            visit_table,
+            validation_params["start_year"],
+            validation_params["end_year"],
+            [],
+        )
+    if target_table is None:
+        print(f" Refiltering {positive_outcome['target_table']}...")
+        target_table = read_raw_table(
+            positive_outcome["target_table"], output_frame="polars"
+        )
+        target_table = filter_population(
+            target_table,
+            validation_params["start_year"],
+            validation_params["end_year"],
+            [],
+        )
+
+    # Generate the outcome
+    outcome, target_table_stripped = genby_record_presence(
+        person_table,
+        visit_table,
+        target_table,
+        positive_outcome["target_column"],
+        positive_outcome["target_concept_ids"],
+        outcome_params["date_seed"],
+    )
+
+    # Sort by person and date to remove duplicates
+    # -> Some patients might have several records that confirm the diagnosis/test
+    #    We only want the first one
+    outcome = outcome.sort(["person_id", "index_date"])
+    outcome = outcome.unique(subset=["person_id"])
+
+    # Save
+    outcome.write_parquet(output_dir / "outcome.parquet")
+    target_table_stripped.write_parquet(
+        output_dir / f"{positive_outcome['target_table']}.parquet"
+    )
+
+    # -- Restore original stdout and close file -----------------------
+    print("Done!")
+    sys.stdout = original_stdout
+    tee.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="Generates outcome file from a cohort."
+    )
+    parser.add_argument(
+        "--parameters_file",
+        type=str,
+        help="Parameters file. See guide.",
+        default="./params.yaml",
+    )
+    args = parser.parse_args()
+
+    params = read_params(args.parameters_file)
+    main(params)
+
+    # %%

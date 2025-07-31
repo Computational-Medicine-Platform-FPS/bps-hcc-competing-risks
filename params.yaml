@@ -1,0 +1,66 @@
+# -- General params --
+general_params:
+  remote_raw_data_folders: # relative to REMOTE_DATA_DIR @ REMOTE_HOST
+    - omop/
+  remote_raw_bps_data_folders:
+    - 20250403/
+    - 20250407/
+    - 20250409/
+    - 20250623_Farmacia_calle/
+    - 20250707/
+    - 20250716/
+  repo_data_folder: ./data/
+  random_state: 42
+
+# -- set_population params --
+set_population_params:
+  start_year: 2017
+  end_year: 2023
+  static_type_concept_ids:
+    - 32840
+
+# -- Outcome generation params --
+outcome_generation_params:
+  date_seed: 42
+  positive_outcome_params:
+    target_table: CONDITION_OCCURRENCE # Name of the OMOP table to check
+    target_column: condition_concept_id # Name of the column to check
+    target_concept_ids: # each code that will be assigned as case
+      - 4001171 # 4001171-OMOP,C22.0-ICD10, 45552247-sourceOMOP, Liver cell carcinoma
+
+# -- set_history params --
+set_history_params:
+  horizon: 30
+  history: 180
+
+# -- Feature generation params --
+featurize_params:
+  apply_func:
+    - count_event:
+        omop_table: condition_occurrence
+        col_to_count: condition_concept_id
+        output_name: condition_count
+    - count_event:
+        omop_table: measurement
+        col_to_count: measurement_concept_id
+        output_name: measurement_count
+
+# -- Train parametrization --
+train_params:
+  features_to_use: # Define the features file to use and which preprocessor to apply
+    measurement_count: num
+  n_repeats: 1
+  n_splits: 2
+  model:
+    # -- Logistic Regression CV
+    name: lrcv
+    params:
+      max_iter: 1000
+      scoring: matthews_score
+      class_weight: balanced
+      penalty: l2
+    # # -- EBM
+    # name: ebm
+    # params:
+    #   n_jobs: 50
+

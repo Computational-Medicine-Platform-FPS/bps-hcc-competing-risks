@@ -1,0 +1,381 @@
+# Repository Setup
+
+This repository employs machine learning to predict Hepatocellular carcinoma (hcc) occurrence.
+
+The repository comes with a *pyproject.toml* and *pixi.lock* file that manage the environment. Make sure you have pixi installed (just run `curl -fsSL https://pixi.sh/install.sh | bash`). See [pixi](https://pixi.sh/latest/).
+
+## First steps
+
+First of all we have to set the environment variables. To do this we have to create an `.env` file with the following variables:
+
+```yaml
+# -- LOCAL --
+# Local shared cache in the same machine
+DVC_CACHE_DIR="/path/to/dvc_remote"
+
+# -- REMOTE --
+# User a remote machine name (IP or via .ssh/config) to connect to
+REMOTE_USER="user"
+REMOTE_HOST="host"
+# Remote data root path
+REMOTE_DATA_DIR="/path/to/remote/data/"
+```
+
+If you have to use a proxy you can also add:
+
+```yaml
+# -- OTHER --
+HTTPS_PROXY = "http://your.proxy.server:port"
+HTTP_PROXY = "http://your.proxy.server:port"
+```
+
+## Configuring and installing
+
+To configure the environment, first run the makefile typing:
+
+```bash
+make
+```
+
+To activate the environment in the shell use:
+
+```bash
+pixi shell
+```
+
+This is equivalent to run `conda activate .venv`. To exit the environment just type `exit`.
+
+To run a comand without entering the environment you can do `pixi run <insert-your-commands-here>`.
+
+## Pipeline stages
+
+The pipeline can be summarized in the following diagram:
+
+```mermaid
+flowchart TD
+        node2["featurize"]
+        node3["predict"]
+        node4["retrieve_raw_data"]
+        node5["set_history"]
+        node6["set_population"]
+        node7["train"]
+        node2-->node7
+        node4-->node6
+        node5-->node2
+        node5-->node7
+        node6-->node5
+        node7-->node3
+```
+
+To run the pipeline just run the following command:
+
+```bash
+dvc repro 
+```
+
+See [DVC pipelines](https://dvc.org/doc/user-guide/pipelines) for more details.
+
+The pipeline assumes the following:
+
+- You have access to a shared location in the local machine to [share the dvc cache](https://dvc.org/doc/user-guide/how-to/share-a-dvc-cache#configure-the-shared-cache).
+- You need to retrieve data from a remote location that you can access through ssh.
+- Data is structured following the [OMOP-CDM v5.4](https://ohdsi.github.io/CommonDataModel/cdm54.html) standard.
+- All data is going to be stored as .parquet files.
+
+### Retrieving the data
+
+The first stage, `retrieve_raw_data`, will retrieve the raw data from the remote machine. Files will be transfered into the shared cache and place in your repository as symlinks.
+
+Data retrieval and placement are configured by the parameters `repo_data_folder` and `remote_raw_data_folders`, under the general_params section in `params.yaml`. 
+
+The stage follows two simple steps:
+
+1. Files will be retrieved from the directories defined with parameter `remote_raw_data_folders` at the remote location `${REMOTE_USER}@${REMOTE_USER}:${REMOTE_DATA_DIR}`.
+2. All files and folders within the directory at `remote_raw_data_folders` will be placed under `${repo_data_folder}/raw/`.
+
+No transformations are done to the original files at this stage.
+
+Note: There is a temporary `retrieve_raw_bps_data` stage that bring original bps data. This will be removed in the future.
+
+### Retrieve initial population
+
+The second stage, `set_population`, performs the population selection schema defined in:
+
+```markdown
+Yeh MCH, Wang YH, Yang HC, Bai KJ, Wang HH, Li YCJ
+Artificial Intelligence–Based Prediction of Lung Cancer Risk Using Nonimaging Electronic Medical Records: Deep Learning Approach
+J Med Internet Res 2021;23(8):e26256
+https://doi.org/10.2196/26256
+```
+
+This stage does the following:
+
+- Restricts the data to records occurring after the begining of a defined `start_year` and before the end of defined `end_year`.
+  - These parameters are defined in section `set_population_params` at `params.yaml`
+- Keep records that are considered clinical history of the patients.
+  - These records can be preserved using the parameter `static_type_concept_ids` in `set_population_params`.
+  - Any type_concept_id within the list will be preserved if it occurs before `start_year`.
+    - Usually omop code 32840 - EHR Problem list, is reserved for this task.
+  - Every record after `end_year` will be removed, regardless of type_concept_id.
+- Generates the outcome to train the model.
+  - Related parameters are defined in section `set_population_params` at `params.yaml`.
+  - Details are provided in the next section.
+
+An example of parameters for the first two parts of this stage would be:
+
+```yaml
+# -- set_population params --
+set_population_params:
+  start_year: 2017
+  end_year: 2023
+  date_seed: 42
+  static_type_concept_ids:
+    - 32840
+```
+
+### Outcome generation
+
+Outcomes are stored in a table, `outcome.parquet`, with columns:
+
+- `person_id`: The id of the patient
+- `index_date`: The date of the main diagnosis that we want to predict
+  - For patients with the diagnosis this date will be the actual diagnosis date.
+  - For patients without the diagnosis this date will be assigned at random.
+- `outcome`: Bool indicating if the patient has the main diagnosis (1) or not (0).
+
+Currently, the outcome table generation is done by the function `genby_record_presence` at `src.cohort_generation` module. This function assigns outcome 1 to patients that have records of certain condition/procedure/drug/measurement/other in a specific OMOP table. The earliest record date will be assigned as the `index_date`.
+
+If there are no such records, outcome 0 will be assigned and a random `index_date` will be selected from visits in the VISIT_OCCURRENCE table.
+
+Outcome generation is defined by the section `positive_outcome_params` at `params.yaml`.
+
+As an example:
+
+```yaml
+# -- Outcome generation params --
+positive_outcome_params:
+  target_table: CONDITION_OCCURRENCE # Name of the OMOP table to check
+  target_column: condition_concept_id # Name of the column to check
+  target_concept_ids: # each code that will be assigned as case
+    - 198964 
+    - 197494 
+    - 439672 
+```
+
+The above example will set outcome 1 for any patient that:
+
+- At table `target_table` [CONDITION_OCCURRENCE]
+  - At column `target_column` [condition_concept_id]
+    - Has any concept_id code within the list `target_concept_ids` [198964, 197494, 439672]
+
+Any remaining patient will be assigned a random `index_date` picked from records at table `VISIT_OCCURRENCE`. The seed for this random choice can be set with param `date_seed` at `set_population_params` section at `params.yaml`.
+
+### Define history time window
+
+Before featurizing and training, a history time window will be used to select what records will be used for training. The idea behind this approach is to restrict the information provided to the model. This allows to perform a validation in the future with the remaining data.
+
+The parameters, `history` and `horizon`, used to define the time window, can then be used as hyperparameters of the model.
+
+Visually the idea is the following:
+
+```markdown
+Past       history            horizon   index_date        Future
+  ◄───────────│✓✓✓✓✓✓✓✓✓✓✓✓✓✓✓✓✓✓│──────────│────────────────>
+              └─ History window ─┘
+```
+
+The `history` and `horizon` parameters are defined as number of days before the index_date. They are set in the `set_history` section at `params.yaml`. These parameters are essentially hyperparameters of the model.
+
+As an example:
+
+```yaml
+# -- set_history params --
+set_history_params:
+  horizon: 30
+  history: 180
+```
+
+This will restrict training data to records that happened **strictly** between 210 days (`history+horizon`) before the `index_date` and 30 days (`horizon`) before the `index_date`.
+
+Please note that any clinical history records defined with `static_type_concept_ids` at section `set_population_params` will be preserved as well.
+
+### Featurizing
+
+The next stage, `featurize`, generates the features that will be used to train the model. The parameter `apply_func`, under the section featurize_params in `params.yaml` defines the list of functions that will be applied to generate the features.
+
+As an example:
+
+```yaml
+featurize_params:
+  apply_func:
+    - count_event:
+        omop_table: condition_occurrence
+        col_to_count: condition_concept_id
+        output_name: condition_count
+    - count_event:
+        omop_table: measurement
+        col_to_count: measurement_concept_id
+        output_name: measurement_count
+```
+
+With the above setup the following steps will be followed **in order**:
+
+1. The function `count_event` will be applied first with the parameters:
+   - `omop_table = condition_occurrence`
+   - `col_to_count = condition_concept_id`
+   - `output_name = condition_count`
+2. The function `count_event` will be applied first with the parameters
+   - `omop_table = measurement`
+   - `col_to_count = measurement_concept_id`
+   - `output_name = measurement_count`
+
+For a function to be used it just needs to be registered within the file `src/featurization/featurization.py`. As an example:
+
+```python
+from featurization.count import count_event
+
+featurizers = {
+    "count_event": count_event,
+}
+```
+
+The feature generation function just needs to be defined in a python script, imported, and added to the `featurizers` dictionary.
+
+Please note:
+
+- The function needs to return a pandas dataframe with one row per `person_id`.
+- The dataframe will be saved as `${output_name}.parquet`.
+  - This `output_name` will be used later to select the features to train the model.
+- To load a specific omop table, you can use the helper function `read_omop_table`, defined in `src/utils/files.py`.
+- The only mandatory parameter for the function is `output_name`.
+
+### Train
+
+The next stage, `train`, will train the model. The section train_params in params.yaml defines what happens in this stage. As an example:
+
+```yaml
+train_params:
+  features_to_use: 
+    measurement_count: num
+  n_repeats: 1
+  n_splits: 2
+  model:
+    name: lrcv
+    params:
+      max_iter: 1000
+      scoring: matthews_score
+      class_weight: balanced
+```
+
+#### Preprocessing data
+
+`features_to_use` is a dict that defines what preprocessing will be applied to each feature file generated in the `featurize` stage. In the example, the preprocessor `num` will be applied on the feature file `measurement_count`.
+
+For a preprocessor to be used it just needs to be registered within the file `src/preprocessors/preprocessors.py`. As an example:
+
+```python
+# src/preprocessors/preprocessors.py
+from preprocessors.num import num
+
+preprocessors = {
+    "num": num,
+}
+```
+
+```python
+# src/preprocessors/num.py
+import numpy as np
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+
+num = Pipeline(
+    steps=[
+        (
+            "scaler", 
+            StandardScaler()),
+        (
+            "nan_0",
+            SimpleImputer(missing_values=np.nan, strategy="constant", 
+            fill_value=0),
+        ),
+    ]
+)
+```
+
+The preprocessors just needs to be defined in a python script, imported, and added to the `preprocessors` dictionary.
+
+Please note:
+
+- The preprocessor has to be a scikit Pipeline object.
+- The preprocessor will be applied to all columns in the feature file.
+  - To apply different preprocessors, simply generate the data in different files using different featurizers.
+
+#### Split strategy
+
+Data splitting is done with a [`RepeatedStratifiedKFold`](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.RepeatedStratifiedKFold.html). The splitting is modulated in the `params.yaml` file via the params:
+
+- `random_state`, at general_params sections, which controls the random seed.
+- `n_repeats`, at train_params sections, which controls the number of repeats.
+- `n_splits`, at train_params sections, which controls the number of splits.
+
+#### Model selection
+
+Finally, to apply a model to the generated features, the model and its parameters are defined by the `model` params at the train_params section of the file `params.yaml`. As an example:
+
+```yaml
+model:
+  # -- Logistic Regression CV
+  name: lrcv
+  params:
+    max_iter: 1000
+    scoring: matthews_score
+    class_weight: balanced
+```
+
+In this example, a logistic regression model will be fit using the params:
+
+- `max_iter = 1000`
+- `scoring = matthews_score`
+- `class_weight = balanced`
+
+For a model to be used it just needs to be registered within the file `src/models/models.py`. As an example:
+
+```python
+# src/models/models.py
+from sklearn.linear_model import LogisticRegressionCV
+
+from models.NumericEBM import NumericEBM
+
+models = {"lrcv": LogisticRegressionCV, "ebm": NumericEBM}
+```
+
+```python
+# src/models/NumericEBM.py
+import numpy as np
+from interpret.glassbox import ExplainableBoostingClassifier
+
+
+# The EBM returns predictions as <U32 dtype, which messes with scoring and
+# prints. We are going to make a wrapper to fix that
+class NumericEBM(ExplainableBoostingClassifier):
+    def predict(self, X):
+        # Get original predictions
+        preds = super().predict(X)
+        # Convert to numeric
+        return np.array(preds).astype(float)
+
+    def predict_proba(self, X):
+        # Get original probabilities
+        probs = super().predict_proba(X)
+        # Ensure numeric
+        return np.array(probs).astype(float)
+```
+
+Please note:
+
+- The model has to be a scikit model estimator or compatible with the scikit-learn environment.
+
+#### Predict
+
+The final stage, `predict`, uses the model previously trained to predict the outcome for the whole dataset without splits.

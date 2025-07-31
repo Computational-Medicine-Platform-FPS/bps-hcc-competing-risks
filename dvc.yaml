@@ -1,0 +1,85 @@
+stages:
+  retrieve_raw_bps_data:
+    cmd: pixi run python src/retrieve_raw_bps_data.py
+    deps:
+    - src/retrieve_raw_bps_data.py
+    params:
+    - general_params.remote_raw_bps_data_folders
+    - general_params.repo_data_folder
+    outs:
+    - ${general_params.repo_data_folder}/raw_bps/
+  retrieve_raw_data:
+    cmd: pixi run python src/retrieve_raw_data.py
+    deps:
+    - src/retrieve_raw_data.py
+    params:
+    - general_params.remote_raw_data_folders
+    - general_params.repo_data_folder
+    outs:
+    - ${general_params.repo_data_folder}/raw/
+  set_population:
+    cmd: pixi run python src/set_population.py
+    deps:
+    - src/set_population.py
+    - ${general_params.repo_data_folder}/raw/
+    params:
+    - general_params.repo_data_folder
+    - set_population_params
+    - outcome_generation_params
+    outs:
+    - ${general_params.repo_data_folder}/validation/
+  set_history:
+    cmd: pixi run python src/set_history.py
+    deps:
+    - src/set_history.py
+    - ${general_params.repo_data_folder}/validation/
+    params:
+    - general_params.repo_data_folder
+    - set_population_params.static_type_concept_ids
+    - set_history_params
+    outs:
+    - ${general_params.repo_data_folder}/history/
+  featurize:
+    cmd: pixi run python src/featurize.py
+    deps:
+    - ${general_params.repo_data_folder}/history/
+    - src/featurize.py
+    - src/featurization/
+    params:
+    - general_params.repo_data_folder
+    - general_params.random_state
+    - featurize_params
+    outs:
+    - ${general_params.repo_data_folder}/features/
+  train:
+    cmd: pixi run python src/train.py
+    deps:
+    - src/train.py
+    - src/preprocessors/
+    - src/models/
+    - ${general_params.repo_data_folder}/features/
+    - ${general_params.repo_data_folder}/history/
+    params:
+    - general_params.repo_data_folder
+    - general_params.random_state
+    - train_params
+    outs:
+    - ${general_params.repo_data_folder}/train/
+  predict:
+    cmd: pixi run python src/predict.py
+    deps:
+    - ${general_params.repo_data_folder}/train/
+    - src/predict.py
+    params:
+    - general_params.repo_data_folder
+    - general_params.random_state
+    - predict_params
+    outs:
+    - ${general_params.repo_data_folder}/predict
+
+metrics:
+- data/train/metrics.json
+artifacts:
+  best_model:
+    path: data/train/best_model.pkl
+    type: model
