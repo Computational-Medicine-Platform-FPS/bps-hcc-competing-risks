@@ -53,19 +53,23 @@ The pipeline can be summarized in the following diagram:
 
 ```mermaid
 flowchart TD
-        node2["featurize"]
-        node3["predict"]
-        node4["retrieve_raw_data"]
-        node5["set_history"]
-        node6["set_population"]
-        node7["train"]
-        node2-->node7
-        node4-->node6
-        node5-->node2
-        node5-->node7
-        node6-->node5
-        node7-->node3
+        node1["retrieve_raw_dat<br><i>data/raw/</i>"]
+        node2["set_population<br><i>data/population/</i>"]
+        node3["set_history<br><i>data/history/</i>"]
+        node4["featurize<br><i>data/features/</i>"]
+        node5["train<br><i>data/train/</i>"]
+        node6["predict<br><i>data/predict/</i>"]
+
+        node1-->node2
+        node2-->node3
+        node3-->node4
+        node4-->node5
+        node5-->node6
+        node3-->node5
 ```
+
+At each step, the top text defines the stage name and the bottom text, in italics, defines the directory where data generated at the stage will be saved.
+I.e., data generated for each stage name will be saved in the corresponding folder, e.g. **set_history** in *data/history/* and **train** in *data/train/*,
 
 To run the pipeline just run the following command:
 
@@ -95,7 +99,7 @@ The stage follows two simple steps:
 
 No transformations are done to the original files at this stage.
 
-Note: There is a temporary `retrieve_raw_bps_data` stage that bring original bps data. This will be removed in the future.
+Note: There is a temporary `retrieve_raw_bps_data` stage that brings original bps data. This will be removed in the future.
 
 ### Retrieve initial population
 
@@ -243,11 +247,13 @@ The feature generation function just needs to be defined in a python script, imp
 
 Please note:
 
+- The `featurize.py` script will run the function with the provided parameters (if any), take the returned pandas DataFrame and save it.
 - The function needs to return a pandas dataframe with one row per `person_id`.
-- The dataframe will be saved as `${output_name}.parquet`.
-  - This `output_name` will be used later to select the features to train the model.
-- To load a specific omop table, you can use the helper function `read_omop_table`, defined in `src/utils/files.py`.
-- The only mandatory parameter for the function is `output_name`.
+- The function itself does not need to have any parameters.
+- The parameter `output_name` is mandatory, but it will not be passed to the function.
+  - The parameter `output_name` will be used to save the generated features as `${output_name}.parquet` at the folder `data/features/`.
+  - The parameter `output_name` will be used at the train stage to select features to train the model.
+- To load a specific omop table, you can use the helper function `read_history_table`, defined in `src/utils/files.py`.
 
 ### Train
 
