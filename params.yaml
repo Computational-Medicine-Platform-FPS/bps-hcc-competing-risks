@@ -64,3 +64,5 @@ train_params:
     # params:
     #   n_jobs: 50
 
+# -- Predict params --
+predict_params:

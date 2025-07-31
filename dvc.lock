@@ -41,3 +41,148 @@ stages:
       md5: 8d5cd42355ea744d47a390e98fe4811c.dir
       size: 912174222
       nfiles: 11
+  set_population:
+    cmd: pixi run python src/set_population.py
+    deps:
+    - path: ./data//raw/
+      hash: md5
+      md5: 8d5cd42355ea744d47a390e98fe4811c.dir
+      size: 912174222
+      nfiles: 11
+    - path: src/set_population.py
+      hash: md5
+      md5: 6d2addd6a108c8fd3dc418396b0967fe
+      size: 8364
+    params:
+      params.yaml:
+        general_params.repo_data_folder: ./data/
+        outcome_generation_params:
+          date_seed: 42
+          positive_outcome_params:
+            target_table: CONDITION_OCCURRENCE
+            target_column: condition_concept_id
+            target_concept_ids:
+            - 4001171
+        set_population_params:
+          start_year: 2017
+          end_year: 2023
+          static_type_concept_ids:
+          - 32840
+    outs:
+    - path: ./data//validation/
+      hash: md5
+      md5: 50f12e06af881ddc0fe346b8fbf68205.dir
+      size: 829446884
+      nfiles: 13
+  set_history:
+    cmd: pixi run python src/set_history.py
+    deps:
+    - path: ./data//validation/
+      hash: md5
+      md5: 50f12e06af881ddc0fe346b8fbf68205.dir
+      size: 829446884
+      nfiles: 13
+    - path: src/set_history.py
+      hash: md5
+      md5: e471b0a552c5dfbfcbfd7ca8e236b78c
+      size: 7025
+    params:
+      params.yaml:
+        general_params.repo_data_folder: ./data/
+        set_history_params:
+          horizon: 30
+          history: 180
+        set_population_params.static_type_concept_ids:
+        - 32840
+    outs:
+    - path: ./data//history/
+      hash: md5
+      md5: 884309ed8ad0a2cb9952257627c2c569.dir
+      size: 615302238
+      nfiles: 13
+  featurize:
+    cmd: pixi run python src/featurize.py
+    deps:
+    - path: ./data//history/
+      hash: md5
+      md5: 884309ed8ad0a2cb9952257627c2c569.dir
+      size: 615302238
+      nfiles: 13
+    - path: src/featurization/
+      hash: md5
+      md5: 1ade87b6dd5e97182e511ef061e2c26e.dir
+      size: 3487
+      nfiles: 6
+    - path: src/featurize.py
+      hash: md5
+      md5: 4ccd76dda2958acd8d4a085cf948a5da
+      size: 3307
+    params:
+      params.yaml:
+        featurize_params:
+          apply_func:
+          - count_event:
+              omop_table: condition_occurrence
+              col_to_count: condition_concept_id
+              output_name: condition_count
+          - count_event:
+              omop_table: measurement
+              col_to_count: measurement_concept_id
+              output_name: measurement_count
+        general_params.random_state: 42
+        general_params.repo_data_folder: ./data/
+    outs:
+    - path: ./data//features/
+      hash: md5
+      md5: a6224842d3144ee185837decfea7abda.dir
+      size: 3697284
+      nfiles: 3
+  train:
+    cmd: pixi run python src/train.py
+    deps:
+    - path: ./data//features/
+      hash: md5
+      md5: a6224842d3144ee185837decfea7abda.dir
+      size: 3697284
+      nfiles: 3
+    - path: ./data//history/
+      hash: md5
+      md5: 884309ed8ad0a2cb9952257627c2c569.dir
+      size: 615302238
+      nfiles: 13
+    - path: src/models/
+      hash: md5
+      md5: 990ba42d0925d8cbd7a00306542cc235.dir
+      size: 2418
+      nfiles: 6
+    - path: src/preprocessors/
+      hash: md5
+      md5: d1dab5d981d14a170a4e5f6e867f7ce9.dir
+      size: 1652
+      nfiles: 6
+    - path: src/train.py
+      hash: md5
+      md5: c13a9ed01a225d8b6aa005cd2837c0d3
+      size: 7678
+    params:
+      params.yaml:
+        general_params.random_state: 42
+        general_params.repo_data_folder: ./data/
+        train_params:
+          features_to_use:
+            measurement_count: num
+          n_repeats: 1
+          n_splits: 2
+          model:
+            name: lrcv
+            params:
+              max_iter: 1000
+              scoring: matthews_score
+              class_weight: balanced
+              penalty: l2
+    outs:
+    - path: ./data//train/
+      hash: md5
+      md5: db14eebbb148db7e2c3549f67b19f4a4.dir
+      size: 1159910
+      nfiles: 6
