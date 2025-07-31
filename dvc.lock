@@ -1,0 +1,43 @@
+schema: '2.0'
+stages:
+  retrieve_raw_bps_data:
+    cmd: pixi run python src/retrieve_raw_bps_data.py
+    deps:
+    - path: src/retrieve_raw_bps_data.py
+      hash: md5
+      md5: 31dabfc4a5930c0fba11d98f8267169e
+      size: 1397
+    params:
+      params.yaml:
+        general_params.remote_raw_bps_data_folders:
+        - 20250403/
+        - 20250407/
+        - 20250409/
+        - 20250623_Farmacia_calle/
+        - 20250707/
+        - 20250716/
+        general_params.repo_data_folder: ./data/
+    outs:
+    - path: ./data//raw_bps/
+      hash: md5
+      md5: 50c6ef395fed8962d7ec3cd307616068.dir
+      size: 3321381621
+      nfiles: 24
+  retrieve_raw_data:
+    cmd: pixi run python src/retrieve_raw_data.py
+    deps:
+    - path: src/retrieve_raw_data.py
+      hash: md5
+      md5: 5f7d79a546675467b0cbb56866c5bd3b
+      size: 1251
+    params:
+      params.yaml:
+        general_params.remote_raw_data_folders:
+        - omop/
+        general_params.repo_data_folder: ./data/
+    outs:
+    - path: ./data//raw/
+      hash: md5
+      md5: 8d5cd42355ea744d47a390e98fe4811c.dir
+      size: 912174222
+      nfiles: 11

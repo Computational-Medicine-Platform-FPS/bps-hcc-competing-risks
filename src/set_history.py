@@ -101,6 +101,7 @@ def main(params):
     # Some tables have dates, but they should not be restricted
     ignored_tables = [
         "PERSON",
+        "PROVIDER",
         "CONCEPT",
         "CONCEPT_RELATIONSHIP",
         "VOCABULARY",
