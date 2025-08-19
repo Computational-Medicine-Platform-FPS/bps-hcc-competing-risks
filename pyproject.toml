@@ -54,6 +54,7 @@ joblib = "*"
 py-xgboost = ">=2.1.4,<3"
 shap = ">=0.47.1,<0.48"
 scipy = "==1.10.0"
+tableone = "*"
 
 [tool.pixi.pypi-dependencies] # pypi dependencies
 paretoset = "*"
