@@ -112,6 +112,7 @@ def main(params):
         "COHORT",
         "CDM_SOURCE",
         "OBSERVATION_PERIOD",
+        "LOCATION",
     ]
 
     # Create dirs

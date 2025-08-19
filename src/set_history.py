@@ -111,6 +111,7 @@ def main(params):
         "OBSERVATION_PERIOD",
         "output",
         "outcome",
+        "LOCATION",
     ]
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
