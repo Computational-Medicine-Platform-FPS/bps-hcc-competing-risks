@@ -105,3 +105,63 @@ def getfilter_type_concept(
 
 
 # %%
+def add_concept_name_column(
+    df: pl.DataFrame | pd.DataFrame,
+    concept_id_column: str,
+    concept: pl.DataFrame | pd.DataFrame,
+    output_frame: str = "pandas",
+) -> pl.DataFrame | pd.DataFrame:
+    """Add concept name column by joining with concept reference table.
+
+    Parameters
+    ----------
+    df : pl.DataFrame or pd.DataFrame
+        Input dataframe containing concept_id column.
+    concept_id_column : str
+        Name of the concept_id column in df. Must contain "concept_id" substring.
+    concept : pl.DataFrame or pd.DataFrame
+        Reference dataframe with concept_id and concept_name columns.
+    output_frame : {"pandas", "polars"}, default "pandas"
+        Format of returned dataframe.
+
+    Returns
+    -------
+    pl.DataFrame or pd.DataFrame
+        Input dataframe with added concept_name column.
+
+    Raises
+    ------
+    ValueError
+        If concept_id_column doesn't contain "concept_id" or output_frame is invalid.
+    """
+    # Transform from pandas if needed
+    if isinstance(df, pd.DataFrame):
+        df = pl.from_pandas(df)
+    if isinstance(concept, pd.DataFrame):
+        concept = pl.from_pandas(concept)
+
+    # Build the column names
+    if "concept_id" in concept_id_column:
+        concept_name_columm = concept_id_column.replace("concept_id", "concept_name")
+    else:
+        raise ValueError(
+            f"Column '{concept_id_column}' is not a valid concept_id column"
+        )
+
+    # Merge with concept to retrieve the name
+    df = df.join(
+        concept.select(["concept_id", "concept_name"]),
+        left_on=concept_id_column,
+        right_on="concept_id",
+        how="left",
+    ).rename({"concept_name": concept_name_columm})
+
+    # Return with appropriate dataframe
+    if output_frame == "pandas":
+        return df.to_pandas()
+    elif output_frame == "polars":
+        return df
+    else:
+        raise ValueError(
+            f"Requested output_frame '{output_frame}' not supported. Use 'pandas' or 'polars'."
+        )
