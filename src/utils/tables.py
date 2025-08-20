@@ -6,14 +6,21 @@ import polars as pl
 
 
 # %%
-def get_date_columns(df: pl.DataFrame | pd.DataFrame):
-    """Try to retrieve date column from an OMOP table.
-    raise an error if not found
+def get_date_columns(df: pl.DataFrame | pd.DataFrame) -> tuple:
+    """Try to retrieve date columns from an OMOP table.
+    Raise an error if not found.
 
     Parameters
     ----------
     df : pl.DataFrame | pd.DataFrame
         OMOP table
+
+    Returns
+    -------
+    start_date_col : str
+        Name of the column with the start dates
+    end_date_col : str
+        Name of the column with the end dates
     """
 
     # Most tables just have a '*_datetime' columns
