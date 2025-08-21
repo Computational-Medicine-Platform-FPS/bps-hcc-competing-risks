@@ -22,7 +22,6 @@ def get_date_columns(df: pl.DataFrame | pd.DataFrame) -> tuple:
     end_date_col : str
         Name of the column with the end dates
     """
-
     # Most tables just have a '*_datetime' columns
     if any("start_date" in col for col in df.columns):
         start_date_col = next(col for col in df.columns if col.endswith("start_date"))
