@@ -56,6 +56,12 @@ shap = ">=0.47.1,<0.48"
 scipy = "==1.10.0"
 tableone = "*"
 umap-learn = "*"
+datashader = "*"
+bokeh = "*"
+holoviews = "*"
+colorcet = "*"
+scikit-image = "*"
+
 
 [tool.pixi.pypi-dependencies] # pypi dependencies
 paretoset = "*"
