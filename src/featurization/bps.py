@@ -11,6 +11,7 @@ def bps_event(
     col_born: str,
     age_bps: bool,
     which_age: str,
+    deleted_cies: list,
 ) -> pd.DataFrame:
     # Read the table
     df_bps = read_history_table(omop_bps)
@@ -19,6 +20,7 @@ def bps_event(
     # df_socio = pd.read_parquet('/home/user/projects/bps-pred-hepc/data/history/' + omop_socio)
     df = df_bps.merge(df_socio, on="person_id")
     df = df[df.condition_type_concept_id == 32840]
+    df = df[~(df[col_bps].str.contains("|".join(deleted_cies)))]
 
     if age_bps == False:
 
@@ -50,16 +52,14 @@ def bps_event(
             df["age_diag"] = (df[col_bps_date] - df[col_born]).dt.days
             df = df[df.age_diag >= 0]
         else:
-            raise ValueError(f"Missing required columns: {missing_cols}")
+            raise ValueError(f"Only can be applied in years and days")
 
-        df = df.sort_values(["person_id", "condition_start_date"]).drop_duplicates(
-            ["person_id", "condition_concept_id"]
+        df = df.sort_values(["person_id", col_bps_date]).drop_duplicates(
+            ["person_id", col_bps]
         )
-        df = df.pivot_table(
-            index="person_id", columns="condition_concept_id", values="age_diag"
-        )
+        df = df.pivot_table(index="person_id", columns=col_bps, values="age_diag")
     # Fill NaN values with 0 since these represent no events
-    df = df.fillna(0).astype(int)
+    # df = df.fillna(0).astype(int)
 
     # Reset index to make person_id a regular column
     df = df.reset_index()
