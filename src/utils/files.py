@@ -48,7 +48,7 @@ def read_raw_table(
     params = read_params("./params.yaml")
     repo_data_folder = params["general_params"]["repo_data_folder"]
     repo_data_folder = os.path.abspath(repo_data_folder)
-    filename = f"{repo_data_folder}/raw/{omop_table_name.upper()}.parquet"
+    filename = f"{repo_data_folder}/raw/{omop_table_name}.parquet"
     df = pl.read_parquet(filename)
     if output_frame == "pandas":
         return df.to_pandas()
