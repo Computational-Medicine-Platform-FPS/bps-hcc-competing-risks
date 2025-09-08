@@ -116,16 +116,16 @@ def main(params_file: str = "./params.yaml"):
     print("Preparing training data...", flush=True)
 
     # Join to ensure alignment X-y
-    raw_data = pd.merge(
+    X = pd.merge(
         df,
         outcome_df,
         left_index=True,
         right_index=True,
-        how="outer",
+        how="right",
     )
 
-    # Select only data with an outcome to train
-    X = raw_data[~raw_data["outcome"].isna()]
+    # # Select only data with an outcome to train
+    # X = X[~X["outcome"].isna()]
     # Retrieve the outcome
     y = X["outcome"]
     # Remove columns from outcome

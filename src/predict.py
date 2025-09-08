@@ -63,7 +63,7 @@ def main(params_file: str = "./params.yaml"):
         outcome_df,
         left_index=True,
         right_index=True,
-        how="outer",
+        how="right",
     )
 
     # Drop outcome
