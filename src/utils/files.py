@@ -27,8 +27,8 @@ def read_params(params_file: str = "./params.yaml") -> dict:
 def read_raw_table(
     omop_table_name: str, output_frame: str = "pandas"
 ) -> pd.DataFrame | pl.DataFrame:
-    """Reads the omop table and returns a pandas dataframe with
-    its contents
+    """Reads a file from the raw data and returns
+    a dataframe with its contents.
 
     Parameters
     ----------
@@ -95,8 +95,8 @@ def read_population_table(
 def read_history_table(
     omop_table_name: str, output_frame: str = "pandas"
 ) -> pd.DataFrame | pl.DataFrame:
-    """Reads the omop table and returns a pandas dataframe with
-    its contents
+    """Reads a file from the set_history stage and returns
+    a dataframe with its contents.
 
     Parameters
     ----------
