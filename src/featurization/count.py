@@ -5,7 +5,7 @@ Simple function that reads an omop table and count the number of occurrences.
 
 import pandas as pd
 
-from utils.files import read_history_table
+from src.utils.files import read_history_table
 
 
 def count_event(omop_table: str, col_to_count: str) -> pd.DataFrame:
