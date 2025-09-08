@@ -36,21 +36,21 @@ set_history_params:
 # -- Feature generation params --
 featurize_params:
   apply_func:
-    - count_event:
-        omop_table: condition_occurrence
-        col_to_count: condition_concept_id
-        output_name: condition_count
-    - count_event:
-        omop_table: measurement
-        col_to_count: measurement_concept_id
-        output_name: measurement_count
+    - sociodemo_age_features:
+        output_name: sociodemo_age
+    - sociodemo_cat_features:
+        output_name: sociodemo_cat
+    - chronic_bps_features:
+        output_name: chronic_bps
 
 # -- Train parametrization --
 train_params:
   features_to_use: # Define the features file to use and which preprocessor to apply
-    measurement_count: num
-  n_repeats: 1
-  n_splits: 2
+    sociodemo_age: sociodemo_age_prep
+    sociodemo_cat: sociodemo_cat_prep
+    chronic_bps: num
+  n_repeats: 33
+  n_splits: 3
   model:
     # -- Logistic Regression CV
     name: lrcv
