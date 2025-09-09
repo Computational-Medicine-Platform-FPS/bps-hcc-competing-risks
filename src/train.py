@@ -124,8 +124,6 @@ def main(params_file: str = "./params.yaml"):
         how="right",
     )
 
-    # # Select only data with an outcome to train
-    # X = X[~X["outcome"].isna()]
     # Retrieve the outcome
     y = X["outcome"]
     # Remove columns from outcome
