@@ -73,8 +73,8 @@ def filter_population(
     if isinstance(df, pd.DataFrame):
         df = pl.from_pandas(df)
 
-    start_date_col, end_date_col = get_date_columns(df)
     if verbose >= 1:
+        start_date_col, end_date_col = get_date_columns(df)
         print(f"  Using: start = {start_date_col}, end = {end_date_col}")
 
     # -- Define date condition
