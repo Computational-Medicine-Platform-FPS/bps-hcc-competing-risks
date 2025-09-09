@@ -171,13 +171,6 @@ def main(params):
             validation_params["static_type_concept_ids"],
         )
 
-        # If it is the target table, save it for later
-        if table_name == positive_outcome["target_table"]:
-            target_table = df.clone()
-        # Same with VISIT_OCCURRENCE
-        if table_name == "VISIT_OCCURRENCE":
-            visit_table = df.clone()
-
         # -- Save
         df.write_parquet(output_dir / f)
 
@@ -187,33 +180,37 @@ def main(params):
     # Load required tables
     person_table = read_raw_table("PERSON", output_frame="polars")
 
-    # If needed, filter dates in visit and target table
+    # Filter dates in visit and target table
     # - We only want to assign as index_dates those between start_year and end_year
-    if visit_table is None:
-        print(" Refiltering VISIT_OCCURRENCE...")
-        visit_table = read_raw_table("VISIT_OCCURRENCE", output_frame="polars")
-        visit_table = filter_population(
-            visit_table,
-            validation_params["start_year"],
-            validation_params["end_year"],
-            [],
-        )
-    if target_table is None:
-        print(f" Refiltering {positive_outcome['target_table']}...")
-        target_table = read_raw_table(
-            positive_outcome["target_table"], output_frame="polars"
-        )
-        target_table = filter_population(
-            target_table,
-            validation_params["start_year"],
-            validation_params["end_year"],
-            [],
-        )
+    #   We do not want dates that are outside the limits
+    # -> This could mean that the index_date of some patients will be
+    #    placed before the start_year, leaving out all records but those
+    #    from static concepts.
+    print(" Refiltering VISIT_OCCURRENCE...")
+    visit_table_outcome = read_raw_table("VISIT_OCCURRENCE", output_frame="polars")
+    visit_table_outcome = filter_population(
+        visit_table_outcome,
+        validation_params["start_year"],
+        validation_params["end_year"],
+        [],
+    )
+
+    # Same with the target_table, we do not want dates outside limits
+    print(f" Refiltering {positive_outcome['target_table']}...")
+    target_table = read_raw_table(
+        positive_outcome["target_table"], output_frame="polars"
+    )
+    target_table = filter_population(
+        target_table,
+        validation_params["start_year"],
+        validation_params["end_year"],
+        [],
+    )
 
     # Generate the outcome
     outcome, target_table_stripped = genby_record_presence(
         person_table,
-        visit_table,
+        visit_table_outcome,
         target_table,
         positive_outcome["target_column"],
         positive_outcome["target_concept_ids"],
