@@ -172,12 +172,18 @@ def main(params):
     )
 
     # Generate the outcome
-    outcome, target_table_stripped = genby_record_presence(
+    # build the target_table identifier
+    target_id_column = f"{positive_outcome['target_table'].lower()}_id"
+    assert (
+        target_id_column in target_table.columns
+    ), f"{target_id_column} not present in target_table"
+    outcome, target_table_keep_id = genby_record_presence(
         person_table,
         visit_table_outcome,
         target_table,
         positive_outcome["target_column"],
         positive_outcome["target_concept_ids"],
+        target_id_column,
         outcome_params["date_seed"],
     )
 
@@ -192,11 +198,9 @@ def main(params):
     #    without any visits) We want to remove these.
     ppl_outcome = outcome.get_column("person_id").unique().to_list()
 
-    # -- Save
+    # -- Save outcome
     outcome.write_parquet(output_dir / "outcome.parquet")
-    target_table_stripped.write_parquet(
-        output_dir / f"{positive_outcome['target_table']}.parquet"
-    )
+
     # -- Resave person so it does not have the ppl without outcome
     # Get number of initial ppl
     n_ppl_initial = person_table.select(pl.col("person_id")).n_unique()
@@ -204,6 +208,7 @@ def main(params):
     # Resave
     person_table = person_table.filter(pl.col("person_id").is_in(ppl_outcome))
     person_table.write_parquet(output_dir / "PERSON.parquet")
+
     # Get number of remaining ppl
     n_ppl_remaining = person_table.select(pl.col("person_id")).n_unique()
 
@@ -247,6 +252,17 @@ def main(params):
 
         # -- Keep only ppl with outcome
         df = df.filter(pl.col("person_id").is_in(ppl_outcome))
+
+        # -- Clean target table
+        # Keeps ids not used for generating outcome
+        if table_name == positive_outcome["target_table"]:
+            _n_init = df.shape[0]
+            df = df.filter(
+                pl.col(target_id_column).is_in(target_table_keep_id.to_list())
+            )
+            print(
+                f" -> Removed {_n_init-df.shape[0]} records used in outcome generation."
+            )
 
         # -- Save
         df.write_parquet(output_dir / f)

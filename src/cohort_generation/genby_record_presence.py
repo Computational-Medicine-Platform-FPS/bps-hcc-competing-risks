@@ -55,6 +55,7 @@ def genby_record_presence(
     target_table: pl.DataFrame,
     target_column: str,
     target_concept_ids: list,
+    target_id_column: str,
     date_seed: int,
 ) -> tuple:
     """
@@ -77,6 +78,8 @@ def genby_record_presence(
         Column in target_table where records will be looked up
     target_concept_ids : list
         List of concept_id to look up in target_column in target_table
+    target_id_column : str
+        Column in target_table that contains the unique identifier for each record
     date_seed : int
         Numeric seed for sampling the dates for the control group
 
@@ -84,8 +87,9 @@ def genby_record_presence(
     -------
     outcome : pl.DataFrame
         outcome file with columns person_id, index_date and outcome
-    target_table_stripped : pl.DataFrame
-        target_table without the records used to generate the outcome
+    target_table_keep_id : pl.Series
+        Series with the id of the records used to generate the outcome.ñ
+        These id will need to be removed from training data.
     """
     # %%
     # == PREPARATION ==================================================
@@ -108,9 +112,10 @@ def genby_record_presence(
     case_patients = set(case_patients_table["person_id"])
 
     # Get the complement (all records NOT in target_concept_ids)
-    target_table_stripped = target_table.filter(
+    # These are the records we want to keep
+    target_table_keep_id = target_table.filter(
         ~pl.col(target_column).is_in(target_concept_ids)
-    )
+    ).get_column(target_id_column)
 
     assert case_patients.issubset(
         all_patients
@@ -164,4 +169,4 @@ def genby_record_presence(
     # -- Join them
     outcome = pl.concat([outcome_cases, outcome_controls])
 
-    return outcome, target_table_stripped
+    return outcome, target_table_keep_id
