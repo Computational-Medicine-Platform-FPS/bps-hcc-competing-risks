@@ -190,16 +190,29 @@ def main(params):
     # Get a list of patients that have a record
     # -> Some patients might not have an index_date assigned. (e.g. controls)
     #    without any visits) We want to remove these.
-    people_list = outcome.get_column("person_id").unique().to_list()
+    ppl_outcome = outcome.get_column("person_id").unique().to_list()
 
     # -- Save
     outcome.write_parquet(output_dir / "outcome.parquet")
     target_table_stripped.write_parquet(
         output_dir / f"{positive_outcome['target_table']}.parquet"
     )
-    # Resave person so it does not have the ppl without outcome
-    person_table = person_table.filter(pl.col("person_id").is_in(people_list))
+    # -- Resave person so it does not have the ppl without outcome
+    # Get number of initial ppl
+    n_ppl_initial = person_table.select(pl.col("person_id")).n_unique()
+    # Resave
+    person_table = person_table.filter(pl.col("person_id").is_in(ppl_outcome))
     person_table.write_parquet(output_dir / "PERSON.parquet")
+    # Get number of remaining ppl
+    n_ppl_remaining = person_table.select(pl.col("person_id")).n_unique()
+    # Report
+    print("History of n:")
+    print(f" Initial number of unique patients: {n_ppl_initial}", flush=True)
+    print(f" Remaining number of unique patients: {n_ppl_remaining}", flush=True)
+    print(
+        f" Number of people without an outcome: {n_ppl_initial-n_ppl_remaining}",
+        flush=True,
+    )
 
     # -- Restrict to validation time range ----------------------------
     # Iterate over OMOP tables and erase any records outside the validation range
@@ -231,7 +244,7 @@ def main(params):
         )
 
         # -- Keep only ppl with outcome
-        df = df.filter(pl.col("person_id").is_in(people_list))
+        df = df.filter(pl.col("person_id").is_in(ppl_outcome))
 
         # -- Save
         df.write_parquet(output_dir / f)
