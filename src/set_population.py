@@ -187,19 +187,23 @@ def main(params):
     outcome = outcome.sort(["person_id", "index_date"])
     outcome = outcome.unique(subset=["person_id"])
 
-    # Save
+    # Get a list of patients that have a record
+    # -> Some patients might not have an index_date assigned. (e.g. controls)
+    #    without any visits) We want to remove these.
+    people_list = outcome.get_column("person_id").unique().to_list()
+
+    # -- Save
     outcome.write_parquet(output_dir / "outcome.parquet")
     target_table_stripped.write_parquet(
         output_dir / f"{positive_outcome['target_table']}.parquet"
     )
+    # Resave person so it does not have the ppl without outcome
+    person_table = person_table.filter(pl.col("person_id").is_in(people_list))
+    person_table.write_parquet(output_dir / "PERSON.parquet")
 
     # -- Restrict to validation time range ----------------------------
     # Iterate over OMOP tables and erase any records outside the validation range
     print("Processing files...")
-
-    # Save dummy for visit and target tables
-    visit_table = None
-    target_table = None
 
     # Iterate over files
     for f in os.listdir(input_dir):
@@ -226,9 +230,8 @@ def main(params):
             validation_params["static_type_concept_ids"],
         )
 
-        # If it is the target table, it is already
-        if table_name == positive_outcome["target_table"]:
-            target_table = df.clone()
+        # -- Keep only ppl with outcome
+        df = df.filter(pl.col("person_id").is_in(people_list))
 
         # -- Save
         df.write_parquet(output_dir / f)
