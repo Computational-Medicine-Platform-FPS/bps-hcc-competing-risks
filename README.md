@@ -261,7 +261,7 @@ The next stage, `train`, will train the model. The section train_params in param
 
 ```yaml
 train_params:
-  features_to_use: 
+  preprocessors_to_use: 
     measurement_count: num
   n_repeats: 1
   n_splits: 2
@@ -275,7 +275,7 @@ train_params:
 
 #### Preprocessing data
 
-`features_to_use` is a dict that defines what preprocessing will be applied to each feature file generated in the `featurize` stage. In the example, the preprocessor `num` will be applied on the feature file `measurement_count`.
+`preprocessors_to_use` is a dict that defines what preprocessing will be applied to each feature file generated in the `featurize` stage. In the example, the preprocessor `num` will be applied on the feature file `measurement_count`.
 
 For a preprocessor to be used it just needs to be registered within the file `src/preprocessors/preprocessors.py`. As an example:
 

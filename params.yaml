@@ -45,7 +45,7 @@ featurize_params:
 
 # -- Train parametrization --
 train_params:
-  features_to_use: # Define the features file to use and which preprocessor to apply
+  preprocessors_to_use: # Define the features file to use and which preprocessor to apply
     sociodemo_age: sociodemo_age_prep
     sociodemo_cat: sociodemo_cat_prep
     chronic_bps: num

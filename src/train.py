@@ -83,8 +83,8 @@ def main(params_file: str = "./params.yaml"):
     df = None
     transformers = []
 
-    features_to_use = train_params["features_to_use"]
-    for i, (table_file, table_preproc) in enumerate(features_to_use.items()):
+    preprocessors_to_use = train_params["preprocessors_to_use"]
+    for i, (table_file, table_preproc) in enumerate(preprocessors_to_use.items()):
         if table_file is None:
             raise ValueError("No files to use. Check fetures_to_use at params.yaml")
         print(f" {i+1} {table_file}", end=" ", flush=True)
