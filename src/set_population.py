@@ -142,7 +142,7 @@ def main(params):
     print("Generating outcomes table...", flush=True)
 
     # Load required tables
-    person_table = read_raw_table("PERSON", output_frame="polars")
+    person_table: pl.DataFrame = read_raw_table("PERSON", output_frame="polars")
 
     # Filter dates in visit and target table
     # - We only want to assign as index_dates those between start_year and end_year
@@ -200,11 +200,13 @@ def main(params):
     # -- Resave person so it does not have the ppl without outcome
     # Get number of initial ppl
     n_ppl_initial = person_table.select(pl.col("person_id")).n_unique()
+
     # Resave
     person_table = person_table.filter(pl.col("person_id").is_in(ppl_outcome))
     person_table.write_parquet(output_dir / "PERSON.parquet")
     # Get number of remaining ppl
     n_ppl_remaining = person_table.select(pl.col("person_id")).n_unique()
+
     # Report
     print("History of n:")
     print(f" Initial number of unique patients: {n_ppl_initial}", flush=True)
