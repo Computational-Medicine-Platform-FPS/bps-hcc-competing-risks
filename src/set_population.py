@@ -138,43 +138,7 @@ def main(params):
     for table in ignored_tables:
         print(f" {table}")
 
-    # -- Restrict to validation time range ----------------------------
-    # Iterate over OMOP tables and erase any records outside the validation range
-    print("Processing files...")
-
-    # Save dummy for visit and target tables
-    visit_table = None
-    target_table = None
-
-    # Iterate over files
-    for f in os.listdir(input_dir):
-        table_name = f.split(".")[0]
-
-        # -- Do not process if we should not filter dates on this table
-        if table_name in ignored_tables:
-            shutil.copyfile(
-                input_dir / f,
-                output_dir / f,
-            )
-            continue
-
-        # -- Read the file
-        print(f" Processing {table_name}")
-        df = read_raw_table(table_name, output_frame="polars")
-
-        # -- Filter the dataframe
-        # Only keep things in the past if they are chronic/static
-        df = filter_population(
-            df,
-            validation_params["start_year"],
-            validation_params["end_year"],
-            validation_params["static_type_concept_ids"],
-        )
-
-        # -- Save
-        df.write_parquet(output_dir / f)
-
-    # == GENERATE OUTCOME =============================================
+    # -- Generate Outcome ---------------------------------------------
     print("Generating outcomes table...", flush=True)
 
     # Load required tables
@@ -228,6 +192,46 @@ def main(params):
     target_table_stripped.write_parquet(
         output_dir / f"{positive_outcome['target_table']}.parquet"
     )
+
+    # -- Restrict to validation time range ----------------------------
+    # Iterate over OMOP tables and erase any records outside the validation range
+    print("Processing files...")
+
+    # Save dummy for visit and target tables
+    visit_table = None
+    target_table = None
+
+    # Iterate over files
+    for f in os.listdir(input_dir):
+        table_name = f.split(".")[0]
+
+        # -- Do not process if we should not filter dates on this table
+        if table_name in ignored_tables:
+            shutil.copyfile(
+                input_dir / f,
+                output_dir / f,
+            )
+            continue
+
+        # -- Read the file
+        print(f" Processing {table_name}")
+        df = read_raw_table(table_name, output_frame="polars")
+
+        # -- Filter the dataframe
+        # Only keep things in the past if they are chronic/static
+        df = filter_population(
+            df,
+            validation_params["start_year"],
+            validation_params["end_year"],
+            validation_params["static_type_concept_ids"],
+        )
+
+        # If it is the target table, it is already
+        if table_name == positive_outcome["target_table"]:
+            target_table = df.clone()
+
+        # -- Save
+        df.write_parquet(output_dir / f)
 
     # -- Restore original stdout and close file -----------------------
     print("Done!")
