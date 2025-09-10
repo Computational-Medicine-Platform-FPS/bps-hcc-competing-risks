@@ -49,14 +49,15 @@ def main(params_file: str = "./params.yaml"):
     # TODO: move this to a specific script
     matthews_score = make_scorer(matthews_corrcoef)
     scoring = {
-        "accuracy": "accuracy",
-        "balanced_accuracy": "balanced_accuracy",
-        "precision": "precision",
-        "recall": "recall",
-        "average_precision": "average_precision",
         "neg_brier_score": "neg_brier_score",
         "roc_auc": "roc_auc",
+        "average_precision": "average_precision",
+        "accuracy": "accuracy",
+        "precision": "precision",
+        "recall": "recall",
+        "balanced_accuracy": "balanced_accuracy",
         "f1": "f1",
+        "jaccard": "jaccard",
         "matthews_score": matthews_score,
     }
 
