@@ -15,7 +15,7 @@ general_params:
 # -- set_population params --
 set_population_params:
   start_year: 2019
-  end_year: 2024
+  end_year: 2023
   static_type_concept_ids:
     - 32840
 
@@ -30,8 +30,8 @@ outcome_generation_params:
 
 # -- set_history params --
 set_history_params:
-  horizon: 30
-  history: 60
+  horizon: 365
+  history: 365
 
 # -- Feature generation params --
 featurize_params:
