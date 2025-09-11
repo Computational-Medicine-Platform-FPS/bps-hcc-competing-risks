@@ -229,7 +229,12 @@ def main(params):
     for f in os.listdir(input_dir):
         table_name = f.split(".")[0]
 
-        # -- Do not process if we should not filter dates on this table
+        # -- Do not process if:
+        # Table has been processed already
+        if table_name == "PERSON":
+            continue
+
+        # we should not filter dates on this table
         if table_name in ignored_tables:
             shutil.copyfile(
                 input_dir / f,
