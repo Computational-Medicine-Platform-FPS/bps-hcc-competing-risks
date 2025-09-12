@@ -42,6 +42,18 @@ featurize_params:
         output_name: sociodemo_cat
     - chronic_bps_features:
         output_name: chronic_bps
+    - measurements:
+        omop_measure: MEASUREMENT
+        col_analy_name: measurement_concept_id
+        col_analy_value: value_as_number
+        stats:
+          - mean
+          - std
+          - max
+          - min
+        clc_deleted:
+        - "0"
+        output_name: measurement
 
 # -- Train parametrization --
 train_params:
@@ -49,7 +61,8 @@ train_params:
     sociodemo_age: sociodemo_age_prep
     sociodemo_cat: sociodemo_cat_prep
     chronic_bps: num
-  n_repeats: 33
+    measurement: num
+  n_repeats: 1
   n_splits: 3
   model:
     # -- Logistic Regression CV
