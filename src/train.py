@@ -158,7 +158,7 @@ def main(params_file: str = "./params.yaml"):
         model_params["scoring"] = scoring[model_params["scoring"]]
     # Adapt random_state to model
     if train_params["model"]["name"] in ["ebm"]:
-        rng = params["random_state"]
+        rng = gen_params["random_state"]
 
     clf = Pipeline(
         steps=[
