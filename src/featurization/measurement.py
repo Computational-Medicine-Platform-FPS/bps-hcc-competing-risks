@@ -26,7 +26,9 @@ def measurements(
 
     # Remove rows that do not contains clc_deleted codes.
     if clc_deleted:
-        df = df[~(df[col_analy_name].astype(str).str.contains("|".join(clc_deleted)))]
+        # Transform to string
+        clc_deleted_str = [str(i) for i in clc_deleted]
+        df = df[~(df[col_analy_name].astype(str).isin(clc_deleted_str))]
 
     # Group by person_id and compute statistics in statistic
     df = (
