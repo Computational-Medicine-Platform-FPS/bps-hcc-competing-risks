@@ -98,13 +98,19 @@ def chronic_bps_features() -> pd.DataFrame:
         DataFrame with number of chronic conditions for each patient
     """
     # Read the tables
-    condition = read_history_table("CONDITION_OCCURRENCE", "polars")
+    condition: pl.DataFrame = read_history_table("CONDITION_OCCURRENCE", "polars")
 
     # Filter to only get chronic conditions
     df = condition.filter(pl.col("condition_type_concept_id") == 32840)
 
     # Count occurrences by patient and specified column
     df = df.group_by(["person_id", "condition_concept_id"]).len()
+
+    # Pivot to have only one row per patient
+    df = df.pivot(on="condition_concept_id", index="person_id", values="len")
+
+    # Fill nans with 0, as it means there was 0 times the condition occurred
+    df = df.fill_null(0)
 
     # Return
     return df.to_pandas()
