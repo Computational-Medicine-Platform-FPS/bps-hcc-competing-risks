@@ -94,6 +94,11 @@ def main(params_file: str = "./params.yaml"):
         # break
         tmp_file = pd.read_parquet(file_path).set_index("person_id")
 
+        # Make sure we have one row per patient
+        assert (
+            tmp_file.index.has_duplicates
+        ), f"{table_file} has duplicated person_id values."
+
         print(f"{tmp_file.shape}", flush=True)
         if isinstance(df, pd.DataFrame):
             df = pd.merge(df, tmp_file, left_index=True, right_index=True, how="outer")
