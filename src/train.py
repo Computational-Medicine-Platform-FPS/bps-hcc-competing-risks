@@ -93,7 +93,6 @@ def main(params_file: str = "./params.yaml"):
         file_path = repo_data_folder / f"features/{table_file}.parquet"
         # break
         tmp_file = pd.read_parquet(file_path).set_index("person_id")
-        # TODO: Keep only "train_ids" (ppl that has an outcome)
 
         print(f"{tmp_file.shape}", flush=True)
         if isinstance(df, pd.DataFrame):
