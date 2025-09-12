@@ -65,22 +65,22 @@ stages:
             - 4001171
         set_population_params:
           start_year: 2019
-          end_year: 2024
+          end_year: 2023
           static_type_concept_ids:
           - 32840
     outs:
     - path: ./data//population/
       hash: md5
-      md5: 788de14751b22c373c7aa4b267fdb6c4.dir
-      size: 971452391
+      md5: 30b76fc02827f304c2ec2e780751c516.dir
+      size: 913194895
       nfiles: 15
   set_history:
     cmd: pixi run python src/set_history.py
     deps:
     - path: ./data//population/
       hash: md5
-      md5: 788de14751b22c373c7aa4b267fdb6c4.dir
-      size: 971452391
+      md5: 30b76fc02827f304c2ec2e780751c516.dir
+      size: 913194895
       nfiles: 15
     - path: src/set_history.py
       hash: md5
@@ -97,22 +97,22 @@ stages:
     outs:
     - path: ./data//history/
       hash: md5
-      md5: 500c3e94a8bb0e9ca083189643b4e66f.dir
-      size: 603408377
+      md5: 296b6204c2685637582911d16a430a3f.dir
+      size: 600623955
       nfiles: 15
   featurize:
     cmd: pixi run python src/featurize.py
     deps:
     - path: ./data//history/
       hash: md5
-      md5: 500c3e94a8bb0e9ca083189643b4e66f.dir
-      size: 603408377
+      md5: 296b6204c2685637582911d16a430a3f.dir
+      size: 600623955
       nfiles: 15
     - path: src/featurization/
       hash: md5
-      md5: 93aca1149ccd0ace7e9c6c1159c90bc0.dir
-      size: 8871
-      nfiles: 8
+      md5: 2da85cf1ff8b45257838cceedf3153dd.dir
+      size: 19364
+      nfiles: 14
     - path: src/featurize.py
       hash: md5
       md5: 4ccd76dda2958acd8d4a085cf948a5da
@@ -127,14 +127,26 @@ stages:
               output_name: sociodemo_cat
           - chronic_bps_features:
               output_name: chronic_bps
+          - measurements:
+              omop_measure: MEASUREMENT
+              col_analy_name: measurement_concept_id
+              col_analy_value: value_as_number
+              stats:
+              - mean
+              - std
+              - max
+              - min
+              clc_deleted:
+              - '0'
+              output_name: measurement
         general_params.random_state: 42
         general_params.repo_data_folder: ./data/
     outs:
     - path: ./data//features/
       hash: md5
-      md5: f6384b4dfa50d43e9d0334eb710f55cb.dir
-      size: 989492
-      nfiles: 4
+      md5: 9a419ac880d5ab110a9df15d0917cddb.dir
+      size: 2985901
+      nfiles: 5
   train:
     cmd: pixi run python src/train.py
     deps:

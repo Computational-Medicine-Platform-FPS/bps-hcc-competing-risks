@@ -30,8 +30,8 @@ outcome_generation_params:
 
 # -- set_history params --
 set_history_params:
-  horizon: 365
-  history: 365
+  horizon: 30
+  history: 60
 
 # -- Feature generation params --
 featurize_params:
