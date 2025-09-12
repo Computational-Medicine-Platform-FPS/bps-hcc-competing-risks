@@ -55,8 +55,8 @@ def sociodemo_age_features() -> pd.DataFrame:
         DataFrame with each person_id, gender, age and location
     """
     # Read the tables
-    person = read_history_table("PERSON", "polars")
-    outcome = read_history_table("outcome", "polars")
+    person: pl.DataFrame = read_history_table("PERSON", "polars")
+    outcome: pl.DataFrame = read_history_table("outcome", "polars")
 
     df = person
     # Create the age (in days) at index_date
