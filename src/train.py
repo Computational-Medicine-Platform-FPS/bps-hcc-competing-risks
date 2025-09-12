@@ -96,7 +96,7 @@ def main(params_file: str = "./params.yaml"):
 
         # Make sure we have one row per patient
         assert (
-            tmp_file.index.has_duplicates
+            not tmp_file.index.has_duplicates
         ), f"{table_file} has duplicated person_id values."
 
         print(f"{tmp_file.shape}", flush=True)
