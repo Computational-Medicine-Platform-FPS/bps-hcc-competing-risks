@@ -108,7 +108,7 @@ def main(params_file: str = "./params.yaml"):
         # Add the associated transformers to the list
         transformers.append(
             (
-                table_preproc,
+                f"{table_preproc}_{table_file}",
                 preprocessors[table_preproc],
                 tmp_file.columns.tolist(),
             )
