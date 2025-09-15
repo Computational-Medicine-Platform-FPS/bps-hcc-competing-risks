@@ -31,7 +31,7 @@ outcome_generation_params:
 # -- set_history params --
 set_history_params:
   horizon: 30
-  history: 60
+  history: 290
 
 # -- Feature generation params --
 featurize_params:
@@ -42,7 +42,13 @@ featurize_params:
         output_name: sociodemo_cat
     - chronic_bps_features:
         output_name: chronic_bps
+    - count_non_chronic_condition:
+        output_name: condition_count
+        col_to_count: condition_concept_id
+        type_concept_to_remove:
+          - 32840
     - measurements:
+        output_name: measurement
         omop_measure: MEASUREMENT
         col_analy_name: measurement_concept_id
         col_analy_value: value_as_number
@@ -52,8 +58,7 @@ featurize_params:
           - max
           - min
         clc_deleted:
-        - "0"
-        output_name: measurement
+          - "0"
 
 # -- Train parametrization --
 train_params:
@@ -61,21 +66,22 @@ train_params:
     sociodemo_age: sociodemo_age_prep
     sociodemo_cat: sociodemo_cat_prep
     chronic_bps: num
+    condition_count: num
     measurement: num
   n_repeats: 1
   n_splits: 3
   model:
-    # # -- Logistic Regression CV
-    # name: lrcv
-    # params:
-    #   max_iter: 1000
-    #   scoring: matthews_score
-    #   class_weight: balanced
-    #   penalty: l2
-    # -- EBM
-    name: ebm
+    # -- Logistic Regression CV
+    name: lrcv
     params:
-      n_jobs: 50
+      max_iter: 1000
+      scoring: matthews_score
+      class_weight: balanced
+      penalty: l2
+    # # -- EBM
+    # name: ebm
+    # params:
+    #   n_jobs: 50
 
 # -- Predict params --
 predict_params:
