@@ -27,7 +27,7 @@ import pandas as pd
 import polars as pl
 
 from src.cohort_generation.genby_record_presence import genby_record_presence
-from src.utils.files import read_params, read_raw_table
+from src.utils.files import read_clean_table, read_params
 from src.utils.tables import (
     get_date_columns,
     getfilter_between_years,
@@ -142,7 +142,7 @@ def main(params):
     print("Generating outcomes table...", flush=True)
 
     # Load required tables
-    person_table: pl.DataFrame = read_raw_table("PERSON", output_frame="polars")
+    person_table: pl.DataFrame = read_clean_table("PERSON", output_frame="polars")
 
     # Filter dates in visit and target table
     # - We only want to assign as index_dates those between start_year and end_year
@@ -151,7 +151,7 @@ def main(params):
     #    placed before the start_year, leaving out all records but those
     #    from static concepts.
     print(" Refiltering VISIT_OCCURRENCE...")
-    visit_table_outcome = read_raw_table("VISIT_OCCURRENCE", output_frame="polars")
+    visit_table_outcome = read_clean_table("VISIT_OCCURRENCE", output_frame="polars")
     visit_table_outcome = filter_population(
         visit_table_outcome,
         validation_params["start_year"],
@@ -161,7 +161,7 @@ def main(params):
 
     # Same with the target_table, we do not want dates outside limits
     print(f" Refiltering {positive_outcome['target_table']}...")
-    target_table = read_raw_table(
+    target_table = read_clean_table(
         positive_outcome["target_table"], output_frame="polars"
     )
     target_table = filter_population(
@@ -244,7 +244,7 @@ def main(params):
 
         # -- Read the file
         print(f" Processing {table_name}")
-        df = read_raw_table(table_name, output_frame="polars")
+        df = read_clean_table(table_name, output_frame="polars")
 
         # -- Filter the dataframe
         # Only keep things in the past if they are chronic/static
