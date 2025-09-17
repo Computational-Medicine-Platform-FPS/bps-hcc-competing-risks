@@ -76,6 +76,7 @@ def get_patients_with_hcc_without_cirrhosis():
     return patients_with_hcc_without_cirrhosis, "person_id"
 
 
+# %%
 def main(params_file: str = "./params.yaml"):
 
     # -- Parameters ---------------------------------------------------
@@ -84,15 +85,44 @@ def main(params_file: str = "./params.yaml"):
 
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
-    save_dir = repo_data_folder / "clean/"
-    os.makedirs(save_dir, exist_ok=True)
+    input_dir = repo_data_folder / "raw/"
+    output_dir = repo_data_folder / "clean/"
+    os.makedirs(output_dir, exist_ok=True)
 
     # -- Start TeeOutput ----------------------------------------------
     original_stdout = sys.stdout
-    tee = TeeOutput(save_dir / "output.log")
+    tee = TeeOutput(output_dir / "output.log")
     sys.stdout = tee
 
-    # for f in
+    # -- Clean the files ----------------------------------------------
+    print("Cleaning files...", flush=True)
+    # Get the lists of codes to remove and their respective columns
+    codes_to_remove = []
+    codes_to_remove.append(get_patients_with_hcc_without_cirrhosis())
+    cols_to_check = [col for _codes, col in codes_to_remove]
+
+    # Iterate over the files
+    for f in os.listdir(input_dir):
+        print(f" - {f}: ", flush=True, end="")
+        df = pl.read_parquet(input_dir / f)
+
+        # Check if there's any matches so we have a quick exit
+        if not any(col in df.columns for col in cols_to_check):
+            print("Nothing to remove.")
+            # Save the file as is and continue
+            df = df.write_parquet(output_dir / f)
+            continue
+
+        # Iterate over the codes and remove any instances
+        for codes, col in codes_to_remove:
+            if col in df.columns:
+                print(f"Removing {col} codes. ", flush=True)
+                df = df.filter(~pl.col(col).is_in(codes))
+            else:
+                pass
+
+        # Save the file after processing
+        df = df.write_parquet(output_dir / f)
 
     # -- Restore original stdout and close file -----------------------
     sys.stdout = original_stdout
