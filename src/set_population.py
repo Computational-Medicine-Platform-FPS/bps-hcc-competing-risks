@@ -225,8 +225,11 @@ def main(params):
     # Iterate over OMOP tables and erase any records outside the validation range
     print("Processing files...")
 
+    file_list = os.listdir(input_dir)
+    file_list = [f for f in file_list if f.endswith(".parquet")]
+
     # Iterate over files
-    for f in os.listdir(input_dir):
+    for f in file_list:
         table_name = f.split(".")[0]
 
         # -- Do not process if:
