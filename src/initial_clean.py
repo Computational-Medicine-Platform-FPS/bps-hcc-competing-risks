@@ -15,9 +15,8 @@ import sys
 
 import polars as pl
 
-from featurization.featurization import featurizers
-from utils.files import read_params, read_raw_table
-from utils.TeeOutput import TeeOutput, print_params
+from src.utils.files import read_params, read_raw_table
+from src.utils.TeeOutput import TeeOutput, print_params
 
 # %%
 
