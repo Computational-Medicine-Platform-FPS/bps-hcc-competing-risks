@@ -105,6 +105,9 @@ def main(params_file: str = "./params.yaml"):
     for f in os.listdir(input_dir):
         print(f" - {f}: ", flush=True, end="")
         df = pl.read_parquet(input_dir / f)
+        # If we have the PERSON table, save the initial patients
+        if f == "PERSON.parquet":
+            n_initial = df.get_column("person_id").n_unique()
 
         # Check if there's any matches so we have a quick exit
         if not any(col in df.columns for col in cols_to_check):
@@ -122,7 +125,22 @@ def main(params_file: str = "./params.yaml"):
                 pass
 
         # Save the file after processing
-        df = df.write_parquet(output_dir / f)
+        df.write_parquet(output_dir / f)
+
+        # -- History of n ---------------------------------------------
+        if f == "PERSON.parquet":
+            n_final = df.get_column("person_id").n_unique()
+
+            # save report
+            str_1 = "History of n:\n"
+            str_2 = f" Initial number of unique patients: {n_initial}\n"
+            str_3 = f" Remaining number of unique patients: {n_final}\n"
+            str_4 = (
+                f" Number of people with hcc without cirrhosis: {n_initial-n_final}\n"
+            )
+
+    # Report history of n:
+    print(str_1, str_2, str_3, str_4)
 
     # -- Restore original stdout and close file -----------------------
     sys.stdout = original_stdout
