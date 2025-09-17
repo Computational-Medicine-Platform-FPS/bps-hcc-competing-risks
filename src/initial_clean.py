@@ -11,6 +11,7 @@ whether they were processed or not.
 import argparse
 import os
 import pathlib
+import shutil
 import sys
 
 import polars as pl
@@ -104,17 +105,24 @@ def main(params_file: str = "./params.yaml"):
     # Iterate over the files
     for f in os.listdir(input_dir):
         print(f" - {f}: ", flush=True, end="")
-        df = pl.read_parquet(input_dir / f)
+        df = pl.scan_parquet(input_dir / f)
+
+        # Check if there's any matches so we have a quick exit
+        if not any(col in df.collect_schema().names() for col in cols_to_check):
+            print("Nothing to remove.")
+            # Save the file as is and continue
+            shutil.copyfile(
+                input_dir / f,
+                output_dir / f,
+            )
+            continue
+
+        # If we got here, we have stuff to do
+        df = df.collect()
+
         # If we have the PERSON table, save the initial patients
         if f == "PERSON.parquet":
             n_initial = df.get_column("person_id").n_unique()
-
-        # Check if there's any matches so we have a quick exit
-        if not any(col in df.columns for col in cols_to_check):
-            print("Nothing to remove.")
-            # Save the file as is and continue
-            df = df.write_parquet(output_dir / f)
-            continue
 
         # Iterate over the codes and remove any instances
         for codes, col in codes_to_remove:
