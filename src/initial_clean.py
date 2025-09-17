@@ -72,7 +72,8 @@ def get_patients_with_hcc_without_cirrhosis():
 
     # Return the list of patients that need to be removed because they have
     # hcc without cirrhosis
-    return patients_with_hcc_without_cirrhosis
+    # Also returns the column where these patients codes are
+    return patients_with_hcc_without_cirrhosis, "person_id"
 
 
 def main(params_file: str = "./params.yaml"):

@@ -19,7 +19,7 @@ def test_returns_patients_with_hcc_but_no_cirrhosis(mock_read_table):
     )
     mock_read_table.return_value = mock_data
 
-    result = get_patients_with_hcc_without_cirrhosis()
+    result, col = get_patients_with_hcc_without_cirrhosis()
 
     assert result == [1]  # Only patient 1 has HCC without cirrhosis
 
@@ -35,7 +35,7 @@ def test_returns_empty_when_all_hcc_patients_have_cirrhosis(mock_read_table):
     )
     mock_read_table.return_value = mock_data
 
-    result = get_patients_with_hcc_without_cirrhosis()
+    result, col = get_patients_with_hcc_without_cirrhosis()
 
     assert result == []
 
@@ -48,7 +48,7 @@ def test_returns_empty_when_no_hcc_patients(mock_read_table):
     )
     mock_read_table.return_value = mock_data
 
-    result = get_patients_with_hcc_without_cirrhosis()
+    result, col = get_patients_with_hcc_without_cirrhosis()
 
     assert result == []
 
@@ -71,7 +71,7 @@ def test_handles_multiple_patients_with_hcc_without_cirrhosis(mock_read_table):
     )
     mock_read_table.return_value = mock_data
 
-    result = get_patients_with_hcc_without_cirrhosis()
+    result, col = get_patients_with_hcc_without_cirrhosis()
 
     assert sorted(result) == [
         1,
