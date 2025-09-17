@@ -17,11 +17,20 @@ stages:
     - general_params.repo_data_folder
     outs:
     - ${general_params.repo_data_folder}/raw/
+  initial_clean:
+    cmd: pixi run python src/initial_clean.py
+    deps:
+    - src/initial_clean.py
+    - src/utils/files.py
+    params:
+    - general_params.repo_data_folder
+    outs:
+    - ${general_params.repo_data_folder}/clean/
   set_population:
     cmd: pixi run python src/set_population.py
     deps:
     - src/set_population.py
-    - ${general_params.repo_data_folder}/raw/
+    - ${general_params.repo_data_folder}/clean/
     params:
     - general_params.repo_data_folder
     - set_population_params
