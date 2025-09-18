@@ -1,4 +1,5 @@
 import pandas as pd
+import polars as pl
 
 from src.utils.files import read_history_table
 
@@ -56,3 +57,85 @@ def measurements(
     df_wide = df_wide.reset_index()
 
     return df_wide
+
+
+# %%
+def measurement_slope() -> pd.DataFrame:
+    # Read the table
+    df: pl.DataFrame = read_history_table("MEASUREMENT", output_frame="polars")
+
+    # Clean table from negative values
+    df = df.filter(pl.col("value_as_number") >= 0)
+
+    # Create a first_date column with the first date for each
+    # patient and measurement_concept_id
+    df = (
+        df.with_columns(
+            [
+                pl.col("measurement_date")
+                .min()
+                .over(["person_id", "measurement_concept_id"])
+                .alias("first_date")
+            ]
+            # Compute number of days since first date
+        )
+        .with_columns(
+            days_since_start=(
+                pl.col("measurement_date") - pl.col("first_date")
+            ).dt.total_days()
+        )
+        .select(
+            [
+                "person_id",
+                "measurement_concept_id",
+                "days_since_start",
+                "value_as_number",
+            ]
+        )
+    )
+
+    #
+    person_col = "person_id"
+    variable_col = "measurement_concept_id"
+    x = "days_since_start"
+    y = "value_as_number"
+    result = (
+        df.group_by([person_col, variable_col])
+        .agg(
+            [
+                pl.col(x).mean().alias("x_mean"),
+                pl.col(y).mean().alias("y_mean"),
+                (pl.col(x) * pl.col(y)).mean().alias("xy_mean"),
+                pl.col(x).pow(2).mean().alias("x2_mean"),
+                pl.len().alias("n"),
+            ]
+        )
+        .with_columns(
+            [
+                # slope = (xy_mean - x_mean * y_mean) / (x2_mean - x_mean^2)
+                (
+                    (pl.col("xy_mean") - pl.col("x_mean") * pl.col("y_mean"))
+                    / (pl.col("x2_mean") - pl.col("x_mean").pow(2))
+                ).alias("slope")
+            ]
+        )
+        .with_columns(
+            [
+                # intercept = y_mean - slope * x_mean
+                (pl.col("y_mean") - pl.col("slope") * pl.col("x_mean")).alias(
+                    "intercept"
+                )
+            ]
+        )
+        .select([person_col, variable_col, "slope", "intercept", "n"])
+    )
+
+    # Pivot to have only one row per patient
+    result = result.pivot(
+        on=variable_col, index="person_id", values=["slope", "intercept", "n"]
+    )
+
+    return result.to_pandas()
+
+
+result = measurement_slope()
