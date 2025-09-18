@@ -59,6 +59,8 @@ featurize_params:
           - min
         clc_deleted:
           - "0"
+    - measurement_slope:
+        output_name: measurement_slope
 
 # -- Train parametrization --
 train_params:
@@ -68,6 +70,7 @@ train_params:
     chronic_bps: num
     condition_count: num
     measurement: num
+    measurement_slope: num
   n_repeats: 1
   n_splits: 3
   model:

@@ -5,7 +5,7 @@ A registry of featurization functions that can be applied.
 from featurization.age_sex import age_sex
 from featurization.bps import bps_event
 from featurization.count import count_event
-from featurization.measurement import measurements
+from featurization.measurement import measurement_slope, measurements
 from src.featurization.condition import count_non_chronic_condition
 from src.featurization.count import count_event
 from src.featurization.sociodemo import (
@@ -23,4 +23,5 @@ featurizers = {
     "bps_event": bps_event,
     "age_sex": age_sex,
     "measurements": measurements,
+    "measurement_slope": measurement_slope,
 }
