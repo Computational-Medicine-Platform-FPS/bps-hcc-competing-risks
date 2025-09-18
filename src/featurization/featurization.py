@@ -2,12 +2,11 @@
 A registry of featurization functions that can be applied.
 """
 
-from featurization.age_sex import age_sex
-from featurization.bps import bps_event
-from featurization.count import count_event
-from featurization.measurement import measurement_slope, measurements
+from src.featurization.age_sex import age_sex
+from src.featurization.bps import bps_event
 from src.featurization.condition import count_non_chronic_condition
 from src.featurization.count import count_event
+from src.featurization.measurement import measurement_slope, measurements
 from src.featurization.sociodemo import (
     chronic_bps_features,
     sociodemo_age_features,

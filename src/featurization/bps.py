@@ -1,6 +1,6 @@
 import pandas as pd
 
-from utils.files import read_history_table
+from src.utils.files import read_history_table
 
 
 def bps_event(
