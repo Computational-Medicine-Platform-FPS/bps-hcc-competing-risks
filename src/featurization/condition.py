@@ -4,8 +4,12 @@ Simple function that reads an omop table and count the number of occurrences.
 """
 
 import pandas as pd
+import polars as pl
 
 from src.utils.files import read_history_table
+from src.utils.tables import add_concept_name_column
+
+# %%
 
 
 def count_non_chronic_condition(
@@ -58,3 +62,90 @@ def count_non_chronic_condition(
 
 
 # %%
+def count_sliced_icd10_codes(n_char: int, excluded_type_concepts: list) -> pd.DataFrame:
+    """
+    Count occurrences of sliced ICD10CM codes by patient.
+
+    Maps standard condition_concept_ids to ICD10CM codes, slices them to specified
+    length, and returns patient-level counts in wide format.
+
+    Parameters
+    ----------
+    n_char : int
+        Number of characters to slice from ICD10CM codes (e.g., 3 for category level).
+    excluded_type_concepts : list
+        List of condition_type_concept_ids to exclude from analysis.
+
+    Returns
+    -------
+    pd.DataFrame
+        Wide format DataFrame with person_id as index and sliced ICD10CM codes
+        as columns containing occurrence counts. Missing combinations are filled with 0.
+
+    Examples
+    --------
+    >>> # Count 3-character ICD10 categories, excluding certain condition types
+    >>> result = count_sliced_icd10_codes(n_char=3, excluded_type_concepts=[32020])
+    >>> result.head()
+         person_id  ICD10CM_A00  ICD10CM_B15  ICD10CM_I25  ...
+    0         1001           0           2           1   ...
+    1         1002           1           0           0   ...
+    """
+
+    # -- LOAD --
+    cond = read_history_table("CONDITION_OCCURRENCE", output_frame="polars")
+    concept = read_history_table("CONCEPT", output_frame="polars")
+    concept_rel = read_history_table("CONCEPT_RELATIONSHIP", output_frame="polars")
+
+    # -- CREATE CONCEPT MAP --
+    # Create a concept map that maps from the condition_concept_id
+    # To the ICD10CM vocabulary.
+    icd10_mapping = (
+        concept_rel.filter(
+            pl.col("concept_id_1").is_in(cond["condition_concept_id"].implode())
+        )
+        .join(
+            concept.select(["concept_id", "vocabulary_id", "concept_code"]),
+            left_on="concept_id_2",
+            right_on="concept_id",
+            how="left",
+        )
+        .filter(
+            (pl.col("vocabulary_id") == "ICD10CM")
+            & (pl.col("relationship_id") == "Mapped from"),
+        )
+        .unique()
+        .with_columns(
+            pl.concat_str(
+                [pl.lit("ICD10CM_"), pl.col("concept_code").str.slice(0, n_char)]
+            ).alias("icd10_slice"),
+        )
+        .select(["concept_id_1", "icd10_slice"])
+    )
+
+    # -- Clean CONDITION OCCURRENCE --
+    # Remove instances of condition_type_concept_id
+    cond = cond.filter(
+        ~(pl.col("condition_type_concept_id").is_in(excluded_type_concepts))
+    )
+
+    # -- Join with icd10_mapping --
+    # Join condition_concept_id with the icd10_mapping to get the new column
+    cond = cond.join(
+        icd10_mapping,
+        left_on="condition_concept_id",
+        right_on="concept_id_1",
+        how="inner",
+    )
+
+    # -- Compute counting and return --
+    # Count occurrences by patient and specified column
+    cond = (
+        cond.group_by(["person_id", "icd10_slice"]).len()
+        # Pivot to wide format
+        .pivot(on="icd10_slice", index="person_id", values="len")
+        # Fill NaN values with 0 since these represent no events
+        .fill_null(0)
+    )
+
+    return cond.to_pandas()
