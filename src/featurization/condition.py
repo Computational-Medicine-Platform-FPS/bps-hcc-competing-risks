@@ -13,7 +13,7 @@ from src.utils.tables import add_concept_name_column
 
 
 def count_non_chronic_condition(
-    col_to_count: str, type_concept_to_remove: list
+    col_to_count: str, excluded_type_concepts: list
 ) -> pd.DataFrame:
     """
     Count occurrences of values in a specified column grouped by person_id,
@@ -23,7 +23,7 @@ def count_non_chronic_condition(
     ----------
     col_to_count : str
         column of the table to count occurrences with.
-    type_concept_to_remove : list
+    excluded_type_concepts : list
         List of type_concept_id that will be removed prior grouping.
 
     Returns
@@ -41,7 +41,7 @@ def count_non_chronic_condition(
         raise ValueError(f"Missing required columns: {missing_cols}")
 
     # Remove instances of condition_type_concept_id
-    df = df.loc[~df["condition_type_concept_id"].isin(type_concept_to_remove)]
+    df = df.loc[~df["condition_type_concept_id"].isin(excluded_type_concepts)]
 
     # Count occurrences by patient and specified column
     df = df.groupby(["person_id", col_to_count]).size().reset_index(name="count")
