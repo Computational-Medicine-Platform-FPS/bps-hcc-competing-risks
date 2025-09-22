@@ -6,7 +6,8 @@ from src.featurization.age_sex import age_sex
 from src.featurization.bps import bps_event
 from src.featurization.condition import (
     count_non_chronic_condition,
-    count_sliced_icd10_codes,
+    count_sliced_icd10_source_codes,
+    count_sliced_icd10_standard_codes,
 )
 from src.featurization.count import count_event
 from src.featurization.measurement import measurement_slope, measurements
@@ -22,7 +23,8 @@ featurizers = {
     "sociodemo_cat_features": sociodemo_cat_features,
     "chronic_bps_features": chronic_bps_features,
     "count_non_chronic_condition": count_non_chronic_condition,
-    "count_sliced_icd10_codes": count_sliced_icd10_codes,
+    "count_sliced_icd10_standard_codes": count_sliced_icd10_standard_codes,
+    "count_sliced_icd10_source_codes": count_sliced_icd10_source_codes,
     "bps_event": bps_event,
     "age_sex": age_sex,
     "measurements": measurements,
