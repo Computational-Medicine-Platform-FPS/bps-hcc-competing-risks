@@ -62,7 +62,9 @@ def count_non_chronic_condition(
 
 
 # %%
-def count_sliced_icd10_codes(n_char: int, excluded_type_concepts: list) -> pd.DataFrame:
+def count_sliced_icd10_standard_codes(
+    n_char: int, excluded_type_concepts=None, include_type_concepts=None
+) -> pd.DataFrame:
     """
     Count occurrences of sliced ICD10CM codes by patient.
 
@@ -73,8 +75,10 @@ def count_sliced_icd10_codes(n_char: int, excluded_type_concepts: list) -> pd.Da
     ----------
     n_char : int
         Number of characters to slice from ICD10CM codes (e.g., 3 for category level).
-    excluded_type_concepts : list
-        List of condition_type_concept_ids to exclude from analysis.
+    excluded_type_concepts : list, optional. By default None
+        List of condition_type_concept_ids to exclude from analysis. (ie. Black list)
+    include_type_concepts : list, optional. By default None
+        List of condition_type_concept_ids to include from analysis. (ie. White list)
 
     Returns
     -------
@@ -93,9 +97,24 @@ def count_sliced_icd10_codes(n_char: int, excluded_type_concepts: list) -> pd.Da
     """
 
     # -- LOAD --
-    cond = read_history_table("CONDITION_OCCURRENCE", output_frame="polars")
-    concept = read_history_table("CONCEPT", output_frame="polars")
-    concept_rel = read_history_table("CONCEPT_RELATIONSHIP", output_frame="polars")
+    cond: pl.DataFrame = read_history_table(
+        "CONDITION_OCCURRENCE", output_frame="polars"
+    )
+    concept: pl.DataFrame = read_history_table("CONCEPT", output_frame="polars")
+    concept_rel: pl.DataFrame = read_history_table(
+        "CONCEPT_RELATIONSHIP", output_frame="polars"
+    )
+
+    # -- Clean CONDITION OCCURRENCE --
+    # Remove or keep instances of condition_type_concept_id
+    if excluded_type_concepts:
+        cond = cond.filter(
+            ~(pl.col("condition_type_concept_id").is_in(excluded_type_concepts))
+        )
+    if include_type_concepts:
+        cond = cond.filter(
+            (pl.col("condition_type_concept_id").is_in(include_type_concepts))
+        )
 
     # -- CREATE CONCEPT MAP --
     # Create a concept map that maps from the condition_concept_id
@@ -114,19 +133,13 @@ def count_sliced_icd10_codes(n_char: int, excluded_type_concepts: list) -> pd.Da
             (pl.col("vocabulary_id") == "ICD10CM")
             & (pl.col("relationship_id") == "Mapped from"),
         )
-        .unique()
         .with_columns(
             pl.concat_str(
                 [pl.lit("ICD10CM_"), pl.col("concept_code").str.slice(0, n_char)]
             ).alias("icd10_slice"),
         )
         .select(["concept_id_1", "icd10_slice"])
-    )
-
-    # -- Clean CONDITION OCCURRENCE --
-    # Remove instances of condition_type_concept_id
-    cond = cond.filter(
-        ~(pl.col("condition_type_concept_id").is_in(excluded_type_concepts))
+        .unique()
     )
 
     # -- Join with icd10_mapping --
