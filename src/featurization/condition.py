@@ -9,9 +9,8 @@ import polars as pl
 from src.utils.files import read_history_table
 from src.utils.tables import add_concept_name_column
 
+
 # %%
-
-
 def count_non_chronic_condition(
     col_to_count: str, excluded_type_concepts: list
 ) -> pd.DataFrame:
@@ -63,7 +62,10 @@ def count_non_chronic_condition(
 
 # %%
 def count_sliced_icd10_standard_codes(
-    n_char: int, excluded_type_concepts=None, include_type_concepts=None
+    n_char: int,
+    excluded_type_concepts=None,
+    included_type_concepts=None,
+    prefix=None,
 ) -> pd.DataFrame:
     """
     Count occurrences of sliced ICD10CM codes by patient.
@@ -77,8 +79,10 @@ def count_sliced_icd10_standard_codes(
         Number of characters to slice from ICD10CM codes (e.g., 3 for category level).
     excluded_type_concepts : list, optional. By default None
         List of condition_type_concept_ids to exclude from analysis. (ie. Black list)
-    include_type_concepts : list, optional. By default None
+    included_type_concepts : list, optional. By default None
         List of condition_type_concept_ids to include from analysis. (ie. White list)
+    prefix : str, optional. By default None
+        Prefix to append to column names. Useful to avoid column names conflicts.
 
     Returns
     -------
@@ -111,9 +115,9 @@ def count_sliced_icd10_standard_codes(
         cond = cond.filter(
             ~(pl.col("condition_type_concept_id").is_in(excluded_type_concepts))
         )
-    if include_type_concepts:
+    if included_type_concepts:
         cond = cond.filter(
-            (pl.col("condition_type_concept_id").is_in(include_type_concepts))
+            (pl.col("condition_type_concept_id").is_in(included_type_concepts))
         )
 
     # -- CREATE CONCEPT MAP --
@@ -161,11 +165,16 @@ def count_sliced_icd10_standard_codes(
         .fill_null(0)
     )
 
+    if prefix:
+        cond = cond.rename(
+            {col: f"{prefix}{col}" for col in cond.columns if col != "person_id"}
+        )
+
     return cond.to_pandas()
 
 
 def count_sliced_icd10_source_codes(
-    n_char: int, excluded_type_concepts=[], include_type_concepts=[]
+    n_char: int, excluded_type_concepts=None, included_type_concepts=None, prefix=None
 ) -> pd.DataFrame:
     """
     Count occurrences of sliced ICD10CM codes by patient.
@@ -178,10 +187,12 @@ def count_sliced_icd10_source_codes(
     ----------
     n_char : int
         Number of characters to slice from ICD10CM codes (e.g., 3 for category level).
-    excluded_type_concepts : list, optional. By default []
+    excluded_type_concepts : list, optional. By default None
         List of condition_type_concept_ids to exclude from analysis. (ie. Black list)
-    include_type_concepts : list, optional. By default []
+    included_type_concepts : list, optional. By default None
         List of condition_type_concept_ids to include from analysis. (ie. White list)
+    prefix : str, optional. By default None
+        Prefix to append to column names. Useful to avoid column names conflicts.
 
     Returns
     -------
@@ -210,9 +221,9 @@ def count_sliced_icd10_source_codes(
         cond = cond.filter(
             ~(pl.col("condition_type_concept_id").is_in(excluded_type_concepts))
         )
-    if include_type_concepts:
+    if included_type_concepts:
         cond = cond.filter(
-            (pl.col("condition_type_concept_id").is_in(include_type_concepts))
+            (pl.col("condition_type_concept_id").is_in(included_type_concepts))
         )
 
     # Retrieve only ICD10CM codes
@@ -240,5 +251,10 @@ def count_sliced_icd10_source_codes(
         # Fill NaN values with 0 since these represent no events
         .fill_null(0)
     )
+
+    if prefix:
+        cond = cond.rename(
+            {col: f"{prefix}{col}" for col in cond.columns if col != "person_id"}
+        )
 
     return cond.to_pandas()
