@@ -1,6 +1,7 @@
 # User-defined
 data
 sandbox
+AutogluonModels
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
