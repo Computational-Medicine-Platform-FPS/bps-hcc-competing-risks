@@ -36,51 +36,52 @@ featurize_params:
         output_name: sociodemo_age
     - sociodemo_cat_features:
         output_name: sociodemo_cat
-    # - count_sliced_icd10_source_codes:
-    #     output_name: chronic_bps
-    #     n_char: 1
-    #     include_type_concepts:
-    #       - 32840
-    # - count_sliced_icd10_source_codes:
-    #     output_name: condition_count_source_icd10
-    #     n_char: 1
-    #     excluded_type_concepts:
-    #       - 32840
-    # - measurements:
-    #     output_name: measurement
-    #     omop_measure: MEASUREMENT
-    #     col_analy_name: measurement_concept_id
-    #     col_analy_value: value_as_number
-    #     stats:
-    #       - mean
-    #       - std
-    #       - max
-    #       - min
-    #     clc_deleted:
-    #       - "0"
-    # - measurement_slope:
-    #     output_name: measurement_slope
+    - count_sliced_icd10_source_codes:
+        output_name: chronic_bps
+        n_char: 3
+        include_type_concepts:
+          - 32840
+        prefix: chronic_
+    - count_sliced_icd10_source_codes:
+        output_name: condition_count_source_icd10
+        n_char: 2
+        excluded_type_concepts:
+          - 32840
+    - measurements:
+        output_name: measurement
+        omop_measure: MEASUREMENT
+        col_analy_name: measurement_concept_id
+        col_analy_value: value_as_number
+        stats:
+          - mean
+          - std
+          - max
+          - min
+        clc_deleted:
+          - "0"
+    - measurement_slope:
+        output_name: measurement_slope
 train_params:
   n_repeats: 33
   n_splits: 3
   preprocessors_to_use: # Define the features file to use and which preprocessor to apply
     sociodemo_age: sociodemo_age_prep
     sociodemo_cat: sociodemo_cat_prep
-    # chronic_bps: num
-    # condition_count_source_icd10: num
-    # measurement: num
-    # measurement_slope: num
+    chronic_bps: num
+    condition_count_source_icd10: num
+    measurement: num
+    measurement_slope: num
   model:
-    # # -- Logistic Regression CV
-    # name: lrcv
-    # params:
-    #   max_iter: 1000
-    #   scoring: matthews_score
-    #   class_weight: balanced
-    #   penalty: l2
-    # -- EBM
-    name: ebm
+    # -- Logistic Regression CV
+    name: lrcv
     params:
+      max_iter: 1000
+      scoring: matthews_score
+      class_weight: balanced
+      penalty: l2
+    # # -- EBM
+    # name: ebm
+    # params:
 
 # -- Predict params --
 predict_params:
