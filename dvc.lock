@@ -110,8 +110,8 @@ stages:
       nfiles: 15
     - path: src/featurization/
       hash: md5
-      md5: 5169ab132b3488dfc25322aa562dfb1d.dir
-      size: 39327
+      md5: def4a4f358f1ac9ce659812a79310a51.dir
+      size: 39357
       nfiles: 16
     - path: src/featurize.py
       hash: md5
@@ -127,13 +127,13 @@ stages:
               output_name: sociodemo_cat
           - count_sliced_icd10_source_codes:
               output_name: chronic_bps
-              n_char: 1
-              include_type_concepts:
+              n_char: 3
+              included_type_concepts:
               - 32840
               prefix: chronic_
           - count_sliced_icd10_source_codes:
               output_name: condition_count_source_icd10
-              n_char: 3
+              n_char: 2
               excluded_type_concepts:
               - 32840
           - measurements:
@@ -155,16 +155,16 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: 2f07e6126873b2049e5e48cfc88c6222.dir
-      size: 12055310
+      md5: 8b48b73e523648a4c20b2b6db7e75a29.dir
+      size: 11677419
       nfiles: 7
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: 2f07e6126873b2049e5e48cfc88c6222.dir
-      size: 12055310
+      md5: 8b48b73e523648a4c20b2b6db7e75a29.dir
+      size: 11677419
       nfiles: 7
     - path: ./data//history/
       hash: md5
@@ -209,16 +209,16 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: 26108ca376bbbc352b81dff6ecc9790c.dir
-      size: 110265071
+      md5: 6e758d38ad4a80c2eb2028253eaea502.dir
+      size: 76364275
       nfiles: 6
   predict:
     cmd: pixi run python src/predict.py
     deps:
     - path: ./data//train/
       hash: md5
-      md5: 26108ca376bbbc352b81dff6ecc9790c.dir
-      size: 110265071
+      md5: 6e758d38ad4a80c2eb2028253eaea502.dir
+      size: 76364275
       nfiles: 6
     - path: src/predict.py
       hash: md5
@@ -232,8 +232,8 @@ stages:
     outs:
     - path: ./data//predict
       hash: md5
-      md5: f8211e44d8cac9d12280e1252711d408.dir
-      size: 1194011
+      md5: 71229f9c29e3e13d80d9f921e8171c19.dir
+      size: 1193776
       nfiles: 2
   initial_clean:
     cmd: pixi run python src/initial_clean.py

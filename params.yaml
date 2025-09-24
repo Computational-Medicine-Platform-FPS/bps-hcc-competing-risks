@@ -39,7 +39,7 @@ featurize_params:
     - count_sliced_icd10_source_codes:
         output_name: chronic_bps
         n_char: 3
-        include_type_concepts:
+        included_type_concepts:
           - 32840
         prefix: chronic_
     - count_sliced_icd10_source_codes:
