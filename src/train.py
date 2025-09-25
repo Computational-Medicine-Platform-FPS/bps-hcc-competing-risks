@@ -16,7 +16,7 @@ from dvclive import Live
 from joblib import dump
 from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
-from sklearn.metrics import make_scorer, matthews_corrcoef
+from sklearn.metrics import make_scorer, matthews_corrcoef, recall_score
 from sklearn.model_selection import RepeatedStratifiedKFold, cross_validate
 from sklearn.pipeline import Pipeline
 
@@ -55,10 +55,11 @@ def main(params_file: str = "./params.yaml"):
         "accuracy": "accuracy",
         "precision": "precision",
         "recall": "recall",
+        "specificity": make_scorer(recall_score, pos_label=0),
         "balanced_accuracy": "balanced_accuracy",
         "f1": "f1",
         "jaccard": "jaccard",
-        "matthews_score": matthews_score,
+        "matthews_score": make_scorer(matthews_corrcoef),
     }
 
     # -- Start TeeOutput ----------------------------------------------
