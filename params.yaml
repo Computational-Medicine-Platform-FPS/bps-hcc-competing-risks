@@ -26,8 +26,8 @@ outcome_generation_params:
     target_concept_ids: # each code that will be assigned as case
       - 4001171
 set_history_params:
-  horizon: 30
-  history: 290
+  horizon: 180
+  history: 360
 
 # -- Feature generation params --
 featurize_params:
