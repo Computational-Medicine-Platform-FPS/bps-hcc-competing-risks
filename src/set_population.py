@@ -23,7 +23,15 @@ import pathlib
 import shutil
 import sys
 
+# %%
 import pandas as pd
+
+cot = pd.read_parquet("/home/user/projects/bps-pred-hepc/data/raw/COHORT.parquet")
+# cot[cot.sub]
+
+# %%
+
+
 import polars as pl
 
 from src.cohort_generation.genby_record_presence import genby_record_presence
@@ -41,6 +49,7 @@ def filter_population(
     start_year: str,
     end_year: str,
     static_type_concept_ids: list,
+    include_patients: list,
     verbose: int = 0,
 ) -> pl.DataFrame:
     """Return a filtered dataframe.
@@ -72,6 +81,9 @@ def filter_population(
     # Convert to polars if needed
     if isinstance(df, pd.DataFrame):
         df = pl.from_pandas(df)
+
+    if isinstance(include_patients, list):
+        df = df.filter(pl.col("person_id").is_in(include_patients))
 
     if verbose >= 1:
         start_date_col, end_date_col = get_date_columns(df)
@@ -142,7 +154,16 @@ def main(params):
     print("Generating outcomes table...", flush=True)
 
     # Load required tables
-    person_table: pl.DataFrame = read_clean_table("PERSON", output_frame="polars")
+    person_table: pl.DataFrame = read_raw_table("PERSON", output_frame="polars")
+    if validation_params.get("include_cohort_definition_id", False):
+        cohort = read_raw_table("COHORT")
+        include_patients = (
+            cohort[cohort.cohort_definition_id.isin([1, 2])]
+            .subject_id.unique()
+            .tolist()
+        )
+    else:
+        include_patients = []
 
     # Filter dates in visit and target table
     # - We only want to assign as index_dates those between start_year and end_year
@@ -157,6 +178,7 @@ def main(params):
         validation_params["start_year"],
         validation_params["end_year"],
         [],
+        include_patients,
     )
 
     # Same with the target_table, we do not want dates outside limits
@@ -169,6 +191,7 @@ def main(params):
         validation_params["start_year"],
         validation_params["end_year"],
         [],
+        include_patients,
     )
 
     # Generate the outcome
@@ -256,6 +279,7 @@ def main(params):
             validation_params["start_year"],
             validation_params["end_year"],
             validation_params["static_type_concept_ids"],
+            include_patients,
         )
 
         # -- Keep only ppl with outcome
