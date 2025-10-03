@@ -54,6 +54,7 @@ featurize_params:
         col_analy_value: value_as_number
         stats:
           - mean
+          - median
           - std
           - max
           - min
@@ -69,8 +70,8 @@ train_params:
     sociodemo_cat: sociodemo_cat_prep
     chronic_bps: num
     condition_count_source_icd10: num
-    measurement: num
-    measurement_slope: num
+    measurement: num_median
+    measurement_slope: num_median
   model:
     # -- Logistic Regression CV
     name: lrcv
