@@ -18,3 +18,14 @@ num = Pipeline(
         ),
     ]
 )
+
+# Standard Scaler with median imputing
+num_median = Pipeline(
+    steps=[
+        ("scaler", StandardScaler()),
+        (
+            "nan_median",
+            SimpleImputer(missing_values=np.nan, strategy="median"),
+        ),
+    ]
+)
