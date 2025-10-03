@@ -38,7 +38,7 @@ featurize_params:
         output_name: sociodemo_cat
     - count_sliced_icd10_source_codes:
         output_name: chronic_bps
-        n_char: 3
+        n_char: 2
         included_type_concepts:
           - 32840
         prefix: chronic_
