@@ -25,6 +25,10 @@ outcome_generation_params:
     target_column: condition_concept_id # Name of the column to check
     target_concept_ids: # each code that will be assigned as case
       - 4001171
+  negative_outcome_params: 
+    method: random
+    
+# -- set_history params --
 set_history_params:
   horizon: 180
   history: 360
