@@ -1,0 +1,37 @@
+#!/bin/bash
+
+# ==============================================================================
+# Cherry-pick commits from another repository
+# ==============================================================================
+# How to add a remote repository to your current repo and cherry-pick specific 
+# commits from it.
+#
+# This is meant to retrieve useful commits from other repositories based on this
+# template.
+#
+# DISCLAIMER: This is a reference guide, not meant to be executed as-is.
+# Replace placeholder values with your actual repository URLs and commit hashes.
+# ==============================================================================
+
+# 1. Add the remote repository
+git remote add other-repo https://github.com/user/other-repo.git
+
+# 2. Fetch commits and branches from the remote
+git fetch other-repo
+
+# 3. View commits from the remote branch
+# We need the sha of the commit we want
+git nicelog --remotes=other-repo
+# or
+git log other-repo/main --oneline
+
+# 4. Cherry-pick 
+# a specific commit
+git cherry-pick abc123def
+# Cherry-pick multiple commits (space-separated)
+git cherry-pick abc123def 456ghi789 def012abc
+# Cherry-pick a range of commits (oldest..newest)
+git cherry-pick abc123def..xyz789abc
+
+# Optional: Remove the remote when done
+git remote remove other-repo
