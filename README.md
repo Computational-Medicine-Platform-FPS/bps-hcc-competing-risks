@@ -136,7 +136,7 @@ set_population_params:
     - 32840
 ```
 
-### Outcome generation7833779
+### Outcome generation
 
 Outcomes are stored in a table, `outcome.parquet`, with columns:
 
