@@ -161,7 +161,11 @@ def main(params):
     if population_params.get("include_cohort_definition_id", False):
         cohort = read_raw_table("COHORT")
         include_patients = (
-            cohort[cohort.cohort_definition_id.isin([1, 2])]
+            cohort[
+                cohort.cohort_definition_id.isin(
+                    population_params["include_cohort_definition_id"]
+                )
+            ]
             .subject_id.unique()
             .tolist()
         )
