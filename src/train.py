@@ -11,7 +11,6 @@ import warnings
 
 import numpy as np
 import pandas as pd
-import yaml
 from dvclive import Live
 from joblib import dump
 from sklearn.base import clone
@@ -20,10 +19,10 @@ from sklearn.metrics import make_scorer, matthews_corrcoef, recall_score
 from sklearn.model_selection import RepeatedStratifiedKFold, cross_validate
 from sklearn.pipeline import Pipeline
 
-from models.models import models
-from preprocessors.preprocessors import preprocessors
-from utils.files import read_params
-from utils.TeeOutput import TeeOutput, print_params
+from src.models.models import models
+from src.preprocessors.preprocessors import preprocessors
+from src.utils.files import read_params
+from src.utils.TeeOutput import TeeOutput, print_params
 
 warnings.filterwarnings("ignore", category=UserWarning)
 
