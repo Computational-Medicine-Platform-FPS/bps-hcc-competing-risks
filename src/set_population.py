@@ -251,8 +251,8 @@ def main(params):
         flush=True,
     )
 
-    # -- Restrict to validation time range ----------------------------
-    # Iterate over OMOP tables and erase any records outside the validation range
+    # -- Restrict to population time range ----------------------------
+    # Iterate over OMOP tables and erase any records outside the population range
     print("Processing files...")
 
     file_list = os.listdir(input_dir)
