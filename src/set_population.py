@@ -28,7 +28,7 @@ import polars as pl
 
 import src.cohort_generation.cases as cohort_cases
 import src.cohort_generation.controls as cohort_controls
-from src.utils.files import read_params, read_raw_table
+from src.utils.files import read_clean_table, read_params
 from src.utils.tables import (
     get_date_columns,
     getfilter_between_years,
@@ -151,9 +151,9 @@ def main(params):
     print("Generating outcomes table...", flush=True)
 
     # Load required tables
-    person_table: pl.DataFrame = read_raw_table("PERSON", output_frame="polars")
+    person_table: pl.DataFrame = read_clean_table("PERSON", output_frame="polars")
     if population_params.get("include_cohort_definition_id", False):
-        cohort: pd.DataFrame = read_raw_table("COHORT")
+        cohort: pd.DataFrame = read_clean_table("COHORT")
         include_patients = (
             cohort[
                 cohort.cohort_definition_id.isin(
