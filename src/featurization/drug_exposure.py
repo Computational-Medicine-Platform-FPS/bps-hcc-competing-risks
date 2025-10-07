@@ -27,16 +27,26 @@ def join_next_concept(
 
     The function can be used sequentially to go deeper in the concept map.
 
-    Args:
-        df: Current dataframe
-        concept_rel: Concept relationship dataframe
-        concept: Concept dataframe
-        from_level: Current concept level (e.g., 1 for concept_id_1)
-        to_level: Next concept level (e.g., 2 for concept_id_2)
-        relationship_ids: List of relationship IDs to filter on
+    Parameters
+    ----------
+    df : polars.DataFrame
+        Current dataframe containing concept IDs to map.
+    concept_rel : polars.DataFrame
+        Concept relationship dataframe.
+    concept : polars.DataFrame
+        Concept dataframe.
+    from_level : int
+        Current concept level (e.g., 1 for concept_id_1).
+    to_level : int
+        Next concept level to join (e.g., 2 for concept_id_2).
+    relationship_ids : list of str
+        List of relationship IDs to filter on when joining
+        `concept_rel`.
 
-    Returns:
-        DataFrame with new concept level joined
+    Returns
+    -------
+    polars.DataFrame
+        DataFrame with the new concept level columns joined.
     """
     # Rename concept_rel columns to match the target levels
     rel_renamed = (
@@ -121,19 +131,26 @@ def create_drug_concept_map(
     in the OMOP standard vocabularies until it reaches an "Ingredient"
     concept from the RxNorm vocabulary.
 
-    Args:
-        drug_exposure (pl.dataframe): drug_exposure omop table
-        concept (pl.dataframe): concept omop table
-        concept_rel (pl.dataframe): concept relationship omop table
-        max_depth (int): Maximum number of iterations allowed.
+    Parameters
+    ----------
+    drug_exposure : pl.dataframe
+        Drug exposure OMOP table.
+    concept : pl.dataframe
+        Concept OMOP table.
+    concept_rel : pl.dataframe
+        Concept relationship OMOP table.
+    max_depth : int
+        Maximum number of iterations allowed for relationship traversal.
 
-    Returns:
-        drug_map (pl.dataframe): Table containing all the sequential mappings
-            until reaching the max_depth.
-        unmapped_concepts (pl.dataframe): Table containing all the sequential mappings
-            until reaching the max_depth only for the concepts that did not reach
-            an RxNorm Ingredient at the end.
-
+    Returns
+    -------
+    drug_map : pl.dataframe
+        Table containing all the sequential mappings until reaching the
+        max_depth.
+    unmapped_concepts : pl.dataframe
+        Table containing all the sequential mappings until reaching the
+        max_depth, only for the concepts that did not reach an RxNorm
+        Ingredient at the end.
     """
 
     # Define relationship types used for traversal
