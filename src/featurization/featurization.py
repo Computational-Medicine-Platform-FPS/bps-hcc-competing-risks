@@ -10,6 +10,7 @@ from src.featurization.condition import (
     count_sliced_icd10_standard_codes,
 )
 from src.featurization.count import count_event
+from src.featurization.drug_exposure import count_active_ingredient
 from src.featurization.measurement import measurement_slope, measurements
 from src.featurization.sociodemo import (
     chronic_bps_features,
@@ -29,4 +30,5 @@ featurizers = {
     "age_sex": age_sex,
     "measurements": measurements,
     "measurement_slope": measurement_slope,
+    "count_active_ingredient": count_active_ingredient,
 }
