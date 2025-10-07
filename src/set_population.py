@@ -108,7 +108,7 @@ def main(params):
     population_params = params["set_population_params"]
     outcome_params = params["outcome_generation_params"]
     positive_outcome = outcome_params["positive_outcome_params"]
-    negative_outcome = outcome_params.get("positive_outcome_params", {})
+    negative_outcome = outcome_params["negative_outcome_params"]
 
     # Some tables have dates, but they should not be restricted
     ignored_tables = [
@@ -219,11 +219,13 @@ def main(params):
         outcome_controls = cohort_controls.get_random_visit(
             outcome_controls, visit_table_outcome, outcome_params["date_seed"]
         )
+
     elif negative_outcome.get("method", False) == "fixed_date":
 
-        assert (
-            "fixed_date" in negative_outcome.keys()
-        ), "No fixed_date parameter provided.\nPlease indicate a date in fomat '%Y-%m-%d' or 'last' to use end_year parameter."
+        assert "fixed_date" in negative_outcome.keys(), (
+            "No fixed_date parameter provided. Please indicate a date in format"
+            + " '%Y-%m-%d' or indicate 'last' to use end_year parameter."
+        )
 
         if negative_outcome["fixed_date"] == "last":
             fixed_date = f"{population_params['end_year']}-12-31"
@@ -231,6 +233,11 @@ def main(params):
             fixed_date = negative_outcome["fixed_date"]
 
         outcome_controls = cohort_controls.fixed_date(outcome_controls, fixed_date)
+
+    else:
+        raise KeyError(
+            "No valid negative_outcome_params rule defined. Use 'random' or 'fixed_date'."
+        )
 
     # -- Clean up
     # Join cases and controls
