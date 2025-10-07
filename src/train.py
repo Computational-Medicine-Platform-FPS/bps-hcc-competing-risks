@@ -86,7 +86,7 @@ def main(params_file: str = "./params.yaml"):
     preprocessors_to_use = train_params["preprocessors_to_use"]
     for i, (table_file, table_preproc) in enumerate(preprocessors_to_use.items()):
         if table_file is None:
-            raise ValueError("No files to use. Check fetures_to_use at params.yaml")
+            raise ValueError("No files to use. Check features_to_use at params.yaml")
         print(f" {i+1} {table_file}", end=" ", flush=True)
         # Retrieve the file
         file_path = repo_data_folder / f"features/{table_file}.parquet"
