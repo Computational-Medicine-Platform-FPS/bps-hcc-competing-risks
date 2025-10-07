@@ -113,7 +113,7 @@ def genby_record_presence(
     outcome_controls = pl.DataFrame(
         {
             "person_id": list(control_patients),
-            "index_date": pl.lit(None),
+            "index_date": None,
             "outcome": 0,
         }
     )
