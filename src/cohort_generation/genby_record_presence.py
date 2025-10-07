@@ -88,7 +88,7 @@ def genby_record_presence(
     outcome : pl.DataFrame
         outcome file with columns person_id, index_date and outcome
     target_table_keep_id : pl.Series
-        Series with the id of the records used to generate the outcome.ñ
+        Series with the id of the records used to generate the outcome.
         These id will need to be removed from training data.
     """
     # %%
