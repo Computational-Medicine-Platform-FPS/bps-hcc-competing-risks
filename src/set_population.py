@@ -23,15 +23,7 @@ import pathlib
 import shutil
 import sys
 
-# %%
 import pandas as pd
-
-cot = pd.read_parquet("/home/user/projects/bps-pred-hepc/data/raw/COHORT.parquet")
-# cot[cot.sub]
-
-# %%
-
-
 import polars as pl
 
 import src.cohort_generation.cases as cohort_cases
