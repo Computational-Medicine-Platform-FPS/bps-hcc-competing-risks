@@ -46,10 +46,18 @@ def get_random_visit(
     # Join back with outcome_controls
     outcome_controls = outcome_controls.join(sampled_visits, on="person_id", how="left")
 
+    # Drop nans
+    # TODO: Assign ppl with missing visits the last of aggregate Consultas_AP
+    # - We need to add that info to OMOP first.
+    #   - First we need to add Consultas data to OBSERVATION table.
+    #   - Use code 3003821 - History of Outpatient visits
+    outcome_controls = outcome_controls.drop_nulls("index_date")
+    outcome_controls = outcome_controls.select(["person_id", "index_date", "outcome"])
+
     return outcome_controls
 
 
-def genby_record_presence(
+def fixed_date(
     person_table: pl.DataFrame,
     visit_table: pl.DataFrame,
     target_table: pl.DataFrame,
@@ -151,6 +159,7 @@ def genby_record_presence(
     outcome_controls = pl.DataFrame(
         {
             "person_id": list(control_patients),
+            "index_date": pl.lit(None),
             "outcome": 0,
         }
     )
@@ -169,4 +178,4 @@ def genby_record_presence(
     # -- Join them
     outcome = pl.concat([outcome_cases, outcome_controls])
 
-    return outcome, target_table_keep_id
+    return outcome_cases, outcome_controls, target_table_keep_id
