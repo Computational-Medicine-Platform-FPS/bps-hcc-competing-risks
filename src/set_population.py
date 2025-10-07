@@ -159,7 +159,7 @@ def main(params):
     # Load required tables
     person_table: pl.DataFrame = read_raw_table("PERSON", output_frame="polars")
     if population_params.get("include_cohort_definition_id", False):
-        cohort = read_raw_table("COHORT")
+        cohort: pd.DataFrame = read_raw_table("COHORT")
         include_patients = (
             cohort[
                 cohort.cohort_definition_id.isin(
