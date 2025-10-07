@@ -27,6 +27,7 @@ import pandas as pd
 import polars as pl
 
 import src.cohort_generation.cases as cohort_cases
+import src.cohort_generation.controls as cohort_controls
 from src.utils.files import read_params, read_raw_table
 from src.utils.tables import (
     get_date_columns,
@@ -107,6 +108,7 @@ def main(params):
     population_params = params["set_population_params"]
     outcome_params = params["outcome_generation_params"]
     positive_outcome = outcome_params["positive_outcome_params"]
+    negative_outcome = outcome_params.get("positive_outcome_params", {})
 
     # Some tables have dates, but they should not be restricted
     ignored_tables = [
@@ -193,7 +195,7 @@ def main(params):
         include_patients,
     )
 
-    # Generate the outcome
+    # -- Generate the cases --
     # build the target_table identifier
     target_id_column = f"{positive_outcome['target_table'].lower()}_id"
 
@@ -202,14 +204,27 @@ def main(params):
     ), f"{target_id_column} not present in target_table"
 
     # Retrieve the cases
-    outcome_cases, target_table_keep_id = cohort_cases.genby_record_presence(
-        person_table,
-        target_table,
-        positive_outcome["target_column"],
-        positive_outcome["target_concept_ids"],
-        target_id_column,
+    outcome_cases, outcome_controls, target_table_keep_id = (
+        cohort_cases.genby_record_presence(
+            person_table,
+            target_table,
+            positive_outcome["target_column"],
+            positive_outcome["target_concept_ids"],
+            target_id_column,
+        )
     )
 
+    # -- Generate the controls --
+    if negative_outcome.get("method", False) == "random":
+        outcome_controls = cohort_controls.get_random_visit(
+            outcome_controls, visit_table_outcome, outcome_params["date_seed"]
+        )
+    elif negative_outcome.get("method", False) == "fixed":
+        outcome_controls = cohort_controls.fixed_date(
+            outcome_controls, visit_table_outcome, outcome_params["date_seed"]
+        )
+
+    # -- Clean up
     # Join cases and controls
     outcome = pl.concat([outcome_cases, outcome_controls])
 
