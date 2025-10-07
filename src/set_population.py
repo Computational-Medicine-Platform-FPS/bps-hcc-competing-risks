@@ -8,7 +8,7 @@ This script applies the validation scheme defined in:
 
 The validation does the following:
 - It restricts the data to records occurring after a 'start_year' and before an 'end_year',
-defined in section validation_params in params.yaml
+defined in section set_population_params in params.yaml
 - It generates a table, outcome.parquet, with columns:
     - person_id: The id of the patient
     - index_date: The date of the main diagnosis that we want to predict
@@ -109,7 +109,7 @@ def main(params):
 
     # -- Parameters ---------------------------------------------------
     gen_params = params["general_params"]
-    validation_params = params["set_population_params"]
+    population_params = params["set_population_params"]
     outcome_params = params["outcome_generation_params"]
     positive_outcome = outcome_params["positive_outcome_params"]
 
@@ -141,7 +141,7 @@ def main(params):
     # -- Print params info --------------------------------------------
     print("Parameters used:", flush=True)
     print(f" random_state: {gen_params['random_state']}")
-    for pname, pvalue in validation_params.items():
+    for pname, pvalue in population_params.items():
         print_params(pname, pvalue)
     for pname, pvalue in outcome_params.items():
         print_params(pname, pvalue)
@@ -155,7 +155,7 @@ def main(params):
 
     # Load required tables
     person_table: pl.DataFrame = read_raw_table("PERSON", output_frame="polars")
-    if validation_params.get("include_cohort_definition_id", False):
+    if population_params.get("include_cohort_definition_id", False):
         cohort = read_raw_table("COHORT")
         include_patients = (
             cohort[cohort.cohort_definition_id.isin([1, 2])]
@@ -175,8 +175,8 @@ def main(params):
     visit_table_outcome = read_clean_table("VISIT_OCCURRENCE", output_frame="polars")
     visit_table_outcome = filter_population(
         visit_table_outcome,
-        validation_params["start_year"],
-        validation_params["end_year"],
+        population_params["start_year"],
+        population_params["end_year"],
         [],
         include_patients,
     )
@@ -188,8 +188,8 @@ def main(params):
     )
     target_table = filter_population(
         target_table,
-        validation_params["start_year"],
-        validation_params["end_year"],
+        population_params["start_year"],
+        population_params["end_year"],
         [],
         include_patients,
     )
@@ -276,9 +276,9 @@ def main(params):
         # Only keep things in the past if they are chronic/static
         df = filter_population(
             df,
-            validation_params["start_year"],
-            validation_params["end_year"],
-            validation_params["static_type_concept_ids"],
+            population_params["start_year"],
+            population_params["end_year"],
+            population_params["static_type_concept_ids"],
             include_patients,
         )
 
