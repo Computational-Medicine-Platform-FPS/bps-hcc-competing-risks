@@ -7,6 +7,7 @@ of 'params.yaml' file.
 
 Currently, the only option is to define cohorts by presence of a record.
 See genby_record_presence function docstring.
+
 """
 
 # %%
@@ -111,7 +112,6 @@ def genby_record_presence(
     outcome_controls = pl.DataFrame(
         {
             "person_id": list(control_patients),
-            "index_date": None,
             "outcome": 0,
         }
     )
