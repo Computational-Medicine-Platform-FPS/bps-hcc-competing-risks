@@ -166,7 +166,7 @@ def main(params):
             .tolist()
         )
     else:
-        include_patients = []
+        include_patients = None
 
     # Filter dates in visit and target table
     # - We only want to assign as index_dates those between start_year and end_year
