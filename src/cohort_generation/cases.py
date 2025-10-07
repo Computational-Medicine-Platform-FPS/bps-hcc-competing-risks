@@ -108,4 +108,14 @@ def genby_record_presence(
     )
     outcome_cases = outcome_cases.select(["person_id", "index_date", "outcome"])
 
-    return outcome_cases, target_table_keep_id
+    # -- Controls
+    # start the table with the patients and the outcome
+    outcome_controls = pl.DataFrame(
+        {
+            "person_id": list(control_patients),
+            "index_date": pl.lit(None),
+            "outcome": 0,
+        }
+    )
+
+    return outcome_cases, outcome_controls, target_table_keep_id
