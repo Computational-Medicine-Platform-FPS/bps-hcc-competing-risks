@@ -80,7 +80,6 @@ def main(params_file: str = "./params.yaml"):
     outcome_df = outcome_df.set_index("person_id")
     print(f" 0 outcome {outcome_df.shape}")
 
-    # TODO: Add assertion to make sure every data added has one row per patient only
     df = None
     transformers = []
 
