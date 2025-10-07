@@ -34,8 +34,8 @@ cot = pd.read_parquet("/home/user/projects/bps-pred-hepc/data/raw/COHORT.parquet
 
 import polars as pl
 
-from src.cohort_generation.genby_record_presence import genby_record_presence
-from src.utils.files import read_clean_table, read_params
+import src.cohort_generation.cases as cohort_cases
+from src.utils.files import read_params, read_raw_table
 from src.utils.tables import (
     get_date_columns,
     getfilter_between_years,
@@ -204,18 +204,22 @@ def main(params):
     # Generate the outcome
     # build the target_table identifier
     target_id_column = f"{positive_outcome['target_table'].lower()}_id"
+
     assert (
         target_id_column in target_table.columns
     ), f"{target_id_column} not present in target_table"
-    outcome, target_table_keep_id = genby_record_presence(
+
+    # Retrieve the cases
+    outcome_cases, target_table_keep_id = cohort_cases.genby_record_presence(
         person_table,
-        visit_table_outcome,
         target_table,
         positive_outcome["target_column"],
         positive_outcome["target_concept_ids"],
         target_id_column,
-        outcome_params["date_seed"],
     )
+
+    # Join cases and controls
+    outcome = pl.concat([outcome_cases, outcome_controls])
 
     # Sort by person and date to remove duplicates
     # -> Some patients might have several records that confirm the diagnosis/test
