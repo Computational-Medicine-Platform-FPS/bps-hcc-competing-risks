@@ -49,7 +49,7 @@ def filter_population(
     start_year: str,
     end_year: str,
     static_type_concept_ids: list,
-    include_patients: list,
+    include_patients: list | None = None,
     verbose: int = 0,
 ) -> pl.DataFrame:
     """Return a filtered dataframe.
@@ -66,7 +66,10 @@ def filter_population(
     end_year : str
         Limiting ending year. i.e. All records ending after this will be removed
     static_type_concept_ids : list
-        List of *_type_concept_id codes that will be kept
+        List of *_type_concept_id codes that will be kept. ie. a whitelist of type_concept_ids.
+    include_patients : list | None, y default None
+        List of patients to include. ie. a whitelist of person_id.
+        When COHORT table is available, can be used to define which cohort to include in the data.
     verbose :  int
         Verbosity level:
         - 0 No messages
