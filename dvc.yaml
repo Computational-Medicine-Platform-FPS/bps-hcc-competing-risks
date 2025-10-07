@@ -30,6 +30,7 @@ stages:
     cmd: pixi run python src/set_population.py
     deps:
     - src/set_population.py
+    - src/cohort_generation/
     - ${general_params.repo_data_folder}/clean/
     params:
     - general_params.repo_data_folder
