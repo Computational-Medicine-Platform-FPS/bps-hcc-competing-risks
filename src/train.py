@@ -80,6 +80,7 @@ def main(params_file: str = "./params.yaml"):
     outcome_df = outcome_df.set_index("person_id")
     print(f" 0 outcome {outcome_df.shape}")
 
+    # Combine features
     df = None
     transformers = []
 
@@ -147,18 +148,23 @@ def main(params_file: str = "./params.yaml"):
 
     # Define preprocessor and pipeline
     preprocessor = ColumnTransformer(transformers=transformers)
+
     # Load model and params
     model = models[train_params["model"]["name"]]
     model_params = train_params["model"].get("params", None)
+
     # Use scoring dict to retrieve a valid input for the model
     if model_params is None:
         model_params = {}
     elif model_params.get("scoring", None):
         model_params["scoring"] = scoring[model_params["scoring"]]
+
+    # -- Specific Model adaptations --
     # Adapt random_state to model
     if train_params["model"]["name"] in ["ebm"]:
         rng = gen_params["random_state"]
 
+    # Define the pipeline
     clf = Pipeline(
         steps=[
             ("preprocessor", preprocessor),
@@ -170,7 +176,7 @@ def main(params_file: str = "./params.yaml"):
     )
     print(clf)
 
-    # -- Evaluate ----------------------------------------------------
+    # -- Train with cross_validate strategy ---------------------------
     print("Training...", flush=True)
     cv_results = cross_validate(
         clf,
