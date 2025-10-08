@@ -48,7 +48,7 @@ featurize_params:
         prefix: chronic_
     - count_sliced_icd10_source_codes:
         output_name: condition_count_source_icd10
-        n_char: 2
+        n_char: 1
         excluded_type_concepts:
           - 32840
     - measurements:
@@ -65,6 +65,11 @@ featurize_params:
           - "0"
     - measurement_slope:
         output_name: measurement_slope
+    - count_active_ingredient:
+        output_name: drug_ingredient_count
+        max_depth: 5
+
+# -- Train params --
 train_params:
   n_repeats: 33
   n_splits: 3
@@ -73,19 +78,20 @@ train_params:
     sociodemo_cat: sociodemo_cat_prep
     chronic_bps: num
     condition_count_source_icd10: num
-    measurement: num
-    measurement_slope: num
+    measurement: num_median
+    measurement_slope: num_median
+    drug_ingredient_count: num_median
   model:
-    # -- Logistic Regression CV
-    name: lrcv
-    params:
-      max_iter: 1000
-      scoring: matthews_score
-      class_weight: balanced
-      penalty: l2
-    # # -- EBM
-    # name: ebm
+    # # -- Logistic Regression CV
+    # name: lrcv
     # params:
+    #   max_iter: 1000
+    #   scoring: matthews_score
+    #   class_weight: balanced
+    #   penalty: l2
+    # -- EBM
+    name: ebm
+    params:
 
 # -- Predict params --
 predict_params:
