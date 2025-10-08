@@ -219,10 +219,18 @@ def main(params):
         outcome_controls = cohort_controls.get_random_visit(
             outcome_controls, visit_table_outcome, outcome_params["date_seed"]
         )
-    elif negative_outcome.get("method", False) == "fixed":
-        outcome_controls = cohort_controls.fixed_date(
-            outcome_controls, visit_table_outcome, outcome_params["date_seed"]
-        )
+    elif negative_outcome.get("method", False) == "fixed_date":
+
+        assert (
+            "fixed_date" in negative_outcome.keys()
+        ), "No fixed_date parameter provided.\nPlease indicate a date in fomat '%Y-%m-%d' or 'last' to use end_year parameter."
+
+        if negative_outcome["fixed_date"] == "last":
+            fixed_date = f"{population_params['end_year']}-12-31"
+        else:
+            fixed_date = negative_outcome["fixed_date"]
+
+        outcome_controls = cohort_controls.fixed_date(outcome_controls, fixed_date)
 
     # -- Clean up
     # Join cases and controls
