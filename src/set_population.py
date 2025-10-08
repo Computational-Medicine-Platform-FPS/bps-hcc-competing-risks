@@ -217,7 +217,7 @@ def main(params):
     # -- Generate the controls --
     if negative_outcome.get("method", False) == "random":
         outcome_controls = cohort_controls.get_random_visit(
-            outcome_controls, visit_table_outcome, outcome_params["date_seed"]
+            outcome_controls, visit_table_outcome, negative_outcome["date_seed"]
         )
 
     elif negative_outcome.get("method", False) == "fixed_date":
