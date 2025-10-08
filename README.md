@@ -114,16 +114,16 @@ https://doi.org/10.2196/26256
 
 This stage does the following:
 
-- Restricts the data to records occurring after the begining of a defined `start_year` and before the end of defined `end_year`.
-  - These parameters are defined in section `set_population_params` at `params.yaml`
-- Keep records that are considered clinical history of the patients.
-  - These records can be preserved using the parameter `static_type_concept_ids` in `set_population_params`.
-  - Any type_concept_id within the list will be preserved if it occurs before `start_year`.
-    - Usually omop code 32840 - EHR Problem list, is reserved for this task.
-  - Every record after `end_year` will be removed, regardless of type_concept_id.
-- Generates the outcome to train the model.
-  - Related parameters are defined in section `set_population_params` at `params.yaml`.
-  - Details are provided in the next section.
+1. Restricts the data to records occurring after the begining of a defined `start_year` and before the end of defined `end_year`.
+   - These parameters are defined in section `set_population_params` at `params.yaml`
+2. Keep records that are considered clinical history of the patients.
+   - These records can be preserved using the parameter `static_type_concept_ids` in `set_population_params`.
+   - Any type_concept_id within the list will be preserved if it occurs before `start_year`.
+     - Usually omop code 32840 - EHR Problem list, is reserved for this task.
+   - Every record after `end_year` will be removed, regardless of type_concept_id.
+3. Generates the outcome to train the model.
+   - Related parameters are defined in section `set_population_params` at `params.yaml`.
+   - Details are provided in the next section.
 
 An example of parameters for the first two parts of this stage would be:
 
@@ -132,12 +132,11 @@ An example of parameters for the first two parts of this stage would be:
 set_population_params:
   start_year: 2017
   end_year: 2023
-  date_seed: 42
   static_type_concept_ids:
     - 32840
 ```
 
-### Outcome generation
+### Outcome generation7833779
 
 Outcomes are stored in a table, `outcome.parquet`, with columns:
 
@@ -189,14 +188,21 @@ The above example will set outcome 1 for any patient that:
 
 Any remaining patient will be assigned a random `index_date` picked from records at table `VISIT_OCCURRENCE`. The seed for this random choice can be set with param `date_seed` at `set_population_params` section at `params.yaml`.
 
-If we had the last section as:
+Another example. If the `negative_outcome_params` were:
+
 ```yaml
   negative_outcome_params: 
     method: fixed_date
-    date_seed: 'last'
+    fixed_date: 'last'
 ```
-Any remaining patient will be assigned a random `index_date` picked from records at table `VISIT_OCCURRENCE`. The seed for this random choice can be set with param `date_seed` at `set_population_params` section at `params.yaml`.
 
+Any remaining patient will be assigned the date `2023-12-31`, since `end_year` param in `set_population_params` is 2023. An equivalent approach would be to write directly:
+
+```yaml
+  negative_outcome_params: 
+    method: fixed_date
+    fixed_date: '2023-12-31'
+```
 
 ### Define history time window
 
