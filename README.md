@@ -147,23 +147,38 @@ Outcomes are stored in a table, `outcome.parquet`, with columns:
   - For patients without the diagnosis this date will be assigned at random.
 - `outcome`: Bool indicating if the patient has the main diagnosis (1) or not (0).
 
-Currently, the outcome table generation is done by the function `genby_record_presence` at `src.cohort_generation` module. This function assigns outcome 1 to patients that have records of certain condition/procedure/drug/measurement/other in a specific OMOP table. The earliest record date will be assigned as the `index_date`.
+The outcome generation process first generates the positive outcomes (1) and then the negative outcomes (0).
 
-If there are no such records, outcome 0 will be assigned and a random `index_date` will be selected from visits in the VISIT_OCCURRENCE table.
+Currently, the positive outcome generation is done by the function `genby_record_presence` at `src.cohort_generation.cases` module. This function assigns outcome 1 to patients that have records of certain condition/procedure/drug/measurement/other in a specific OMOP table. The earliest record date will be assigned as the `index_date`.
 
-Outcome generation is defined by the section `positive_outcome_params` at `params.yaml`.
+If there are no such records, **patients are considered controls and outcome 0 will be assigned**.
+
+To assign the `index_date` for control patients two options are provided:
+
+- 'random': a random `index_date` will be selected from visits in the VISIT_OCCURRENCE table.
+- 'fixed_date': a fixed date will be assigned to every control. Two possible methods exist:
+  - 'last': assigns the last day of the `end_year` parameter at `set_population_params`.
+  - 
+
+These options are coded at the module `src.cohort_generation.controls`. 
+
+Outcome generation is defined by the sections `positive_outcome_params` and `negative_outcome_params` at `params.yaml`.
 
 As an example:
 
 ```yaml
 # -- Outcome generation params --
-positive_outcome_params:
-  target_table: CONDITION_OCCURRENCE # Name of the OMOP table to check
-  target_column: condition_concept_id # Name of the column to check
-  target_concept_ids: # each code that will be assigned as case
-    - 198964 
-    - 197494 
-    - 439672 
+outcome_generation_params:
+  positive_outcome_params:
+    target_table: CONDITION_OCCURRENCE # Name of the OMOP table to check
+    target_column: condition_concept_id # Name of the column to check
+    target_concept_ids: # each code that will be assigned as case
+      - 198964 
+      - 197494 
+      - 439672 
+  negative_outcome_params: 
+    method: random
+    date_seed: 42
 ```
 
 The above example will set outcome 1 for any patient that:
@@ -173,6 +188,15 @@ The above example will set outcome 1 for any patient that:
     - Has any concept_id code within the list `target_concept_ids` [198964, 197494, 439672]
 
 Any remaining patient will be assigned a random `index_date` picked from records at table `VISIT_OCCURRENCE`. The seed for this random choice can be set with param `date_seed` at `set_population_params` section at `params.yaml`.
+
+If we had the last section as:
+```yaml
+  negative_outcome_params: 
+    method: fixed_date
+    date_seed: 'last'
+```
+Any remaining patient will be assigned a random `index_date` picked from records at table `VISIT_OCCURRENCE`. The seed for this random choice can be set with param `date_seed` at `set_population_params` section at `params.yaml`.
+
 
 ### Define history time window
 
