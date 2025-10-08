@@ -1,14 +1,12 @@
 """
-This script generates the cohort for patients with a positive test
-for hepatitis-c. Parameters are defined in the 'validation_params' section
+This script contains functions to generate the cohort of positive patients,
+defined as 'cases', ie outcome = 1.
+
+Related parameters are defined in the 'positive_outcome_params' section
 of 'params.yaml' file.
 
-In this script, controls patients are those that:
-- Are present in the table defined in 'target_table' param
-- have a record in column 'target_column' param
-- have a record with a code present in 'target_concept_ids' param
-
-Importantly, in the current implementation, everyone else is considered a control.
+Currently, the only option is to define cohorts by presence of a record.
+See genby_record_presence function docstring.
 """
 
 # %%
