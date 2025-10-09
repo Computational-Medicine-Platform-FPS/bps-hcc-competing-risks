@@ -19,12 +19,16 @@ set_population_params:
   static_type_concept_ids:
     - 32840
 outcome_generation_params:
-  date_seed: 42
   positive_outcome_params:
     target_table: CONDITION_OCCURRENCE # Name of the OMOP table to check
     target_column: condition_concept_id # Name of the column to check
     target_concept_ids: # each code that will be assigned as case
-      - 4001171
+      - 4001171 # Liver cell carcinoma, 4001171-OMOP, 109841003-SNOMED, C22-0 ICD10CM
+  negative_outcome_params: 
+    method: random
+    date_seed: 42
+    
+# -- set_history params --
 set_history_params:
   horizon: 180
   history: 360

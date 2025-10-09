@@ -1,14 +1,13 @@
 """
-This script generates the cohort for patients with a positive test
-for hepatitis-c. Parameters are defined in the 'validation_params' section
+This script contains functions to generate the cohort of positive patients,
+defined as 'cases', ie outcome = 1.
+
+Related parameters are defined in the 'positive_outcome_params' section
 of 'params.yaml' file.
 
-In this script, controls patients are those that:
-- Are present in the table defined in 'target_table' param
-- have a record in column 'target_column' param
-- have a record with a code present in 'target_concept_ids' param
+Currently, the only option is to define cohorts by presence of a record.
+See genby_record_presence function docstring.
 
-Importantly, in the current implementation, everyone else is considered a control.
 """
 
 # %%
@@ -19,44 +18,12 @@ from src.utils.tables import get_date_columns
 
 
 # %%
-def get_random_visit(
-    outcome_controls: pl.DataFrame, visit: pl.DataFrame, date_seed: int
-) -> pl.DataFrame:
-
-    # Set seed for reproducibility
-    pl.set_random_seed(date_seed)
-
-    # Get people from outcome_controls
-    people_to_process = outcome_controls.select("person_id")
-
-    # Get a random date from all visits as the index_date
-    sampled_visits = (
-        visit.select(["person_id", "visit_start_date"])
-        .join(people_to_process, on="person_id", how="inner")
-        .with_columns(
-            pl.col("visit_start_date")
-            .shuffle(seed=date_seed)
-            .over("person_id")
-            .alias("shuffled_date")
-        )
-        .group_by("person_id")
-        .agg(pl.col("shuffled_date").first().alias("index_date"))
-    )
-
-    # Join back with outcome_controls
-    outcome_controls = outcome_controls.join(sampled_visits, on="person_id", how="left")
-
-    return outcome_controls
-
-
 def genby_record_presence(
     person_table: pl.DataFrame,
-    visit_table: pl.DataFrame,
     target_table: pl.DataFrame,
     target_column: str,
     target_concept_ids: list,
     target_id_column: str,
-    date_seed: int,
 ) -> tuple:
     """
     Generates the outcomes by presence of a record.
@@ -70,8 +37,6 @@ def genby_record_presence(
     ----------
     person_table : pl.DataFrame
         PERSON table to retrieve all patients
-    visit_table : pl.DataFrame
-        VISIT_OCCURRENCE table to assign index_date in the control group
     target_table : pl.Dataframe
         Table where records will be looked up
     target_column : str
@@ -80,15 +45,13 @@ def genby_record_presence(
         List of concept_id to look up in target_column in target_table
     target_id_column : str
         Column in target_table that contains the unique identifier for each record
-    date_seed : int
-        Numeric seed for sampling the dates for the control group
 
     Returns
     -------
     outcome : pl.DataFrame
         outcome file with columns person_id, index_date and outcome
     target_table_keep_id : pl.Series
-        Series with the id of the records used to generate the outcome.ñ
+        Series with the id of the records used to generate the outcome.
         These id will need to be removed from training data.
     """
     # %%
@@ -96,8 +59,6 @@ def genby_record_presence(
     # Convert to polars if needed
     if isinstance(person_table, pd.DataFrame):
         person_table = pl.from_pandas(person_table)
-    if isinstance(visit_table, pd.DataFrame):
-        visit_table = pl.from_pandas(visit_table)
     if isinstance(target_table, pd.DataFrame):
         target_table = pl.from_pandas(target_table)
 
@@ -155,18 +116,4 @@ def genby_record_presence(
         }
     )
 
-    # For each patient here, we need to randomly pick a date from visit_occurrence table
-    outcome_controls = get_random_visit(outcome_controls, visit_table, date_seed)
-
-    # Drop nans
-    # TODO: Assign ppl with missing visits the last of aggregate Consultas_AP
-    # - We need to add that info to OMOP first.
-    #   - First we need to add Consultas data to OBSERVATION table.
-    #   - Use code 3003821 - History of Outpatient visits
-    outcome_controls = outcome_controls.drop_nulls("index_date")
-    outcome_controls = outcome_controls.select(["person_id", "index_date", "outcome"])
-
-    # -- Join them
-    outcome = pl.concat([outcome_cases, outcome_controls])
-
-    return outcome, target_table_keep_id
+    return outcome_cases, outcome_controls, target_table_keep_id

@@ -11,7 +11,6 @@ import warnings
 
 import numpy as np
 import pandas as pd
-import yaml
 from dvclive import Live
 from joblib import dump
 from sklearn.base import clone
@@ -20,10 +19,10 @@ from sklearn.metrics import make_scorer, matthews_corrcoef, recall_score
 from sklearn.model_selection import RepeatedStratifiedKFold, cross_validate
 from sklearn.pipeline import Pipeline
 
-from models.models import models
-from preprocessors.preprocessors import preprocessors
-from utils.files import read_params
-from utils.TeeOutput import TeeOutput, print_params
+from src.models.models import models
+from src.preprocessors.preprocessors import preprocessors
+from src.utils.files import read_params
+from src.utils.TeeOutput import TeeOutput, print_params
 
 warnings.filterwarnings("ignore", category=UserWarning)
 
@@ -81,14 +80,14 @@ def main(params_file: str = "./params.yaml"):
     outcome_df = outcome_df.set_index("person_id")
     print(f" 0 outcome {outcome_df.shape}")
 
-    # TODO: Add assertion to make sure every data added has one row per patient only
+    # Combine features
     df = None
     transformers = []
 
     preprocessors_to_use = train_params["preprocessors_to_use"]
     for i, (table_file, table_preproc) in enumerate(preprocessors_to_use.items()):
         if table_file is None:
-            raise ValueError("No files to use. Check fetures_to_use at params.yaml")
+            raise ValueError("No files to use. Check features_to_use at params.yaml")
         print(f" {i+1} {table_file}", end=" ", flush=True)
         # Retrieve the file
         file_path = repo_data_folder / f"features/{table_file}.parquet"
@@ -149,18 +148,23 @@ def main(params_file: str = "./params.yaml"):
 
     # Define preprocessor and pipeline
     preprocessor = ColumnTransformer(transformers=transformers)
+
     # Load model and params
     model = models[train_params["model"]["name"]]
     model_params = train_params["model"].get("params", None)
+
     # Use scoring dict to retrieve a valid input for the model
     if model_params is None:
         model_params = {}
     elif model_params.get("scoring", None):
         model_params["scoring"] = scoring[model_params["scoring"]]
+
+    # -- Specific Model adaptations --
     # Adapt random_state to model
     if train_params["model"]["name"] in ["ebm"]:
         rng = gen_params["random_state"]
 
+    # Define the pipeline
     clf = Pipeline(
         steps=[
             ("preprocessor", preprocessor),
@@ -172,7 +176,7 @@ def main(params_file: str = "./params.yaml"):
     )
     print(clf)
 
-    # -- Evaluate ----------------------------------------------------
+    # -- Train with cross_validate strategy ---------------------------
     print("Training...", flush=True)
     cv_results = cross_validate(
         clf,

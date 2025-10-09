@@ -8,7 +8,7 @@ This script applies the validation scheme defined in:
 
 The validation does the following:
 - It restricts the data to records occurring after a 'start_year' and before an 'end_year',
-defined in section validation_params in params.yaml
+defined in section set_population_params in params.yaml
 - It generates a table, outcome.parquet, with columns:
     - person_id: The id of the patient
     - index_date: The date of the main diagnosis that we want to predict
@@ -26,7 +26,8 @@ import sys
 import pandas as pd
 import polars as pl
 
-from src.cohort_generation.genby_record_presence import genby_record_presence
+import src.cohort_generation.cases as cohort_cases
+import src.cohort_generation.controls as cohort_controls
 from src.utils.files import read_clean_table, read_params
 from src.utils.tables import (
     get_date_columns,
@@ -41,6 +42,7 @@ def filter_population(
     start_year: str,
     end_year: str,
     static_type_concept_ids: list,
+    include_patients: list | None = None,
     verbose: int = 0,
 ) -> pl.DataFrame:
     """Return a filtered dataframe.
@@ -57,7 +59,10 @@ def filter_population(
     end_year : str
         Limiting ending year. i.e. All records ending after this will be removed
     static_type_concept_ids : list
-        List of *_type_concept_id codes that will be kept
+        List of *_type_concept_id codes that will be kept. ie. a whitelist of type_concept_ids.
+    include_patients : list | None, y default None
+        List of patients to include. ie. a whitelist of person_id.
+        When COHORT table is available, can be used to define which cohort to include in the data.
     verbose :  int
         Verbosity level:
         - 0 No messages
@@ -72,6 +77,9 @@ def filter_population(
     # Convert to polars if needed
     if isinstance(df, pd.DataFrame):
         df = pl.from_pandas(df)
+
+    if isinstance(include_patients, list):
+        df = df.filter(pl.col("person_id").is_in(include_patients))
 
     if verbose >= 1:
         start_date_col, end_date_col = get_date_columns(df)
@@ -97,9 +105,10 @@ def main(params):
 
     # -- Parameters ---------------------------------------------------
     gen_params = params["general_params"]
-    validation_params = params["set_population_params"]
+    population_params = params["set_population_params"]
     outcome_params = params["outcome_generation_params"]
     positive_outcome = outcome_params["positive_outcome_params"]
+    negative_outcome = outcome_params["negative_outcome_params"]
 
     # Some tables have dates, but they should not be restricted
     ignored_tables = [
@@ -129,7 +138,7 @@ def main(params):
     # -- Print params info --------------------------------------------
     print("Parameters used:", flush=True)
     print(f" random_state: {gen_params['random_state']}")
-    for pname, pvalue in validation_params.items():
+    for pname, pvalue in population_params.items():
         print_params(pname, pvalue)
     for pname, pvalue in outcome_params.items():
         print_params(pname, pvalue)
@@ -143,6 +152,19 @@ def main(params):
 
     # Load required tables
     person_table: pl.DataFrame = read_clean_table("PERSON", output_frame="polars")
+    if population_params.get("include_cohort_definition_id", False):
+        cohort: pd.DataFrame = read_clean_table("COHORT")
+        include_patients = (
+            cohort[
+                cohort.cohort_definition_id.isin(
+                    population_params["include_cohort_definition_id"]
+                )
+            ]
+            .subject_id.unique()
+            .tolist()
+        )
+    else:
+        include_patients = None
 
     # Filter dates in visit and target table
     # - We only want to assign as index_dates those between start_year and end_year
@@ -154,9 +176,10 @@ def main(params):
     visit_table_outcome = read_clean_table("VISIT_OCCURRENCE", output_frame="polars")
     visit_table_outcome = filter_population(
         visit_table_outcome,
-        validation_params["start_year"],
-        validation_params["end_year"],
+        population_params["start_year"],
+        population_params["end_year"],
         [],
+        include_patients,
     )
 
     # Same with the target_table, we do not want dates outside limits
@@ -166,26 +189,59 @@ def main(params):
     )
     target_table = filter_population(
         target_table,
-        validation_params["start_year"],
-        validation_params["end_year"],
+        population_params["start_year"],
+        population_params["end_year"],
         [],
+        include_patients,
     )
 
-    # Generate the outcome
+    # -- Generate the cases --
     # build the target_table identifier
     target_id_column = f"{positive_outcome['target_table'].lower()}_id"
+
     assert (
         target_id_column in target_table.columns
     ), f"{target_id_column} not present in target_table"
-    outcome, target_table_keep_id = genby_record_presence(
-        person_table,
-        visit_table_outcome,
-        target_table,
-        positive_outcome["target_column"],
-        positive_outcome["target_concept_ids"],
-        target_id_column,
-        outcome_params["date_seed"],
+
+    # Retrieve the cases
+    outcome_cases, outcome_controls, target_table_keep_id = (
+        cohort_cases.genby_record_presence(
+            person_table,
+            target_table,
+            positive_outcome["target_column"],
+            positive_outcome["target_concept_ids"],
+            target_id_column,
+        )
     )
+
+    # -- Generate the controls --
+    if negative_outcome.get("method", False) == "random":
+        outcome_controls = cohort_controls.get_random_visit(
+            outcome_controls, visit_table_outcome, negative_outcome["date_seed"]
+        )
+
+    elif negative_outcome.get("method", False) == "fixed_date":
+
+        assert "fixed_date" in negative_outcome.keys(), (
+            "No fixed_date parameter provided. Please indicate a date in format"
+            + " '%Y-%m-%d' or indicate 'last' to use end_year parameter."
+        )
+
+        if negative_outcome["fixed_date"] == "last":
+            fixed_date = f"{population_params['end_year']}-12-31"
+        else:
+            fixed_date = negative_outcome["fixed_date"]
+
+        outcome_controls = cohort_controls.fixed_date(outcome_controls, fixed_date)
+
+    else:
+        raise KeyError(
+            "No valid negative_outcome_params rule defined. Use 'random' or 'fixed_date'."
+        )
+
+    # -- Clean up
+    # Join cases and controls
+    outcome = pl.concat([outcome_cases, outcome_controls])
 
     # Sort by person and date to remove duplicates
     # -> Some patients might have several records that confirm the diagnosis/test
@@ -221,8 +277,8 @@ def main(params):
         flush=True,
     )
 
-    # -- Restrict to validation time range ----------------------------
-    # Iterate over OMOP tables and erase any records outside the validation range
+    # -- Restrict to population time range ----------------------------
+    # Iterate over OMOP tables and erase any records outside the population range
     print("Processing files...")
 
     file_list = os.listdir(input_dir)
@@ -253,9 +309,10 @@ def main(params):
         # Only keep things in the past if they are chronic/static
         df = filter_population(
             df,
-            validation_params["start_year"],
-            validation_params["end_year"],
-            validation_params["static_type_concept_ids"],
+            population_params["start_year"],
+            population_params["end_year"],
+            population_params["static_type_concept_ids"],
+            include_patients,
         )
 
         # -- Keep only ppl with outcome

@@ -30,5 +30,5 @@ test:
 	pixi run pytest tests
 
 git-alias:
-	git config --local alias.nicelog "log --all --decorate --graph --pretty=format:'%C(auto)%h%d %C(bold blue)%an %C(reset)%C(cyan)%ad%C(reset) %s' --date=format:'%Y-%m-%d %H:%M'"
+	git config --local alias.nicelog "log --decorate --graph --pretty=format:'%C(auto)%h%d %C(bold blue)%an %C(reset)%C(cyan)%ad%C(reset) %s' --date=format:'%Y-%m-%d %H:%M'"
 
