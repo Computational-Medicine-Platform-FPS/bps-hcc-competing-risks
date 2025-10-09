@@ -254,7 +254,12 @@ def create_drug_concept_map(
 
 
 # %%
-def count_active_ingredient(max_depth: int, prefix: str | None = None) -> pd.DataFrame:
+def count_active_ingredient(
+    max_depth: int,
+    excluded_type_concepts=None,
+    included_type_concepts=None,
+    prefix: str | None = None,
+) -> pd.DataFrame:
     """Calculates the count of drug exposures for each patient, grouped by the active
     ingredient concept derived from a hierarchical drug concept map.
 
@@ -268,6 +273,10 @@ def count_active_ingredient(max_depth: int, prefix: str | None = None) -> pd.Dat
     max_depth : int
         The maximum depth to traverse the concept hierarchy when mapping a
         drug concept ID to its RxNorm ingredient concept ID.
+    excluded_type_concepts : list, optional. By default None
+        List of condition_type_concept_ids to exclude from analysis. (ie. Black list)
+    included_type_concepts : list, optional. By default None
+        List of condition_type_concept_ids to include from analysis. (ie. White list)
     prefix : str | None, optional
         A prefix to add to the resulting ingredient count columns (e.g., 'drug_').
         If None, columns are named by the ingredient concept name.
@@ -291,9 +300,25 @@ def count_active_ingredient(max_depth: int, prefix: str | None = None) -> pd.Dat
     max_depth = 5
 
     # Read the table
-    df = read_history_table("DRUG_EXPOSURE", output_frame="polars")
-    concept = read_history_table("CONCEPT", output_frame="polars")
-    concept_rel = read_history_table("CONCEPT_RELATIONSHIP", output_frame="polars")
+    df: pl.DataFrame = read_history_table(
+        "DRUG_EXPOSURE",
+        output_frame="polars",
+    )
+    concept: pl.DataFrame = read_history_table(
+        "CONCEPT",
+        output_frame="polars",
+    )
+    concept_rel: pl.DataFrame = read_history_table(
+        "CONCEPT_RELATIONSHIP",
+        output_frame="polars",
+    )
+
+    # -- Clean DRUG_EXPOSURE --
+    # Remove or keep instances of drug_type_concept_id
+    if excluded_type_concepts:
+        df = df.filter(~(pl.col("drug_type_concept_id").is_in(excluded_type_concepts)))
+    if included_type_concepts:
+        df = df.filter((pl.col("drug_type_concept_id").is_in(included_type_concepts)))
 
     # Validate required columns exist
     required_cols = ["person_id", "drug_exposure_id"]
