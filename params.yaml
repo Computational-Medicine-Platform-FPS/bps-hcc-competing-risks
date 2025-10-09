@@ -73,16 +73,16 @@ train_params:
     measurement: num_median
     measurement_slope: num_median
   model:
-    # -- Logistic Regression CV
-    name: lrcv
-    params:
-      max_iter: 1000
-      scoring: matthews_score
-      class_weight: balanced
-      penalty: l2
-    # # -- EBM
-    # name: ebm
+    # # -- Logistic Regression CV
+    # name: lrcv
     # params:
+    #   max_iter: 1000
+    #   scoring: matthews_score
+    #   class_weight: balanced
+    #   penalty: l2
+    # -- EBM
+    name: ebm
+    params:
 
 # -- Predict params --
 predict_params:
