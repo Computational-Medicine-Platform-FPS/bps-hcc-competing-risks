@@ -17,6 +17,7 @@ from src.featurization.sociodemo import (
     sociodemo_age_features,
     sociodemo_cat_features,
 )
+from src.featurization.visits import count_visit_concepts
 
 featurizers = {
     "count_event": count_event,
@@ -31,4 +32,5 @@ featurizers = {
     "measurements": measurements,
     "measurement_slope": measurement_slope,
     "count_active_ingredient": count_active_ingredient,
+    "count_visit_concepts": count_visit_concepts,
 }
