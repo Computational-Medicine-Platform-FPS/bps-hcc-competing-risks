@@ -1,14 +1,14 @@
 # -- General params --
 general_params:
   remote_raw_data_folders: # relative to REMOTE_DATA_DIR @ REMOTE_HOST
-    - omop/
+  - omop/
   remote_raw_bps_data_folders:
-    - 20250403/
-    - 20250407/
-    - 20250409/
-    - 20250623_Farmacia_calle/
-    - 20250707/
-    - 20250716/
+  - 20250403/
+  - 20250407/
+  - 20250409/
+  - 20250623_Farmacia_calle/
+  - 20250707/
+  - 20250716/
   repo_data_folder: ./data/
   random_state: 42
 
@@ -17,60 +17,63 @@ set_population_params:
   start_year: 2019
   end_year: 2023
   static_type_concept_ids:
-    - 32840
+  - 32840
 outcome_generation_params:
   positive_outcome_params:
     target_table: CONDITION_OCCURRENCE # Name of the OMOP table to check
     target_column: condition_concept_id # Name of the column to check
     target_concept_ids: # each code that will be assigned as case
-      - 4001171 # Liver cell carcinoma, 4001171-OMOP, 109841003-SNOMED, C22-0 ICD10CM
-  negative_outcome_params: 
+    - 4001171
+  negative_outcome_params:
     method: random
     date_seed: 42
-    
+
 # -- set_history params --
 set_history_params:
-  horizon: 180
+  horizon: 360
   history: 360
 
 # -- Feature generation params --
 featurize_params:
   apply_func:
-    - sociodemo_age_features:
-        output_name: sociodemo_age
-    - sociodemo_cat_features:
-        output_name: sociodemo_cat
-    - count_sliced_icd10_source_codes:
-        output_name: chronic_bps
-        n_char: 2
-        included_type_concepts:
-          - 32840
-        prefix: chronic_
-    - count_sliced_icd10_source_codes:
-        output_name: condition_count_source_icd10
-        n_char: 1
-        excluded_type_concepts:
-          - 32840
-    - measurements:
-        output_name: measurement
-        omop_measure: MEASUREMENT
-        col_analy_name: measurement_concept_id
-        col_analy_value: value_as_number
-        stats:
-          - mean
-          - median
-          - std
-          - max
-          - min
-        clc_deleted:
-          - "0"
-    - measurement_slope:
-        output_name: measurement_slope
-    - count_active_ingredient:
-        output_name: drug_ingredient_count
-        max_depth: 5
-
-# -- Train params --
+  - sociodemo_age_features:
+      output_name: sociodemo_age
+  - sociodemo_cat_features:
+      output_name: sociodemo_cat
+  - count_sliced_icd10_source_codes:
+      output_name: chronic_bps
+      n_char: 2
+      included_type_concepts:
+      - 32840
+      prefix: chronic_
+  - count_sliced_icd10_source_codes:
+      output_name: condition_count_source_icd10
+      n_char: 1
+      excluded_type_concepts:
+      - 32840
+  - measurements:
+      output_name: measurement
+      omop_measure: MEASUREMENT
+      col_analy_name: measurement_concept_id
+      col_analy_value: value_as_number
+      stats:
+      - mean
+      - median
+      - std
+      - max
+      - min
+      clc_deleted:
+      - '0'
+  - measurement_slope:
+      output_name: measurement_slope
+  - count_active_ingredient:
+      output_name: drug_ingredient_count
+      included_type_concepts:
+      - 32825
+      - 32838
+      max_depth: 5
+  - count_visit_concepts:
+      output_name: visit_count
 train_params:
   n_repeats: 33
   n_splits: 3
@@ -82,6 +85,7 @@ train_params:
     measurement: num_median
     measurement_slope: num_median
     drug_ingredient_count: num_median
+    visit_count: num_median
   model:
     # # -- Logistic Regression CV
     # name: lrcv
