@@ -74,7 +74,47 @@ def get_patients_with_hcc_without_cirrhosis():
     # Return the list of patients that need to be removed because they have
     # hcc without cirrhosis
     # Also returns the column where these patients codes are
-    return patients_with_hcc_without_cirrhosis, "person_id"
+    return patients_with_hcc_without_cirrhosis, "person_id", "hcc without cirrhosis"
+
+
+def get_patients_without_alpha1_marker():
+    """
+    The measurement 3039783-OMOP, Alpha-1-fetoprotein.tumor marker [Mass/volume]
+    in Serum or Plasma, seems to be a good feature.
+
+    It might be interesting to test what happens if we only include ppl with at
+    least one measurement of it.
+
+    This function returns those patients that DO NOT HAVE any measurement of this
+    marker, so only people with at least 1 remain.
+    """
+
+    # -- Params -------------------------------------------------------
+    code_alpha1 = [3039783]
+
+    # -- Read tables --------------------------------------------------
+    meas: pl.DataFrame = read_raw_table("MEASUREMENT", output_frame="polars")
+
+    # Get patients with HCC who don't have cirrhosis
+    patients_without_alpha1 = (
+        meas.group_by("person_id")
+        .agg(
+            [
+                pl.col("measurement_concept_id")
+                .is_in(code_alpha1)
+                .any()
+                .alias("has_alpha1"),
+            ]
+        )
+        .filter(~pl.col("has_alpha1"))
+        .get_column("person_id")
+        .unique()
+        .to_list()
+    )
+    # Return the list of patients that need to be removed because they
+    # DON NOT HAVE any alpha1 measurements
+    # Also returns the column where these patients codes are
+    return patients_without_alpha1, "person_id", "no alpha1"
 
 
 # %%
@@ -96,25 +136,34 @@ def main(params_file: str = "./params.yaml"):
     sys.stdout = tee
 
     # -- Clean the files ----------------------------------------------
-    print("Cleaning files...", flush=True)
-    # Get the lists of codes to remove and their respective columns
+    print("Cleaning files...", flush=True, end="")
+    # Get the lists of codes to remove
     codes_to_remove = []
     codes_to_remove.append(get_patients_with_hcc_without_cirrhosis())
-    cols_to_check = [col for _codes, col in codes_to_remove]
+    codes_to_remove.append(get_patients_without_alpha1_marker())
+    # Get the columns to be checked
+    cols_to_check = [col for _codes, col, _reason in codes_to_remove]
+    # Remove duplices
+    cols_to_check = list(set(cols_to_check))
 
     # Iterate over the files
     for f in os.listdir(input_dir):
-        print(f" - {f}: ", flush=True, end="")
+        print(f"\n - {f}: ", flush=True, end="")
         df = pl.scan_parquet(input_dir / f)
 
         # Check if there's any matches so we have a quick exit
         if not any(col in df.collect_schema().names() for col in cols_to_check):
-            print("Nothing to remove.")
+            print("Nothing to do.", flush=True, end="")
+
             # Save the file as is and continue
-            shutil.copyfile(
-                input_dir / f,
-                output_dir / f,
-            )
+            try:
+                shutil.copyfile(
+                    input_dir / f,
+                    output_dir / f,
+                )
+            except shutil.SameFileError:
+                pass
+
             continue
 
         # If we got here, we have stuff to do
@@ -125,10 +174,16 @@ def main(params_file: str = "./params.yaml"):
             n_initial = df.get_column("person_id").n_unique()
 
         # Iterate over the codes and remove any instances
-        for codes, col in codes_to_remove:
+        for codes, col, reason in codes_to_remove:
             if col in df.columns:
-                print(f"Removing {col} codes. ", flush=True)
+                n_i = df.get_column(col).n_unique()
                 df = df.filter(~pl.col(col).is_in(codes))
+                n_f = df.get_column(col).n_unique()
+                print(
+                    f"Removed {n_i-n_f} {col} codes due to {reason}. ",
+                    flush=True,
+                    end="",
+                )
             else:
                 pass
 
