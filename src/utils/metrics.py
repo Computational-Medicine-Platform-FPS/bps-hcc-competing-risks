@@ -1,0 +1,255 @@
+"""
+Utility model to print and plot metrics.
+"""
+
+import matplotlib.pyplot as plt
+import numpy as np
+from sklearn.metrics import auc, precision_recall_curve, roc_curve
+
+
+def calculate_confusion_matrix_metrics(cm):
+    """
+    Calculate comprehensive performance metrics from a confusion matrix.
+
+    Parameters:
+    -----------
+    cm : array-like, shape = [2, 2]
+        Confusion matrix from scikit-learn in the format:
+        [[TN, FP],
+         [FN, TP]]
+
+    Returns:
+    --------
+    dict : Dictionary containing all calculated metrics
+    """
+    # Extract values from confusion matrix
+    tn, fp, fn, tp = cm.ravel()
+
+    # Asses predictions
+    TNR = tn / (tn + fp)
+    TPR = tp / (tp + fn)
+    NPV = tn / (tn + fn)
+    PPV = tp / (tp + fp)
+    FPR = fp / (tn + fp)
+    FNR = fn / (tp + fn)
+
+    # Asses performance
+    PV = (tp + fn) / (tp + fn + tn + fp)
+    ACC = (tp + tn) / (tp + fn + tn + fp)
+    BA = (TPR + TNR) / 2
+    F1 = 2 * (PPV * TPR) / (PPV + TPR) if (PPV + TPR) > 0 else 0
+    J = TPR + TNR - 1
+    MCC_num = (tp * tn) - (fp * fn)
+    MCC_den = np.sqrt((tp + fp) * (tp + fn) * (tn + fp) * (tn + fn))
+    if MCC_den == 0:
+        MCC = 0
+    else:
+        MCC = MCC_num / MCC_den
+
+    # Asses the diagnostic tests
+    LR_plus = TPR / FPR if FPR > 0 else float("inf")
+    LR_minus = FNR / TNR if TNR > 0 else float("inf")
+    DOR = LR_plus / LR_minus if LR_minus > 0 else float("inf")
+
+    # Return metrics as dictionary
+    return {
+        "TP": tp,
+        "TN": tn,
+        "FP": fp,
+        "FN": fn,
+        "TNR": TNR,
+        "TPR": TPR,
+        "NPV": NPV,
+        "PPV": PPV,
+        "FPR": FPR,
+        "FNR": FNR,
+        "PV": PV,
+        "ACC": ACC,
+        "BA_ACC": BA,
+        "F1": F1,
+        "J": J,
+        "MCC": MCC,
+        "LR_plus": LR_plus,
+        "LR_minus": LR_minus,
+        "DOR": DOR,
+    }
+
+
+def print_confusion_matrix_metrics(metrics):
+    """
+    Print comprehensive performance metrics in a formatted table.
+
+    Parameters:
+    -----------
+    metrics : dict
+        Dictionary containing calculated metrics (from calculate_confusion_matrix_metrics)
+    """
+    print(f"\nConfusion Matrix Breakdown: \n{'-'*72}")
+    print(f"{'True Positives (TP)':<33}:  {metrics['TP']:>6} ")
+    print(f"{'True Negatives (TN)':<33}:  {metrics['TN']:>6} ")
+    print(f"{'False Positives (FP)':<33}:  {metrics['FP']:>6} (Type I Error)")
+    print(f"{'False Negatives (FN)':<33}:  {metrics['FN']:>6} (Type II Error)")
+    print(f"{'-'*72}")
+    print(f"{'True Negative Rate (TNR)':<33}: {metrics['TNR']:>7.4f} (Specificity)")
+    print(
+        f"{'True Positive Rate (TPR)':<33}: {metrics['TPR']:>7.4f} (Recall, Sensitivity)"
+    )
+    print(f"{'Negative Predictive Value (NPV)':<33}: {metrics['NPV']:>7.4f} ")
+    print(
+        f"{'Positive Predictive Value (PPV)':<33}: {metrics['PPV']:>7.4f} (Precision)"
+    )
+    print(
+        f"{'False Positive Rate (FPR)':<33}: {metrics['FPR']:>7.4f} (Fall-out, Type I Error)"
+    )
+    print(
+        f"{'False Negative Rate (FNR)':<33}: {metrics['FNR']:>7.4f} (Miss Rate, Type II Error)"
+    )
+    print(f"{'-'*72}")
+    print(f"{'Prevalence':<33}: {metrics['PV']:>7.4f}")
+    print(f"{'Accuracy':<33}: {metrics['ACC']:>7.4f}")
+    print(f"{'Balanced accuracy':<33}: {metrics['BA_ACC']:>7.4f}")
+    print(f"{'F1-Score ':<33}: {metrics['F1']:>7.4f}")
+    print(f"{'Informedness:':<33}: {metrics['J']:>7.4f} (Youden's J Statistic)")
+    print(f"{'MCC - Phi Coefficient':<33}: {metrics['MCC']:>7.4f} ")
+    print(f"{'-'*72}")
+    print(f"{'Positive likelihood ratio (LR+)':<33}: {metrics['LR_plus']:>7.1f}")
+    print(f"{'Negative likelihood ratio (LR-)':<33}: {metrics['LR_minus']:>7.1f}")
+    print(f"{'Diagnostic odds ratio (DOR) ':<33}: {metrics['DOR']:>7.1f} ")
+    print(f"{'-'*72}\n")
+
+
+def confusion_matrix_breakdown(cm):
+    """
+    Analyze a confusion matrix and print comprehensive performance metrics.
+
+    This is a convenience function that combines calculate_confusion_matrix_metrics
+    and print_confusion_matrix_metrics.
+
+    Parameters:
+    -----------
+    cm : array-like, shape = [2, 2]
+        Confusion matrix from scikit-learn in the format:
+        [[TN, FP],
+         [FN, TP]]
+
+    Returns:
+    --------
+    dict : Dictionary containing all calculated metrics
+    """
+    metrics = calculate_confusion_matrix_metrics(cm)
+    print_confusion_matrix_metrics(metrics)
+    return metrics
+
+
+def plot_cv_aucs(cv_results, X, y):
+    """
+    Plot ROC and Precision-Recall curves for cross-validation folds.
+
+    Visualizes training and test performance metrics across all folds from
+    cross-validation results, displaying ROC curves, Precision-Recall curves,
+    and mean AUC scores with standard deviations.
+
+    Parameters
+    ----------
+    cv_results : dict
+        Cross-validation results containing 'estimator' (list of fitted models)
+        and 'indices' (dict with 'train' and 'test' fold indices).
+    X : pd.DataFrame
+        Feature matrix with samples as rows and features as columns.
+    y : pd.Series
+        Binary target labels corresponding to rows in X.
+
+    Returns
+    -------
+    axes : np.ndarray of matplotlib.axes.Axes
+        2x2 array of subplots with ROC and PR curves for train/test sets.
+    """
+    # Prepare plots
+    fig, axes = plt.subplots(2, 2, figsize=(12, 10))
+    ax_roc_train = axes[0, 0]  # ROC Curves - Training
+    ax_pr_train = axes[0, 1]  # Precision-Recall Curves - Training
+    ax_roc_test = axes[1, 0]  # ROC Curves - Test
+    ax_pr_test = axes[1, 1]  # Precision-Recall Curves - Test
+
+    # Store AUC values for summary
+    train_roc_aucs, test_roc_aucs = [], []
+    train_pr_aucs, test_pr_aucs = [], []
+
+    for i, model in enumerate(cv_results["estimator"]):
+        # Get data splits
+        train_idx = cv_results["indices"]["train"][i]
+        test_idx = cv_results["indices"]["test"][i]
+
+        X_train, y_train = X.iloc[train_idx], y.iloc[train_idx]
+        X_test, y_test = X.iloc[test_idx], y.iloc[test_idx]
+
+        # Get probability predictions
+        y_train_proba = model.predict_proba(X_train)[:, 1]
+        y_test_proba = model.predict_proba(X_test)[:, 1]
+
+        # Calculate curves
+        # Training curves
+        fpr_train, tpr_train, _ = roc_curve(y_train, y_train_proba)
+        prec_train, rec_train, _ = precision_recall_curve(y_train, y_train_proba)
+
+        # Test curves
+        fpr_test, tpr_test, _ = roc_curve(y_test, y_test_proba)
+        prec_test, rec_test, _ = precision_recall_curve(y_test, y_test_proba)
+
+        # Calculate AUCs
+        train_roc_auc = auc(fpr_train, tpr_train)
+        train_pr_auc = auc(rec_train, prec_train)
+        test_roc_auc = auc(fpr_test, tpr_test)
+        test_pr_auc = auc(rec_test, prec_test)
+
+        # Store AUCs
+        train_roc_aucs.append(train_roc_auc)
+        train_pr_aucs.append(train_pr_auc)
+        test_roc_aucs.append(test_roc_auc)
+        test_pr_aucs.append(test_pr_auc)
+
+        # Plot curves
+        ax_roc_train.plot(fpr_train, tpr_train, color="gray", alpha=0.6, linewidth=1)
+        ax_pr_train.plot(rec_train, prec_train, color="gray", alpha=0.6, linewidth=1)
+        ax_roc_test.plot(fpr_test, tpr_test, color="gray", alpha=0.6, linewidth=1)
+        ax_pr_test.plot(rec_test, prec_test, color="gray", alpha=0.6, linewidth=1)
+
+    # Add chance level lines
+    ax_roc_train.plot([0, 1], [0, 1], "k--", alpha=0.5)
+    ax_roc_test.plot([0, 1], [0, 1], "k--", alpha=0.5)
+
+    # Add mean AUC to titles
+    ax_roc_train.set_title(
+        f"ROC - Train (Mean AUC: {np.mean(train_roc_aucs):.3f}±{np.std(train_roc_aucs):.3f})"
+    )
+    ax_pr_train.set_title(
+        f"PR - Train (Mean AUC: {np.mean(train_pr_aucs):.3f}±{np.std(train_pr_aucs):.3f})"
+    )
+    ax_roc_test.set_title(
+        f"ROC - Test (Mean AUC: {np.mean(test_roc_aucs):.3f}±{np.std(test_roc_aucs):.3f})"
+    )
+    ax_pr_test.set_title(
+        f"PR - Test (Mean AUC: {np.mean(test_pr_aucs):.3f}±{np.std(test_pr_aucs):.3f})"
+    )
+
+    # Set labels
+    ax_roc_train.set_xlabel("False Positive Rate")
+    ax_roc_train.set_ylabel("True Positive Rate")
+    ax_pr_train.set_xlabel("Recall")
+    ax_pr_train.set_ylabel("Precision")
+    ax_roc_test.set_xlabel("False Positive Rate")
+    ax_roc_test.set_ylabel("True Positive Rate")
+    ax_pr_test.set_xlabel("Recall")
+    ax_pr_test.set_ylabel("Precision")
+
+    # Set grid
+    for ax in fig.axes:
+        ax.set_xticks(np.arange(0, 1.05, 0.1), minor=False)
+        ax.set_yticks(np.arange(0, 1.05, 0.1), minor=False)
+        ax.set_xticks(np.arange(0.05, 1.05, 0.1), minor=True)
+        ax.set_yticks(np.arange(0.05, 1.05, 0.1), minor=True)
+
+    plt.tight_layout()
+    plt.show()
+
+    return axes
