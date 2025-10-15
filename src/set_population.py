@@ -195,7 +195,25 @@ def main(params):
         include_patients,
     )
 
-    # -- Generate the cases --
+    # ===== With CONDITION_OCCURRENCE table, remove cases and controls with a positive TARGET_CONCEPT_ID before the study period =====
+    occurrence = read_raw_table("CONDITION_OCCURRENCE", output_frame="polars")
+    print(positive_outcome["target_concept_ids"])
+
+    prev_occurrence = occurrence.filter(
+        (
+            pl.col(positive_outcome["target_column"]).is_in(
+                positive_outcome["target_concept_ids"]
+            )
+        )
+        & (pl.col("condition_start_date").dt.year() < validation_params["start_year"])
+    )
+
+    ## person_id with a positive occurrence before the study period
+    prev_occurrence = prev_occurrence.get_column("person_id").unique().to_list()
+
+    # ================
+
+    # Generate the outcome
     # build the target_table identifier
     target_id_column = f"{positive_outcome['target_table'].lower()}_id"
 
@@ -246,6 +264,8 @@ def main(params):
     # Sort by person and date to remove duplicates
     # -> Some patients might have several records that confirm the diagnosis/test
     #    We only want the first one
+
+    outcome = outcome.filter(~pl.col("person_id").is_in(prev_occurrence))
     outcome = outcome.sort(["person_id", "index_date"])
     outcome = outcome.unique(subset=["person_id"])
 
@@ -273,7 +293,7 @@ def main(params):
     print(f" Initial number of unique patients: {n_ppl_initial}", flush=True)
     print(f" Remaining number of unique patients: {n_ppl_remaining}", flush=True)
     print(
-        f" Number of people without an outcome: {n_ppl_initial-n_ppl_remaining}",
+        f" Number of people without an outcome or a positive outcome before the study period: {n_ppl_initial-n_ppl_remaining}",
         flush=True,
     )
 
