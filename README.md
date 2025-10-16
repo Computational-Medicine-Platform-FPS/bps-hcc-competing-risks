@@ -54,13 +54,15 @@ The pipeline can be summarized in the following diagram:
 ```mermaid
 flowchart TD
         node1["retrieve_raw_data<br><i>data/raw/</i>"]
+        node7["initial_clean<br><i>data/clean/</i>"]
         node2["set_population<br><i>data/population/</i>"]
         node3["set_history<br><i>data/history/</i>"]
         node4["featurize<br><i>data/features/</i>"]
         node5["train<br><i>data/train/</i>"]
         node6["predict<br><i>data/predict/</i>"]
 
-        node1-->node2
+        node1-->node7
+        node7-->node2
         node2-->node3
         node3-->node4
         node4-->node5
@@ -136,6 +138,59 @@ set_population_params:
     - 32840
 ```
 
+### Initial clean
+
+Raw data might have records we want to remove before any further processing. This can be done at the initial_clean stage.
+
+This stage is is not mandatory and is only present as an optional convenience tool. If not needed, just leave the parameter section empty:
+
+```yaml
+# -- initial_clean params --
+initial_clean_params:
+
+# -- set_population params --
+set_population_params:
+...
+```
+
+It is important to note that the goal of this stage is to permanently remove records or patients, i.e. remove patients that do not fit the study criteria or fix data issues before starting the actual pipeline. If detailed parametrization is needed, it would be better to adress it at the featurization stage later on.
+
+Due to this and the heterogenity of different projects, this stage parametrization is limited. Current implementation is based on creating a function that provides, in this order:
+
+- a list of values, eg, [1234,1314,1512]
+- the column name where those values need to be removed from, eg. "person_id",
+- a short string to print during processing to clarify why the records are being removed.
+
+As an example:
+
+```python
+  # -- Retrieve codes to remove -------------------------------------
+  # Initialize the codes_to_remove
+  codes_to_remove = []
+
+  # -- Add here more if clauses to add cleaning functions
+  if clean_params.get("remove_hcc_without_cirrhosis", False):
+      print(" - Will remove patients with hcc but without cirrhosis")
+      codes_to_remove.append(get_patients_with_hcc_without_cirrhosis())
+```
+
+Function `get_patients_with_hcc_without_cirrhosis()` will return a tuple with a list of patients, the string `person_id` and the message, "hcc without cirrhosis".
+
+Any additional function will have to be added before the `main()` function in `src/initial_clean.py`.
+Then an if clause has to be added under the header ```# -- Retrieve codes to remove --``` as above.
+
+To use this function the string `remove_hcc_without_cirrhosis` has to be added to `params.yaml`: 
+
+```yaml
+# -- initial_clean params --
+initial_clean_params:
+  remove_hcc_without_cirrhosis: True
+```
+
+This allows to deactivate the behavior and also track with DVC which transformations were done to the data.
+
+If parameter `initial_clean_params` is empty, no changes will be done to the data.
+
 ### Outcome generation
 
 Outcomes are stored in a table, `outcome.parquet`, with columns:
@@ -157,7 +212,7 @@ To assign the `index_date` for control patients two options are provided:
 - 'random': a random `index_date` will be selected from visits in the VISIT_OCCURRENCE table.
 - 'fixed_date': a fixed date will be assigned to every control. Two possible methods exist:
   - 'last': assigns the last day of the `end_year` parameter at `set_population_params`.
-  - 
+  - A fixed date with format "%Y-%m-%d". Assigns all patients that date as index_date.
 
 These options are coded at the module `src.cohort_generation.controls`. 
 

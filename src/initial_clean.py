@@ -2,10 +2,20 @@
 This scripts iterates over the raw data to remove patients or records
 that should not be present in the dataset.
 
-This script has no parameters due to the heterogenity of projects. However,
-for the pipeline to work, the next stage needs all tables.
+This script has limited parameters due to the heterogenity of projects.
+For the pipeline to work, the next stage needs all tables.
 At the end of this script, all tables must be present in the save_dir,
 whether they were processed or not.
+
+Add functions as needed. They only need to return:
+- a list of values, eg, [1234,1314,1512]
+- the column name where those values need to be removed from, eg. "person_id",
+- a short string to print during processing to clarify why the records are being removed.
+
+This could be further extended by adding and external parameters file
+and creating some general functions that used them and do
+common tasks (remove people that has some record from every table, etc.).
+This is not a priority at the moment.
 """
 
 import argparse
@@ -25,7 +35,7 @@ from src.utils.TeeOutput import TeeOutput, print_params
 def get_patients_with_hcc_without_cirrhosis():
     """Some patients have hepatocarcinoma, but do not have
     a record for cirrhosis. These do not fit the criteria
-    of the project so we are removed."""
+    of the project so they are removed."""
 
     # -- Params -------------------------------------------------------
     codes_cirrhosis = [
@@ -73,7 +83,8 @@ def get_patients_with_hcc_without_cirrhosis():
 
     # Return the list of patients that need to be removed because they have
     # hcc without cirrhosis
-    # Also returns the column where these patients codes are
+    # Also return the column where these patients codes are
+    # Also return a message to clarify why are they removed during processing
     return patients_with_hcc_without_cirrhosis, "person_id", "hcc without cirrhosis"
 
 
@@ -121,8 +132,10 @@ def get_patients_without_alpha1_marker():
 def main(params_file: str = "./params.yaml"):
 
     # -- Parameters ---------------------------------------------------
+    print("Reading parameters...", flush=True)
     params = read_params(params_file)
     gen_params = params["general_params"]
+    clean_params = params.get("initial_clean_params") or {}
 
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
@@ -135,18 +148,28 @@ def main(params_file: str = "./params.yaml"):
     tee = TeeOutput(output_dir / "output.log")
     sys.stdout = tee
 
-    # -- Clean the files ----------------------------------------------
-    print("Cleaning files...", flush=True, end="")
-    # Get the lists of codes to remove
+    # -- Retrieve codes to remove -------------------------------------
+    # Initialize the codes_to_remove
     codes_to_remove = []
-    codes_to_remove.append(get_patients_with_hcc_without_cirrhosis())
-    codes_to_remove.append(get_patients_without_alpha1_marker())
+
+    # -- Add here more if clauses to add cleaning functions
+    if clean_params.get("remove_hcc_without_cirrhosis", False):
+        print(" - Will remove patients with hcc but without cirrhosis")
+        codes_to_remove.append(get_patients_with_hcc_without_cirrhosis())
+
+    if clean_params.get("remove_without_alpha1", False):
+        print(" - Will remove patients with no alpha-1-fetoprotein marker")
+        codes_to_remove.append(get_patients_without_alpha1_marker())
+
+    # -- Clean the files ----------------------------------------------
+
     # Get the columns to be checked
     cols_to_check = [col for _codes, col, _reason in codes_to_remove]
     # Remove duplices
     cols_to_check = list(set(cols_to_check))
 
     # Iterate over the files
+    print("Cleaning files...", flush=True, end="")
     for f in os.listdir(input_dir):
         print(f"\n - {f}: ", flush=True, end="")
         df = pl.scan_parquet(input_dir / f)
@@ -164,7 +187,9 @@ def main(params_file: str = "./params.yaml"):
             except shutil.SameFileError:
                 pass
 
-            continue
+            # We can continue unless we are at PERSON, which we need for history of n
+            if f != "PERSON.parquet":
+                continue
 
         # If we got here, we have stuff to do
         df = df.collect()
@@ -195,15 +220,15 @@ def main(params_file: str = "./params.yaml"):
             n_final = df.get_column("person_id").n_unique()
 
             # save report
-            str_1 = "History of n:\n"
+            str_1 = "\nHistory of n:\n"
             str_2 = f" Initial number of unique patients: {n_initial}\n"
             str_3 = f" Remaining number of unique patients: {n_final}\n"
-            str_4 = (
-                f" Number of people with hcc without cirrhosis: {n_initial-n_final}\n"
-            )
+            str_4 = f" Number of people removed at initial_clean: {n_initial-n_final}\n"
+
+            history_msg = str_1 + str_2 + str_3 + str_4
 
     # Report history of n:
-    print(str_1, str_2, str_3, str_4)
+    print(history_msg)
 
     # -- Restore original stdout and close file -----------------------
     sys.stdout = original_stdout

@@ -12,6 +12,10 @@ general_params:
   repo_data_folder: ./data/
   random_state: 42
 
+# -- initial_clean params --
+initial_clean_params:
+
+
 # -- set_population params --
 set_population_params:
   start_year: 2019

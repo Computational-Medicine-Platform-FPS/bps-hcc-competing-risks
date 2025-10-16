@@ -22,8 +22,10 @@ stages:
     deps:
     - src/initial_clean.py
     - src/utils/files.py
+    - ${general_params.repo_data_folder}/raw/
     params:
     - general_params.repo_data_folder
+    - initial_clean_params
     outs:
     - ${general_params.repo_data_folder}/clean/
   set_population:
