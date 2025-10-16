@@ -103,41 +103,6 @@ No transformations are done to the original files at this stage.
 
 Note: There is a temporary `retrieve_raw_bps_data` stage that brings original bps data. This will be removed in the future.
 
-### Retrieve initial population
-
-The second stage, `set_population`, performs the population selection schema defined in:
-
-```markdown
-Yeh MCH, Wang YH, Yang HC, Bai KJ, Wang HH, Li YCJ
-Artificial Intelligence–Based Prediction of Lung Cancer Risk Using Nonimaging Electronic Medical Records: Deep Learning Approach
-J Med Internet Res 2021;23(8):e26256
-https://doi.org/10.2196/26256
-```
-
-This stage does the following:
-
-1. Restricts the data to records occurring after the begining of a defined `start_year` and before the end of defined `end_year`.
-   - These parameters are defined in section `set_population_params` at `params.yaml`
-2. Keep records that are considered clinical history of the patients.
-   - These records can be preserved using the parameter `static_type_concept_ids` in `set_population_params`.
-   - Any type_concept_id within the list will be preserved if it occurs before `start_year`.
-     - Usually omop code 32840 - EHR Problem list, is reserved for this task.
-   - Every record after `end_year` will be removed, regardless of type_concept_id.
-3. Generates the outcome to train the model.
-   - Related parameters are defined in section `set_population_params` at `params.yaml`.
-   - Details are provided in the next section.
-
-An example of parameters for the first two parts of this stage would be:
-
-```yaml
-# -- set_population params --
-set_population_params:
-  start_year: 2017
-  end_year: 2023
-  static_type_concept_ids:
-    - 32840
-```
-
 ### Initial clean
 
 Raw data might have records we want to remove before any further processing. This can be done at the initial_clean stage.
@@ -190,6 +155,41 @@ initial_clean_params:
 This allows to deactivate the behavior and also track with DVC which transformations were done to the data.
 
 If parameter `initial_clean_params` is empty, no changes will be done to the data.
+
+### Retrieve initial population
+
+The second stage, `set_population`, performs the population selection schema defined in:
+
+```markdown
+Yeh MCH, Wang YH, Yang HC, Bai KJ, Wang HH, Li YCJ
+Artificial Intelligence–Based Prediction of Lung Cancer Risk Using Nonimaging Electronic Medical Records: Deep Learning Approach
+J Med Internet Res 2021;23(8):e26256
+https://doi.org/10.2196/26256
+```
+
+This stage does the following:
+
+1. Restricts the data to records occurring after the begining of a defined `start_year` and before the end of defined `end_year`.
+   - These parameters are defined in section `set_population_params` at `params.yaml`
+2. Keep records that are considered clinical history of the patients.
+   - These records can be preserved using the parameter `static_type_concept_ids` in `set_population_params`.
+   - Any type_concept_id within the list will be preserved if it occurs before `start_year`.
+     - Usually omop code 32840 - EHR Problem list, is reserved for this task.
+   - Every record after `end_year` will be removed, regardless of type_concept_id.
+3. Generates the outcome to train the model.
+   - Related parameters are defined in section `set_population_params` at `params.yaml`.
+   - Details are provided in the next section.
+
+An example of parameters for the first two parts of this stage would be:
+
+```yaml
+# -- set_population params --
+set_population_params:
+  start_year: 2017
+  end_year: 2023
+  static_type_concept_ids:
+    - 32840
+```
 
 ### Outcome generation
 
