@@ -11,6 +11,10 @@ def measurements(
     col_analy_value: str,
     stats: list,
     clc_deleted: list,
+    excluded_type_concepts=None,
+    included_type_concepts=None,
+    excluded_concept_id=None,
+    included_concept_id=None,
 ) -> pd.DataFrame:
 
     # Read the table
@@ -21,6 +25,19 @@ def measurements(
     missing_cols = [col for col in required_cols if col not in df.columns]
     if missing_cols:
         raise ValueError(f"Missing required columns: {missing_cols}")
+
+    # -- Clean MEASUREMENT --
+    # Remove or keep instances of condition_type_concept_id
+    if excluded_type_concepts:
+        df = df[~df["measurement_type_concept_id"].isin(excluded_type_concepts)]
+    if included_type_concepts:
+        df = df[df["measurement_type_concept_id"].isin(excluded_type_concepts)]
+
+    # Remove or keep instances of measurement_concept_id
+    if excluded_concept_id:
+        df = df[~df["measurement_concept_id"].isin(excluded_concept_id)]
+    if included_concept_id:
+        df = df[df["measurement_concept_id"].isin(included_concept_id)]
 
     # Clean table from negative values
     df = df[df[col_analy_value] >= 0]
@@ -60,9 +77,31 @@ def measurements(
 
 
 # %%
-def measurement_slope() -> pd.DataFrame:
+def measurement_slope(
+    excluded_type_concepts=None,
+    included_type_concepts=None,
+    excluded_concept_id=None,
+    included_concept_id=None,
+) -> pd.DataFrame:
     # Read the table
     df: pl.DataFrame = read_history_table("MEASUREMENT", output_frame="polars")
+
+    # -- Clean MEASUREMENT --
+    # Remove or keep instances of condition_type_concept_id
+    if excluded_type_concepts:
+        df = df.filter(
+            ~(pl.col("measurement_type_concept_id").is_in(excluded_type_concepts))
+        )
+    if included_type_concepts:
+        df = df.filter(
+            (pl.col("measurement_type_concept_id").is_in(included_type_concepts))
+        )
+
+    # Remove or keep instances of measurement_concept_id
+    if excluded_concept_id:
+        df = df.filter(~(pl.col("measurement_concept_id").is_in(excluded_concept_id)))
+    if included_concept_id:
+        df = df.filter((pl.col("measurement_concept_id").is_in(included_concept_id)))
 
     # Clean table from negative values
     df = df.filter(pl.col("value_as_number") >= 0)
