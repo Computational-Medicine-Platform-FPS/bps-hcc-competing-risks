@@ -14,8 +14,8 @@ general_params:
 
 # -- initial_clean params --
 initial_clean_params:
-  remove_hcc_without_cirrhosis: True
-  remove_without_alpha1: False
+  remove_hcc_without_cirrhosis: true
+  remove_without_alpha1: false
 
 # -- set_population params --
 set_population_params:
@@ -71,11 +71,11 @@ featurize_params:
       - min
       clc_deleted:
       - '0'
-      included_concept_id: 
+      included_concept_id:
       - 3039783
   - measurement_slope:
       output_name: measurement_slope
-      included_concept_id: 
+      included_concept_id:
       - 3039783
   # - count_active_ingredient:
   #     output_name: drug_ingredient_count
