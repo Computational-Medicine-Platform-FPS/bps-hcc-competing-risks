@@ -47,17 +47,17 @@ featurize_params:
   #     output_name: sociodemo_age
   # - sociodemo_cat_features:
   #     output_name: sociodemo_cat
-  # - count_sliced_icd10_source_codes:
-  #     output_name: chronic_bps
-  #     n_char: 2
-  #     included_type_concepts:
-  #     - 32840
-  #     prefix: chronic_
-  # - count_sliced_icd10_source_codes:
-  #     output_name: condition_count_source_icd10
-  #     n_char: 2
-  #     excluded_type_concepts:
-  #     - 32840
+  - count_sliced_icd10_source_codes:
+      output_name: chronic_bps
+      n_char: 3
+      included_type_concepts:
+      - 32840
+      prefix: chronic_
+  - count_sliced_icd10_source_codes:
+      output_name: condition_count_source_icd10
+      n_char: 3
+      excluded_type_concepts:
+      - 32840
   - measurements:
       output_name: measurement
       omop_measure: MEASUREMENT
@@ -93,8 +93,8 @@ train_params:
   preprocessors_to_use: # Define the features file to use and which preprocessor to apply
     # sociodemo_age: sociodemo_age_prep
     # sociodemo_cat: sociodemo_cat_prep
-    # chronic_bps: num
-    # condition_count_source_icd10: num
+    chronic_bps: num
+    condition_count_source_icd10: num
     measurement: num_median
     measurement_slope: num_median
     # drug_ingredient_count: num_median
