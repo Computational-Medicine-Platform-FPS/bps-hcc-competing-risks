@@ -195,23 +195,18 @@ def main(params):
         include_patients,
     )
 
-    # ===== With CONDITION_OCCURRENCE table, remove cases and controls with a positive TARGET_CONCEPT_ID before the study period =====
-    occurrence = read_raw_table("CONDITION_OCCURRENCE", output_frame="polars")
-    print(positive_outcome["target_concept_ids"])
-
-    prev_occurrence = occurrence.filter(
+    # Remove cases and controls with a positive TARGET_CONCEPT_ID before the study period
+    prev_occurrence = target_table.filter(
         (
             pl.col(positive_outcome["target_column"]).is_in(
                 positive_outcome["target_concept_ids"]
             )
         )
-        & (pl.col("condition_start_date").dt.year() < validation_params["start_year"])
+        & (pl.col("condition_start_date").dt.year() < population_params["start_year"])
     )
 
-    ## person_id with a positive occurrence before the study period
+    # save person_id with a positive occurrence before the study period
     prev_occurrence = prev_occurrence.get_column("person_id").unique().to_list()
-
-    # ================
 
     # Generate the outcome
     # build the target_table identifier
@@ -261,11 +256,13 @@ def main(params):
     # Join cases and controls
     outcome = pl.concat([outcome_cases, outcome_controls])
 
+    # Remove prev_occurrences that were found
+    outcome = outcome.filter(~pl.col("person_id").is_in(prev_occurrence))
+
     # Sort by person and date to remove duplicates
     # -> Some patients might have several records that confirm the diagnosis/test
     #    We only want the first one
 
-    outcome = outcome.filter(~pl.col("person_id").is_in(prev_occurrence))
     outcome = outcome.sort(["person_id", "index_date"])
     outcome = outcome.unique(subset=["person_id"])
 
