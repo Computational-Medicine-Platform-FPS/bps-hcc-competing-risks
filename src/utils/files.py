@@ -1,15 +1,21 @@
 """This script contains functions that help with file management."""
 
 import os
+from pathlib import Path
 
 import pandas as pd
 import polars as pl
 import yaml
+from dotenv import find_dotenv
+
+# Retrieve the root folder
+root_folder = Path(os.path.dirname(find_dotenv()))
 
 
 def read_params(params_file: str = "./params.yaml") -> dict:
     """Read a yaml file and return as a dict
-        Parameters
+
+    Parameters
     ----------
     params_file: str
         Path to params file. Defaults to params.yaml in current directory.
@@ -45,9 +51,8 @@ def read_raw_table(
         Dataframe with the data contained in the OMOP table
     """
 
-    params = read_params("./params.yaml")
-    repo_data_folder = params["general_params"]["repo_data_folder"]
-    repo_data_folder = os.path.abspath(repo_data_folder)
+    params = read_params(root_folder / "params.yaml")
+    repo_data_folder = root_folder / params["general_params"]["repo_data_folder"]
     filename = f"{repo_data_folder}/raw/{omop_table_name}.parquet"
     df = pl.read_parquet(filename)
     if output_frame == "pandas":
@@ -79,9 +84,8 @@ def read_clean_table(
         Dataframe with the data contained in the OMOP table
     """
 
-    params = read_params("./params.yaml")
-    repo_data_folder = params["general_params"]["repo_data_folder"]
-    repo_data_folder = os.path.abspath(repo_data_folder)
+    params = read_params(root_folder / "params.yaml")
+    repo_data_folder = root_folder / params["general_params"]["repo_data_folder"]
     filename = f"{repo_data_folder}/clean/{omop_table_name}.parquet"
     df = pl.read_parquet(filename)
     if output_frame == "pandas":
@@ -113,9 +117,8 @@ def read_population_table(
         Dataframe with the data contained in the OMOP table
     """
 
-    params = read_params("./params.yaml")
-    repo_data_folder = params["general_params"]["repo_data_folder"]
-    repo_data_folder = os.path.abspath(repo_data_folder)
+    params = read_params(root_folder / "params.yaml")
+    repo_data_folder = root_folder / params["general_params"]["repo_data_folder"]
     filename = f"{repo_data_folder}/population/{omop_table_name}.parquet"
     df = pl.read_parquet(filename)
     if output_frame == "pandas":
@@ -146,10 +149,8 @@ def read_history_table(
     pd.DataFrame
         Dataframe with the data contained in the OMOP table
     """
-
-    params = read_params("./params.yaml")
-    repo_data_folder = params["general_params"]["repo_data_folder"]
-    repo_data_folder = os.path.abspath(repo_data_folder)
+    params = read_params(root_folder / "params.yaml")
+    repo_data_folder = root_folder / params["general_params"]["repo_data_folder"]
     filename = f"{repo_data_folder}/history/{omop_table_name}.parquet"
     df = pl.read_parquet(filename)
     if output_frame == "pandas":
