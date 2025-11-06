@@ -7,7 +7,7 @@ This script applies the validation scheme defined in:
     https://doi.org/10.2196/26256
 
 The validation does the following:
-- It restricts the data to records occurring after a 'start_year' and before an 'end_year',
+- It restricts the data to records occurring after a 'start_date' and before an 'end_date',
 defined in section set_population_params in params.yaml
 - It generates a table, outcome.parquet, with columns:
     - person_id: The id of the patient
@@ -22,6 +22,7 @@ import os
 import pathlib
 import shutil
 import sys
+from datetime import datetime
 
 import pandas as pd
 import polars as pl
@@ -31,7 +32,7 @@ import src.cohort_generation.controls as cohort_controls
 from src.utils.files import read_clean_table, read_params
 from src.utils.tables import (
     get_date_columns,
-    getfilter_between_years,
+    getfilter_between_start_end,
     getfilter_type_concept,
 )
 from src.utils.TeeOutput import TeeOutput, print_params
@@ -39,8 +40,8 @@ from src.utils.TeeOutput import TeeOutput, print_params
 
 def filter_population(
     df: pd.DataFrame | pl.DataFrame,
-    start_year: str,
-    end_year: str,
+    start_date: str,
+    end_date: str,
     static_type_concept_ids: list,
     include_patients: list | None = None,
     verbose: int = 0,
@@ -54,10 +55,10 @@ def filter_population(
     ----------
     df : pd.DataFrame
         OMOP table to filter
-    start_year : str
-        Limiting starting year. i.e. All records starting before this will be removed
-    end_year : str
-        Limiting ending year. i.e. All records ending after this will be removed
+    start_date : str
+        Limiting starting date. i.e. All records starting before this will be removed
+    end_date : str
+        Limiting ending date. i.e. All records ending after this will be removed
     static_type_concept_ids : list
         List of *_type_concept_id codes that will be kept. ie. a whitelist of type_concept_ids.
     include_patients : list | None, y default None
@@ -86,7 +87,7 @@ def filter_population(
         print(f"  Using: start = {start_date_col}, end = {end_date_col}")
 
     # -- Define date condition
-    filter_start, filter_end = getfilter_between_years(df, start_year, end_year)
+    filter_start, filter_end = getfilter_between_start_end(df, start_date, end_date)
 
     # -- Define the condition of protected records
     filter_static_records = getfilter_type_concept(df, static_type_concept_ids)
@@ -167,17 +168,17 @@ def main(params):
         include_patients = None
 
     # Filter dates in visit and target table
-    # - We only want to assign as index_dates those between start_year and end_year
+    # - We only want to assign as index_dates those between start_date and end_date
     #   We do not want dates that are outside the limits
     # -> This could mean that the index_date of some patients will be
-    #    placed before the start_year, leaving out all records but those
+    #    placed before the start_date, leaving out all records but those
     #    from static concepts.
     print(" Refiltering VISIT_OCCURRENCE...")
     visit_table_outcome = read_clean_table("VISIT_OCCURRENCE", output_frame="polars")
     visit_table_outcome = filter_population(
         visit_table_outcome,
-        population_params["start_year"],
-        population_params["end_year"],
+        population_params["start_date"],
+        population_params["end_date"],
         [],
         include_patients,
     )
@@ -189,8 +190,8 @@ def main(params):
     )
     target_table = filter_population(
         target_table,
-        population_params["start_year"],
-        population_params["end_year"],
+        population_params["start_date"],
+        population_params["end_date"],
         [],
         include_patients,
     )
@@ -202,7 +203,10 @@ def main(params):
                 positive_outcome["target_concept_ids"]
             )
         )
-        & (pl.col("condition_start_date").dt.year() < population_params["start_year"])
+        & (
+            pl.col("condition_start_date")
+            < datetime.strptime(population_params["start_date"], "%Y-%m-%d")
+        )
     )
 
     # save person_id with a positive occurrence before the study period
@@ -237,11 +241,11 @@ def main(params):
 
         assert "fixed_date" in negative_outcome.keys(), (
             "No fixed_date parameter provided. Please indicate a date in format"
-            + " '%Y-%m-%d' or indicate 'last' to use end_year parameter."
+            + " '%Y-%m-%d' or indicate 'last' to use end_date parameter."
         )
 
         if negative_outcome["fixed_date"] == "last":
-            fixed_date = f"{population_params['end_year']}-12-31"
+            fixed_date = f"{population_params['end_date']}-12-31"
         else:
             fixed_date = negative_outcome["fixed_date"]
 
@@ -326,8 +330,8 @@ def main(params):
         # Only keep things in the past if they are chronic/static
         df = filter_population(
             df,
-            population_params["start_year"],
-            population_params["end_year"],
+            population_params["start_date"],
+            population_params["end_date"],
             population_params["static_type_concept_ids"],
             include_patients,
         )

@@ -19,12 +19,12 @@ initial_clean_params:
 
 # -- set_population params --
 set_population_params:
-  start_year: 2019
-  end_year: 2023
+  start_date: '2019-01-01'
+  end_date: '2023-12-31'
   static_type_concept_ids:
-  - 32840
+    - 32840
 
-# -- outcome generation params --
+# -- Outcome generation params --
 outcome_generation_params:
   positive_outcome_params:
     target_table: CONDITION_OCCURRENCE # Name of the OMOP table to check

@@ -6,7 +6,7 @@ import pytest
 from src.utils.tables import (
     add_concept_name_column,
     get_date_columns,
-    getfilter_between_years,
+    getfilter_between_start_end,
     getfilter_type_concept,
 )
 
@@ -68,7 +68,7 @@ def test_get_date_cond_year_boundary_logic():
         pl.col("condition_type_concept_id"),
     )
 
-    condition = getfilter_between_years(df, "2020", "2021")
+    condition = getfilter_between_start_end(df, "2020-01-01", "2021-12-31")
 
     # Only ids 2 and 3 verify start_date and end_date
     assert df.filter(condition)["person_id"].to_list() == [1, 2]

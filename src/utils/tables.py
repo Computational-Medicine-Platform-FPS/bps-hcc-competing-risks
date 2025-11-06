@@ -37,37 +37,49 @@ def get_date_columns(df: pl.DataFrame | pd.DataFrame) -> tuple:
 
 
 # %%
-def getfilter_between_years(
+def getfilter_between_start_end(
     df: pl.DataFrame | pd.DataFrame,
-    start_year: str,
-    end_year: str,
+    start_date: str,
+    end_date: str,
 ) -> tuple:
     """Return an expression that will retrieve records from an OMOP table that occur between
-    a provided the beginning of a starting year and the end of an ending year, both included.
+    a provided the beginning of a starting year_date the end_date, both included.
 
     Parameters
     ----------
     df : pd.DataFrame
         OMOP table to filter
-    start_year : str
-        Limiting starting year. i.e. All records after 01-01-start_year will be kept
-    end_year : str
-        Limiting ending year. i.e. All records before after 31-12-end_year will be kept
+    start_date : str
+        Limiting starting date. i.e. All records starting before this will be removed
+    end_date : str
+        Limiting ending date. i.e. All records ending after this will be removed
 
     Returns
     -------
     filter_start : pl.Expr
-        Expression to get only records that happened after the start of start_year
+        Expression to get only records that happened after the start_date
     filter_start : pl.Expr
-        Expression to get only records that happened before the end end_year
+        Expression to get only records that happened before the end_date
     """
+    # Make sure the date has the format %YYYY-%MM-%DD
+    try:
+        start_date = pd.to_datetime(start_date, format="%Y-%m-%d", errors="raise")
+    except (ValueError, pd.errors.ParserError) as e:
+        raise ValueError(
+            f"Invalid date format: '{start_date}' must be in YYYY-MM-DD format"
+        ) from e
+    try:
+        end_date = pd.to_datetime(end_date, format="%Y-%m-%d", errors="raise")
+    except (ValueError, pd.errors.ParserError) as e:
+        raise ValueError(
+            f"Invalid date format: '{end_date}' must be in YYYY-MM-DD format"
+        ) from e
+
     # Retrieve the name of columns
     start_date_col, end_date_col = get_date_columns(df)
     # Define start and end condition to filter the dataframe
-    filter_start = pl.col(start_date_col) >= pl.date(
-        year=int(start_year), month=1, day=1
-    )
-    filter_end = pl.col(end_date_col) <= pl.date(year=int(end_year), month=12, day=31)
+    filter_start = pl.col(start_date_col) >= start_date
+    filter_end = pl.col(end_date_col) <= end_date
     # Return the combined and condition
     return filter_start, filter_end
 
