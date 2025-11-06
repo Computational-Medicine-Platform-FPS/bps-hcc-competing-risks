@@ -148,6 +148,12 @@ def main(params_file: str = "./params.yaml"):
     tee = TeeOutput(output_dir / "output.log")
     sys.stdout = tee
 
+    # -- Print params info --------------------------------------------
+    print("Parameters used:", flush=True)
+    print(f" random_state: {gen_params['random_state']}")
+    for pname, pvalue in clean_params.items():
+        print_params(pname, pvalue)
+
     # -- Retrieve codes to remove -------------------------------------
     # Initialize the codes_to_remove
     codes_to_remove = []
