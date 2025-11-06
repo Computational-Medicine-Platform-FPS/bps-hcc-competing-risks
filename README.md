@@ -141,9 +141,6 @@ As an example:
 
 Function `get_patients_with_hcc_without_cirrhosis()` will return a tuple with a list of patients, the string `person_id` and the message, "hcc without cirrhosis".
 
-Any additional function will have to be added before the `main()` function in `src/initial_clean.py`.
-Then an if clause has to be added under the header ```# -- Retrieve codes to remove --``` as above.
-
 To use this function the string `remove_hcc_without_cirrhosis` has to be added to `params.yaml`: 
 
 ```yaml
@@ -152,13 +149,16 @@ initial_clean_params:
   remove_hcc_without_cirrhosis: True
 ```
 
-This allows to deactivate the behavior and also track with DVC which transformations were done to the data.
+Any additional function will have to be added before the `main()` function in `src/initial_clean.py`.
+Then an if clause has to be added under the header ```# -- Retrieve codes to remove --``` as above.
+
+These requirements, albeit somewhat cumbersome, allows to deactivate the behavior and also track with DVC which transformations were done to the data.
 
 If parameter `initial_clean_params` is empty, no changes will be done to the data.
 
 ### Retrieve initial population
 
-The second stage, `set_population`, performs the population selection schema defined in:
+The second stage, `set_population`, performs the population selection schema used in:
 
 ```markdown
 Yeh MCH, Wang YH, Yang HC, Bai KJ, Wang HH, Li YCJ
