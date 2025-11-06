@@ -66,7 +66,7 @@ def test_removing_after_end_year():
 def test_static_type_concepts_preserved():
     """
     Test that static type concepts are kept correctly.
-    They should be eliminated after horizon but kept before history
+    They should be eliminated after end_year but kept before start_year
     """
     # Create test data
     df = pl.DataFrame(
