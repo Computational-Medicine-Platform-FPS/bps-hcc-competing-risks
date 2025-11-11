@@ -16,6 +16,7 @@ general_params:
 initial_clean_params:
   remove_hcc_without_cirrhosis: true
   remove_without_alpha1: false
+  remove_with_previous_cancer: True
 
 # -- set_population params --
 set_population_params:
