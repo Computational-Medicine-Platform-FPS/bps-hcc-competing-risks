@@ -43,7 +43,6 @@ def get_patients_with_hcc_without_cirrhosis():
         "K70.31",
         "K71.7",
         "K74.0",
-        "K74.0",
         "K74.00",
         "K74.01",
         "K74.02",
@@ -340,24 +339,25 @@ def main(params_file: str = "./params.yaml"):
         print_params(pname, pvalue)
 
     # -- Retrieve codes to remove -------------------------------------
+    print("Initial clean stage will:", flush=True)
     # Initialize the codes_to_remove
     codes_to_remove = []
 
     # -- Add here more if clauses to add cleaning functions
     if clean_params.get("remove_hcc_without_cirrhosis", False):
-        print(" - Will remove patients with hcc but without cirrhosis")
+        print(" - remove patients with hcc but without cirrhosis")
         codes_to_remove.append(get_patients_with_hcc_without_cirrhosis())
 
     if clean_params.get("remove_without_alpha1", False):
-        print(" - Will remove patients with no alpha-1-fetoprotein marker")
+        print(" - remove patients with no alpha-1-fetoprotein marker")
         codes_to_remove.append(get_patients_without_alpha1_marker())
 
     if clean_params.get("remove_with_previous_cancer", False):
-        print(" - Will remove patients with cancer previous to hcc diagnosis")
+        print(" - remove patients with cancer previous to hcc diagnosis")
         codes_to_remove.append(get_patients_with_previous_tumors())
 
     if clean_params.get("remove_less_6month_monitoring", False):
-        print(" - Will remove patients with less than 6 months of monitoring")
+        print(" - remove patients with less than 6 months of monitoring")
         codes_to_remove.append(get_patients_with_less_6month_monitoring())
 
     # -- Clean the files ----------------------------------------------
@@ -404,7 +404,7 @@ def main(params_file: str = "./params.yaml"):
                 df = df.filter(~pl.col(col).is_in(codes))
                 n_f = df.get_column(col).n_unique()
                 print(
-                    f"Removed {n_i-n_f} {col} codes due to {reason}. ",
+                    f"\n   - Removed {n_i-n_f} records due to {reason}. ",
                     flush=True,
                     end="",
                 )
