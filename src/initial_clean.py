@@ -129,11 +129,27 @@ def get_patients_without_alpha1_marker():
 
 
 def get_patients_with_previous_tumors():
-    """"""
+    """
+    Identify HCC patients with prior cancer diagnoses for exclusion.
 
-    # All patients with another type of cancer prior to the diagnosis of HCC
-    # should be excluded (these could be liver metastases and not primary tumors).
-    # Cases diagnosed with another type of cancer after HCC should not be ruled out.
+    All patients with another type of cancer prior to the diagnosis of HCC
+    should be excluded (these could be liver metastases and not primary tumors).
+    Cases diagnosed with another type of cancer after HCC should not be ruled out.
+
+    Filters patients who had any cancer diagnosis (malignant, in situ, or
+    uncertain behavior) before their first hepatocellular carcinoma (HCC)
+    diagnosis. Excludes other C22.x liver cancers but includes all other
+    cancer types (C00-C97, D00-D09, D37-D48) based on ICD-10 codes.
+
+    Returns
+    -------
+    patient_ids : list
+        Person IDs of patients with cancer diagnosed before HCC.
+    id_column : str
+        Column name for the identifiers ('person_id').
+    exclusion_reason : str
+        Description of exclusion criterion ('previous cancer').
+    """
 
     # -- Read tables --------------------------------------------------
     cond: pl.DataFrame = read_raw_table("CONDITION_OCCURRENCE", output_frame="polars")
