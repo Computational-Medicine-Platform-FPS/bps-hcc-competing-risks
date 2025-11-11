@@ -230,6 +230,89 @@ def get_patients_with_previous_tumors():
     )
 
 
+def get_patients_with_less_6month_monitoring():
+    """
+    Identify HCC patients with 6 month or less between cirrosis and hcc diagnosis.
+
+    Since cancer doubles its size every 6 months on average, a diagnosis with only
+    6 months means the cancer was already there.
+
+    Returns
+    -------
+    patient_ids : list
+        Person IDs of patients with cancer diagnosed before HCC.
+    id_column : str
+        Column name for the identifiers ('person_id').
+    exclusion_reason : str
+        Description of exclusion criterion ('less than 6 month monitoring').
+    """
+
+    # -- Params -------------------------------------------------------
+    codes_cirrhosis = [
+        "K70.30",
+        "K70.31",
+        "K71.7",
+        "K74.0",
+        "K74.00",
+        "K74.01",
+        "K74.02",
+        "K74.1",
+        "K74.2",
+        "K74.3",
+        "K74.4",
+        "K74.5",
+        "K74.60",
+        "K74.69",
+    ]
+    codes_hcc = ["C22.0"]
+
+    # -- Read tables --------------------------------------------------
+    cond: pl.DataFrame = read_raw_table("CONDITION_OCCURRENCE", output_frame="polars")
+
+    # -- Filter for cirrhosis and HCC diagnoses -----------------------
+    cirrhosis = (
+        cond.filter(pl.col("condition_source_value").is_in(codes_cirrhosis))
+        .select(["person_id", pl.col("condition_start_date").alias("cirrhosis_date")])
+        .group_by("person_id")
+        .agg(pl.col("cirrhosis_date").min())
+    )
+
+    hcc = (
+        cond.filter(pl.col("condition_source_value").is_in(codes_hcc))
+        .select(["person_id", pl.col("condition_start_date").alias("hcc_date")])
+        .group_by("person_id")
+        .agg(pl.col("hcc_date").min())
+    )
+
+    # Join both by person_id and discard those where cancer_start was
+    # before hcc start
+    patients_with_less_6month_monitoring = (
+        cirrhosis.join(
+            hcc,
+            left_on="person_id",
+            right_on="person_id",
+            how="inner",
+        )
+        .with_columns(
+            monitor_time=(pl.col("hcc_date") - pl.col("cirrhosis_date")).dt.total_days()
+        )
+        .filter(pl.col("monitor_time") <= 180)
+        .unique(subset="person_id")
+        .get_column("person_id")
+        .to_list()
+    )
+
+    # Return the list of patients that need to be removed because they have
+    # less than 6 month of monitoring
+    # Also return the column where these patients codes are
+    # Also return a message to clarify why are they removed during processing
+    return (
+        patients_with_less_6month_monitoring,
+        "person_id",
+        "less than 6 month monitoring",
+    )
+
+
 # %%
 def main(params_file: str = "./params.yaml"):
 
@@ -272,6 +355,10 @@ def main(params_file: str = "./params.yaml"):
     if clean_params.get("remove_with_previous_cancer", False):
         print(" - Will remove patients with cancer previous to hcc diagnosis")
         codes_to_remove.append(get_patients_with_previous_tumors())
+
+    if clean_params.get("remove_less_6month_monitoring", False):
+        print(" - Will remove patients with less than 6 months of monitoring")
+        codes_to_remove.append(get_patients_with_less_6month_monitoring())
 
     # -- Clean the files ----------------------------------------------
 

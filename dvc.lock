@@ -263,8 +263,8 @@ stages:
       nfiles: 13
     - path: src/initial_clean.py
       hash: md5
-      md5: d7aa507e9666aa8cc407434f1a114ef9
-      size: 11961
+      md5: a966997904ff0b2877dddf5df435a87f
+      size: 15441
     - path: src/utils/files.py
       hash: md5
       md5: b5efa74b0d995c05386bcfca998af137
@@ -276,9 +276,10 @@ stages:
           remove_hcc_without_cirrhosis: true
           remove_without_alpha1: false
           remove_with_previous_cancer: true
+          remove_less_6month_monitoring: true
     outs:
     - path: ./data//clean/
       hash: md5
-      md5: 288042fbf5619a4626b1341e0eaa507b.dir
-      size: 1043497447
+      md5: b21d21afc2a04c3ab1982c8788e78194.dir
+      size: 1020302690
       nfiles: 14
