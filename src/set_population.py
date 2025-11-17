@@ -344,7 +344,9 @@ def main(params):
         if table_name == positive_outcome["target_table"]:
             _n_init = df.shape[0]
             df = df.filter(
-                pl.col(target_id_column).is_in(target_table_keep_id.to_list())
+                ~pl.col(positive_outcome["target_column"]).is_in(
+                    positive_outcome["target_concept_ids"]
+                )
             )
             print(
                 f" -> Removed {_n_init-df.shape[0]} records used in outcome generation."
