@@ -312,6 +312,57 @@ def get_patients_with_less_6month_monitoring():
     )
 
 
+def get_patients_with_pregnancy():
+    """
+    Identify HCC patients with a pregnancy.
+
+    Pregnancy also causes the generation of alfa-1-fetoprotein, interfering
+    with its use for prediction of hcc.
+
+    Filters patients who had any icd10 code related to pregnancy (O00-O9A).
+
+    Returns
+    -------
+    patient_ids : list
+        Person IDs of patients with pregnancy-related codes.
+    id_column : str
+        Column name for the identifiers ('person_id').
+    exclusion_reason : str
+        Description of exclusion criterion ('pregnancy-related condition').
+    """
+
+    # -- Read tables --------------------------------------------------
+    cond: pl.DataFrame = read_raw_table("CONDITION_OCCURRENCE", output_frame="polars")
+
+    # Create a column with categories
+    cond = cond.with_columns(
+        pl.col("condition_source_value").str.slice(0, 2).alias("ICD-2Char")
+    )
+
+    # -- Build the possible categories of pregnancy-related codes
+    preg_codes = [f"O{str(n).zfill(1)}" for n in range(0, 10)]
+    # Create an Enum category with it
+    preg_codes = pl.Enum(preg_codes)
+
+    # Create new column with only cancer columns
+    patients_with_pregnancy = (
+        cond.with_columns(
+            pl.col("ICD-2Char").cast(preg_codes, strict=False).alias("preg_code")
+        )
+        .filter(~pl.col("preg_code").is_null())
+        .select("person_id")
+        .unique()
+    )
+
+    # Return the list of patients that need to be removed because they
+    # HAVE a pregnancy related code
+    return (
+        patients_with_pregnancy["person_id"].to_list(),
+        "person_id",
+        "pregnancy-related condition",
+    )
+
+
 # %%
 def main(params_file: str = "./params.yaml"):
 
@@ -359,6 +410,10 @@ def main(params_file: str = "./params.yaml"):
     if clean_params.get("remove_less_6month_monitoring", False):
         print(" - remove patients with less than 6 months of monitoring")
         codes_to_remove.append(get_patients_with_less_6month_monitoring())
+
+    if clean_params.get("remove_with_pregnancy", False):
+        print(" - remove patients with pregnancy-related icd10 codes")
+        codes_to_remove.append(get_patients_with_pregnancy())
 
     # -- Clean the files ----------------------------------------------
 

@@ -46,12 +46,12 @@ stages:
     deps:
     - path: ./data//clean/
       hash: md5
-      md5: 520a6497e1c774858f2c4f31507c97e5.dir
-      size: 1020302659
+      md5: 5eac6a28f99ba206297c218e655d8a32.dir
+      size: 1019043866
       nfiles: 14
     - path: src/cohort_generation/
       hash: md5
-      md5: 035fcef1f38c955ef1659ed6bb51d30b.dir
+      md5: bf44fa027cf18848da8a0466ff2f506c.dir
       size: 14391
       nfiles: 7
     - path: src/set_population.py
@@ -78,16 +78,16 @@ stages:
     outs:
     - path: ./data//population/
       hash: md5
-      md5: 24a6c00ab60491380ee492216a19eb1a.dir
-      size: 877120411
+      md5: 39c26b366fc6b13edc14bde36a63ab9d.dir
+      size: 876353423
       nfiles: 15
   set_history:
     cmd: pixi run python src/set_history.py
     deps:
     - path: ./data//population/
       hash: md5
-      md5: 24a6c00ab60491380ee492216a19eb1a.dir
-      size: 877120411
+      md5: 39c26b366fc6b13edc14bde36a63ab9d.dir
+      size: 876353423
       nfiles: 15
     - path: src/set_history.py
       hash: md5
@@ -104,20 +104,20 @@ stages:
     outs:
     - path: ./data//history/
       hash: md5
-      md5: c403a19a5958a123854224378d503a3c.dir
-      size: 630684603
+      md5: 634990919795dc6007634cc80b40fb77.dir
+      size: 630553162
       nfiles: 15
   featurize:
     cmd: pixi run python src/featurize.py
     deps:
     - path: ./data//history/
       hash: md5
-      md5: c403a19a5958a123854224378d503a3c.dir
-      size: 630684603
+      md5: 634990919795dc6007634cc80b40fb77.dir
+      size: 630553162
       nfiles: 15
     - path: src/featurization/
       hash: md5
-      md5: 2418c3509ea81d32a418a673836a5bcf.dir
+      md5: 114c012968447fe6f78e6816f2d9b910.dir
       size: 65762
       nfiles: 20
     - path: src/featurize.py
@@ -175,8 +175,8 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: 04b24b4ea0e634479e248eb623554ed9.dir
-      size: 2675947
+      md5: 7b020a02750b78f229321bd5b812848f.dir
+      size: 2659188
       nfiles: 9
   train:
     cmd: pixi run python src/train.py
@@ -263,8 +263,8 @@ stages:
       nfiles: 13
     - path: src/initial_clean.py
       hash: md5
-      md5: 28eb4b0cf5a59be0116badef20c922c4
-      size: 15445
+      md5: 317e5d506e189afb421e2f34d866b1ee
+      size: 17275
     - path: src/utils/files.py
       hash: md5
       md5: b5efa74b0d995c05386bcfca998af137
@@ -277,9 +277,10 @@ stages:
           remove_without_alpha1: false
           remove_with_previous_cancer: true
           remove_less_6month_monitoring: true
+          remove_with_pregnancy: true
     outs:
     - path: ./data//clean/
       hash: md5
-      md5: 520a6497e1c774858f2c4f31507c97e5.dir
-      size: 1020302659
+      md5: 5eac6a28f99ba206297c218e655d8a32.dir
+      size: 1019043866
       nfiles: 14
