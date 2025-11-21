@@ -160,26 +160,11 @@ def get_patients_with_previous_tumors():
 
     # -- Build the possible categories of cancers
     cancer_codes_malign = [f"C{str(n).zfill(2)}" for n in range(0, 98)]
-    # Ignore C22.0 hcc
-    cancer_codes_malign.remove("C22")
-    cancer_codes_c22 = [
-        "C22.1",
-        "C22.2",
-        "C22.3",
-        "C22.4",
-        "C22.7",
-        "C22.9",
-    ]
     cancer_codes_insitu = [f"D{str(n).zfill(2)}" for n in range(0, 10)]
     cancer_codes_uncertain = [f"D{str(n).zfill(2)}" for n in range(37, 49)]
 
     # Combine them into an Enum
-    cancer_codes = (
-        cancer_codes_malign
-        + cancer_codes_c22
-        + cancer_codes_insitu
-        + cancer_codes_uncertain
-    )
+    cancer_codes = cancer_codes_malign + cancer_codes_insitu + cancer_codes_uncertain
     cancer_codes = pl.Enum(cancer_codes)
 
     # Create new column with only cancer columns
@@ -207,8 +192,20 @@ def get_patients_with_previous_tumors():
         .sort(["person_id", "condition_start_datetime"])
         .unique(subset=["person_id"], keep="first")
         # Keep only person and start
-        .select(["person_id", "condition_start_datetime", "cancer_code"])
-        .rename({"condition_start_datetime": "cancer_start"})
+        .select(
+            [
+                "person_id",
+                "condition_start_datetime",
+                "cancer_code",
+                "condition_source_value",
+            ]
+        )
+        .rename(
+            {
+                "condition_start_datetime": "cancer_start",
+                "condition_source_value": "cancer_code_full",
+            }
+        )
     )
 
     # Join both by person_id and discard those where cancer_start was
