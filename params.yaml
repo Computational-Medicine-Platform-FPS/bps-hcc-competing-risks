@@ -104,15 +104,15 @@ train_params:
     visit_count: num_median
   model:
     # -- Logistic Regression CV
-    # name: lrcv
-    # params:
-    #   max_iter: 1000
-    #   scoring: matthews_score
-    #   class_weight: balanced
-    #   penalty: l2
-    # -- EBM
-    name: ebm
+    name: lrcv
     params:
+      max_iter: 1000
+      scoring: matthews_score
+      class_weight: balanced
+      penalty: l2
+    # # -- EBM
+    # name: ebm
+    # params:
 
 # -- Predict params --
 predict_params:

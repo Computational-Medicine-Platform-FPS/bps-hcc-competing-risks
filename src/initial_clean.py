@@ -127,105 +127,6 @@ def get_patients_without_alpha1_marker():
     return patients_without_alpha1, "person_id", "no alpha1"
 
 
-def get_patients_with_previous_tumors():
-    """
-    Identify HCC patients with prior cancer diagnoses for exclusion.
-
-    All patients with another type of cancer prior to the diagnosis of HCC
-    should be excluded (these could be liver metastases and not primary tumors).
-    Cases diagnosed with another type of cancer after HCC should not be ruled out.
-
-    Filters patients who had any cancer diagnosis (malignant, in situ, or
-    uncertain behavior) before their first hepatocellular carcinoma (HCC)
-    diagnosis. Excludes other C22.x liver cancers but includes all other
-    cancer types (C00-C97, D00-D09, D37-D48) based on ICD-10 codes.
-
-    Returns
-    -------
-    patient_ids : list
-        Person IDs of patients with cancer diagnosed before HCC.
-    id_column : str
-        Column name for the identifiers ('person_id').
-    exclusion_reason : str
-        Description of exclusion criterion ('previous cancer').
-    """
-
-    # -- Read tables --------------------------------------------------
-    cond: pl.DataFrame = read_raw_table("CONDITION_OCCURRENCE", output_frame="polars")
-
-    # Create a column with categories
-    cond = cond.with_columns(
-        pl.col("condition_source_value").str.slice(0, 3).alias("ICD-3Char")
-    )
-
-    # -- Build the possible categories of cancers
-    cancer_codes_malign = [f"C{str(n).zfill(2)}" for n in range(0, 98)]
-    cancer_codes_insitu = [f"D{str(n).zfill(2)}" for n in range(0, 10)]
-    cancer_codes_uncertain = [f"D{str(n).zfill(2)}" for n in range(37, 49)]
-
-    # Combine them into an Enum
-    cancer_codes = cancer_codes_malign + cancer_codes_insitu + cancer_codes_uncertain
-    cancer_codes = pl.Enum(cancer_codes)
-
-    # Create new column with only cancer columns
-    cond = cond.with_columns(
-        pl.col("ICD-3Char").cast(cancer_codes, strict=False).alias("cancer_code")
-    )
-
-    # Check if a patient with a cancer had it before hcc
-    hcc_patients = (
-        # Get only patients with hcc
-        cond.filter(pl.col("condition_source_value") == "C22.0")
-        # Sort them to keep only the first diagnosis
-        .sort(["person_id", "condition_start_datetime"])
-        .unique(subset=["person_id"], keep="first")
-        # Keep only person and start
-        .select(["person_id", "condition_start_datetime"])
-        .rename({"condition_start_datetime": "hcc_start"})
-    )
-
-    # Check if a patient with a cancer had it before hcc
-    cancer_patients = (
-        # Get only patients with cancer
-        cond.filter(pl.col("cancer_code").is_not_null())
-        # Sort them to keep only the first diagnosis
-        .sort(["person_id", "condition_start_datetime"])
-        .unique(subset=["person_id"], keep="first")
-        # Keep only person and start
-        .select(
-            [
-                "person_id",
-                "condition_start_datetime",
-                "cancer_code",
-                "condition_source_value",
-            ]
-        )
-        .rename(
-            {
-                "condition_start_datetime": "cancer_start",
-                "condition_source_value": "cancer_code_full",
-            }
-        )
-    )
-
-    # Join both by person_id and discard those where cancer_start was
-    # before hcc start
-    patients_with_previous_cancer = hcc_patients.join(
-        cancer_patients,
-        left_on="person_id",
-        right_on="person_id",
-        how="inner",  # I want ppl on both sides
-    ).filter(pl.col("cancer_start") < pl.col("hcc_start"))
-
-    # Return the list of patients that need to be removed because they
-    # HAVE a previous diagnosis of cancer
-    return (
-        patients_with_previous_cancer["person_id"].to_list(),
-        "person_id",
-        "previous cancer",
-    )
-
-
 def get_patients_with_less_6month_monitoring():
     """
     Identify HCC patients with 6 month or less between cirrosis and hcc diagnosis.
@@ -399,10 +300,6 @@ def main(params_file: str = "./params.yaml"):
     if clean_params.get("remove_without_alpha1", False):
         print(" - remove patients with no alpha-1-fetoprotein marker")
         codes_to_remove.append(get_patients_without_alpha1_marker())
-
-    if clean_params.get("remove_with_previous_cancer", False):
-        print(" - remove patients with cancer previous to hcc diagnosis")
-        codes_to_remove.append(get_patients_with_previous_tumors())
 
     if clean_params.get("remove_less_6month_monitoring", False):
         print(" - remove patients with less than 6 months of monitoring")

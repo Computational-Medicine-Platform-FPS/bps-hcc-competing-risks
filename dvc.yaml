@@ -40,11 +40,21 @@ stages:
     - outcome_generation_params
     outs:
     - ${general_params.repo_data_folder}/population/
+  clean_population:
+    cmd: pixi run python src/clean_population.py
+    deps:
+    - src/clean_population.py
+    - ${general_params.repo_data_folder}/population/
+    params:
+    - general_params.repo_data_folder
+    - initial_clean_params
+    outs:
+    - ${general_params.repo_data_folder}/population_clean/
   set_history:
     cmd: pixi run python src/set_history.py
     deps:
     - src/set_history.py
-    - ${general_params.repo_data_folder}/population/
+    - ${general_params.repo_data_folder}/population_clean/
     params:
     - general_params.repo_data_folder
     - set_population_params.static_type_concept_ids
