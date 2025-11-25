@@ -115,7 +115,7 @@ def main(params):
     ]
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
-    input_dir = repo_data_folder / "population/"
+    input_dir = repo_data_folder / "population_clean/"
     output_dir = repo_data_folder / "history/"
     os.makedirs(output_dir, exist_ok=True)
 
