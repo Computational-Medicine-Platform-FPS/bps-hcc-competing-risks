@@ -41,7 +41,7 @@ outcome_generation_params:
 # -- set_history params --
 set_history_params:
   horizon: 180
-  history: 360
+  history: 3650
 
 # -- Feature generation params --
 featurize_params:
@@ -103,16 +103,16 @@ train_params:
     drug_ingredient_count: num_median
     visit_count: num_median
   model:
-    # -- Logistic Regression CV
-    name: lrcv
-    params:
-      max_iter: 1000
-      scoring: matthews_score
-      class_weight: balanced
-      penalty: l2
-    # # -- EBM
-    # name: ebm
+    # # -- Logistic Regression CV
+    # name: lrcv
     # params:
+    #   max_iter: 1000
+    #   scoring: matthews_score
+    #   class_weight: balanced
+    #   penalty: l2
+    # -- EBM
+    name: ebm
+    params:
 
 # -- Predict params --
 predict_params:
