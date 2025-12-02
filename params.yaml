@@ -1,7 +1,7 @@
 # -- General params --
 general_params:
   remote_raw_data_folders: # relative to REMOTE_DATA_DIR @ REMOTE_HOST
-  - omop/20251028/
+  - omop/pre/
   remote_raw_bps_data_folders:
   - 20250403/
   - 20250407/
