@@ -1,7 +1,7 @@
 # -- General params --
 general_params:
   remote_raw_data_folders: # relative to REMOTE_DATA_DIR @ REMOTE_HOST
-  - omop/
+  - omop/20251127/
   remote_raw_bps_data_folders:
   - 20250403/
   - 20250407/
@@ -40,7 +40,7 @@ outcome_generation_params:
 
 # -- set_history params --
 set_history_params:
-  horizon: 180
+  horizon: 365
   history: 3650
 
 # -- Feature generation params --
