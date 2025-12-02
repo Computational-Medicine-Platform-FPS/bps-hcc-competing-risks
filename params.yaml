@@ -1,7 +1,7 @@
 # -- General params --
 general_params:
   remote_raw_data_folders: # relative to REMOTE_DATA_DIR @ REMOTE_HOST
-  - omop/20251127/
+  - omop/20251028/
   remote_raw_bps_data_folders:
   - 20250403/
   - 20250407/
@@ -103,16 +103,16 @@ train_params:
     drug_ingredient_count: num_median
     visit_count: num_median
   model:
-    # # -- Logistic Regression CV
-    # name: lrcv
-    # params:
-    #   max_iter: 1000
-    #   scoring: matthews_score
-    #   class_weight: balanced
-    #   penalty: l2
-    # -- EBM
-    name: ebm
+    # -- Logistic Regression CV
+    name: lrcv
     params:
+      max_iter: 1000
+      scoring: matthews_score
+      class_weight: balanced
+      penalty: l2
+    # # -- EBM
+    # name: ebm
+    # params:
 
 # -- Predict params --
 predict_params:
