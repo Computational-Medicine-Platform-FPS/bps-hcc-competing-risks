@@ -9,6 +9,7 @@ import pathlib
 import sys
 import warnings
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from dvclive import Live
@@ -22,6 +23,7 @@ from sklearn.pipeline import Pipeline
 from src.models.models import models
 from src.preprocessors.preprocessors import preprocessors
 from src.utils.files import read_params
+from src.utils.metrics import plot_cv_aucs
 from src.utils.TeeOutput import TeeOutput, print_params
 
 warnings.filterwarnings("ignore", category=UserWarning)
@@ -203,10 +205,18 @@ def main(params_file: str = "./params.yaml"):
                 f"({value.max():>6.3f}, {value.min():>6.3f})",
             )
 
+    # Create and save the figure with the aucs
+    plt.style.use("seaborn-v0_8-whitegrid")
+    axes = plot_cv_aucs(cv_results, X, y)
+    fig = axes[0, 0].get_figure()
+    plt.close()
+
     # -- Save ---------------------------------------------------------
     print(f"Saving to {save_dir}", flush=True)
     # Save train data
     df.to_parquet(save_dir / "data.parquet")
+    # Save figure
+    fig.savefig(save_dir / "aucs.png")
     # Save cv_results
     with open(save_dir / "cv_results.pkl", "wb") as f:
         dump(cv_results, f, protocol=5)

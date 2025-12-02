@@ -183,13 +183,13 @@ stages:
     deps:
     - path: ./data//features/
       hash: md5
-      md5: abe772e4cfa96059bae2cedce9892d88.dir
-      size: 2819022
+      md5: 6a7486f35db4fa65bfb5eed83f2c3eed.dir
+      size: 2568022
       nfiles: 9
     - path: ./data//history/
       hash: md5
-      md5: bb655b03a2d04c5d7c6d2c7674f13409.dir
-      size: 662207328
+      md5: 7b51f9c57180e5f672807a653be4f5f7.dir
+      size: 641526462
       nfiles: 15
     - path: src/models/
       hash: md5
@@ -203,8 +203,8 @@ stages:
       nfiles: 15
     - path: src/train.py
       hash: md5
-      md5: 21452fa9cc746ba777b8674d4f0d0514
-      size: 7857
+      md5: 7a9b46a145baf2368c2b852b1ce1e384
+      size: 8129
     params:
       params.yaml:
         general_params.random_state: 42
@@ -222,22 +222,26 @@ stages:
             drug_ingredient_count: num_median
             visit_count: num_median
           model:
-            name: ebm
+            name: lrcv
             params:
+              max_iter: 1000
+              scoring: matthews_score
+              class_weight: balanced
+              penalty: l2
     outs:
     - path: ./data//train/
       hash: md5
-      md5: 53e5dda12f4db9e984ef66d9dd138628.dir
-      size: 7945331661
-      nfiles: 6
+      md5: 60ccb86af2d73e659ea47e0f036bb22e.dir
+      size: 100950207
+      nfiles: 7
   predict:
     cmd: pixi run python src/predict.py
     deps:
     - path: ./data//train/
       hash: md5
-      md5: 53e5dda12f4db9e984ef66d9dd138628.dir
-      size: 7945331661
-      nfiles: 6
+      md5: 6dfab25e1630be82005dc47f5172faf8.dir
+      size: 100943222
+      nfiles: 7
     - path: src/predict.py
       hash: md5
       md5: d54c059cad6bd91a15f9b84f3f174661
@@ -250,8 +254,8 @@ stages:
     outs:
     - path: ./data//predict
       hash: md5
-      md5: 8fce15a94a29297ebfab5c8cf4dd79bf.dir
-      size: 926729
+      md5: d8ba82fe4e509e5d97e8141e9ba0effd.dir
+      size: 929058
       nfiles: 2
   initial_clean:
     cmd: pixi run python src/initial_clean.py
