@@ -61,6 +61,7 @@ bokeh = "*"
 holoviews = "*"
 colorcet = "*"
 scikit-image = "*"
+lifelines = "*"
 
 
 [tool.pixi.pypi-dependencies] # pypi dependencies
