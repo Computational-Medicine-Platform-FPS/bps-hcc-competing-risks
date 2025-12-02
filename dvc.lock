@@ -33,25 +33,25 @@ stages:
     params:
       params.yaml:
         general_params.remote_raw_data_folders:
-        - omop/
+        - omop/20251127/
         general_params.repo_data_folder: ./data/
     outs:
     - path: ./data//raw/
       hash: md5
-      md5: 71daa3eb8ad09f0599595482404001dc.dir
-      size: 1132793866
-      nfiles: 13
+      md5: f016e46fcf638b3a8592e7356559a8e0.dir
+      size: 1142975637
+      nfiles: 14
   set_population:
     cmd: pixi run python src/set_population.py
     deps:
     - path: ./data//clean/
       hash: md5
-      md5: 17880de4f1457b57c2c1a0a5a844ecb3.dir
-      size: 1024933868
-      nfiles: 14
+      md5: be3b6039657f5f1d33b1a8b1349b999e.dir
+      size: 1032199567
+      nfiles: 15
     - path: src/cohort_generation/
       hash: md5
-      md5: bf44fa027cf18848da8a0466ff2f506c.dir
+      md5: f3c67f5c8e9472907083b082e6ff460d.dir
       size: 14391
       nfiles: 7
     - path: src/set_population.py
@@ -78,17 +78,17 @@ stages:
     outs:
     - path: ./data//population/
       hash: md5
-      md5: b5647bf3c8a738f38f8d07756d1ff611.dir
-      size: 885888741
-      nfiles: 15
+      md5: 182d9f945b6b00857c582d777afe681d.dir
+      size: 891737207
+      nfiles: 16
   set_history:
     cmd: pixi run python src/set_history.py
     deps:
     - path: ./data//population_clean/
       hash: md5
-      md5: 56952f3adb688467f09ec3171d752f63.dir
-      size: 818216358
-      nfiles: 15
+      md5: 397336ed0b6cfe7de6a34155f97e4fed.dir
+      size: 822149305
+      nfiles: 16
     - path: src/set_history.py
       hash: md5
       md5: 65db7f13bf1be642d74b6d7030bc5c6f
@@ -97,27 +97,27 @@ stages:
       params.yaml:
         general_params.repo_data_folder: ./data/
         set_history_params:
-          horizon: 180
+          horizon: 365
           history: 3650
         set_population_params.static_type_concept_ids:
         - 32840
     outs:
     - path: ./data//history/
       hash: md5
-      md5: bb655b03a2d04c5d7c6d2c7674f13409.dir
-      size: 662207328
-      nfiles: 15
+      md5: 1c1fa19dbcc644861e84ca612e30fa59.dir
+      size: 642244495
+      nfiles: 16
   featurize:
     cmd: pixi run python src/featurize.py
     deps:
     - path: ./data//history/
       hash: md5
-      md5: bb655b03a2d04c5d7c6d2c7674f13409.dir
-      size: 662207328
-      nfiles: 15
+      md5: 1c1fa19dbcc644861e84ca612e30fa59.dir
+      size: 642244495
+      nfiles: 16
     - path: src/featurization/
       hash: md5
-      md5: 114c012968447fe6f78e6816f2d9b910.dir
+      md5: 2f93069dcca5237fa121e37ac7832911.dir
       size: 65762
       nfiles: 20
     - path: src/featurize.py
@@ -175,8 +175,8 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: abe772e4cfa96059bae2cedce9892d88.dir
-      size: 2819022
+      md5: dac778d76651f38ee0662e52291b8308.dir
+      size: 2570609
       nfiles: 9
   train:
     cmd: pixi run python src/train.py
@@ -258,9 +258,9 @@ stages:
     deps:
     - path: ./data//raw/
       hash: md5
-      md5: 71daa3eb8ad09f0599595482404001dc.dir
-      size: 1132793866
-      nfiles: 13
+      md5: f016e46fcf638b3a8592e7356559a8e0.dir
+      size: 1142975637
+      nfiles: 14
     - path: src/initial_clean.py
       hash: md5
       md5: 8e6eddbca128517c829927ab62496370
@@ -281,17 +281,17 @@ stages:
     outs:
     - path: ./data//clean/
       hash: md5
-      md5: 17880de4f1457b57c2c1a0a5a844ecb3.dir
-      size: 1024933868
-      nfiles: 14
+      md5: be3b6039657f5f1d33b1a8b1349b999e.dir
+      size: 1032199567
+      nfiles: 15
   clean_population:
     cmd: pixi run python src/clean_population.py
     deps:
     - path: ./data//population/
       hash: md5
-      md5: b5647bf3c8a738f38f8d07756d1ff611.dir
-      size: 885888741
-      nfiles: 15
+      md5: 182d9f945b6b00857c582d777afe681d.dir
+      size: 891737207
+      nfiles: 16
     - path: src/clean_population.py
       hash: md5
       md5: 168948474639dd0ec91d30b1913ab2f1
@@ -308,6 +308,6 @@ stages:
     outs:
     - path: ./data//population_clean/
       hash: md5
-      md5: 56952f3adb688467f09ec3171d752f63.dir
-      size: 818216358
-      nfiles: 15
+      md5: 397336ed0b6cfe7de6a34155f97e4fed.dir
+      size: 822149305
+      nfiles: 16
