@@ -346,6 +346,9 @@ def count_active_ingredient(
         .fill_null(0)
     )
 
+    # Filter out drug 0, since we do not know what they are
+    df = df.drop("0")
+
     if prefix:
         df = df.rename(
             {col: f"{prefix}{col}" for col in df.columns if col != "person_id"}
