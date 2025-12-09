@@ -87,17 +87,17 @@ stages:
     - train_params
     outs:
     - ${general_params.repo_data_folder}/train/
-  predict:
-    cmd: pixi run python src/predict.py
-    deps:
-    - ${general_params.repo_data_folder}/train/
-    - src/predict.py
-    params:
-    - general_params.repo_data_folder
-    - general_params.random_state
-    - predict_params
-    outs:
-    - ${general_params.repo_data_folder}/predict
+  # predict:
+  #   cmd: pixi run python src/predict.py
+  #   deps:
+  #   - ${general_params.repo_data_folder}/train/
+  #   - src/predict.py
+  #   params:
+  #   - general_params.repo_data_folder
+  #   - general_params.random_state
+  #   - predict_params
+  #   outs:
+  #   - ${general_params.repo_data_folder}/predict
 
 artifacts:
   best_model:
