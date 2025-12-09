@@ -3,6 +3,7 @@ Code to train the model in the pipeline.
 Relies on the parameters on params.yaml
 """
 
+# %%
 import argparse
 import os
 import pathlib
@@ -29,8 +30,10 @@ from src.utils.TeeOutput import TeeOutput, print_params
 warnings.filterwarnings("ignore", category=UserWarning)
 
 
+# %%
 def main(params_file: str = "./params.yaml"):
 
+    # %%
     # -- Parameters ---------------------------------------------------
     print("Reading params...", flush=True)
     params = read_params(params_file)
@@ -63,11 +66,13 @@ def main(params_file: str = "./params.yaml"):
         "matthews_score": make_scorer(matthews_corrcoef),
     }
 
+    # %%
     # -- Start TeeOutput ----------------------------------------------
     original_stdout = sys.stdout
     tee = TeeOutput(save_dir / "output.log")
     sys.stdout = tee
 
+    # %%
     # -- Print params info --------------------------------------------
     print("Params used:", flush=True)
     for pname, pvalue in gen_params.items():
@@ -75,6 +80,7 @@ def main(params_file: str = "./params.yaml"):
     for pname, pvalue in train_params.items():
         print_params(pname, pvalue)
 
+    # %%
     # -- Read data ----------------------------------------------------
     print("Reading data...", flush=True)
     # Extract outcome
@@ -139,6 +145,7 @@ def main(params_file: str = "./params.yaml"):
     print(" train data shape:", X.shape, flush=True)
     print(f" class balance: {outcome_df['outcome'].mean():.3f}", flush=True)
 
+    # %%
     # -- Configure pipeline -------------------------------------------
     print("Defining pipeline:", flush=True)
     # Define a KFold strategy
@@ -161,6 +168,7 @@ def main(params_file: str = "./params.yaml"):
     elif model_params.get("scoring", None):
         model_params["scoring"] = scoring[model_params["scoring"]]
 
+    # %%
     # -- Specific Model adaptations --
     # Adapt random_state to model
     if train_params["model"]["name"] in ["ebm"]:
@@ -178,6 +186,7 @@ def main(params_file: str = "./params.yaml"):
     )
     print(clf)
 
+    # %%
     # -- Train with cross_validate strategy ---------------------------
     print("Training...", flush=True)
     cv_results = cross_validate(
@@ -195,6 +204,7 @@ def main(params_file: str = "./params.yaml"):
     clf = clone(clf)
     clf.fit(X, y)
 
+    # %%
     # -- Metrics ------------------------------------------------------
     print("Relevant metrics:")
     for key, value in cv_results.items():
@@ -211,6 +221,7 @@ def main(params_file: str = "./params.yaml"):
     fig = axes[0, 0].get_figure()
     plt.close()
 
+    # %%
     # -- Save ---------------------------------------------------------
     print(f"Saving to {save_dir}", flush=True)
     # Save train data
@@ -236,11 +247,13 @@ def main(params_file: str = "./params.yaml"):
             if key[5:] in scoring:
                 live.log_metric(f"avg_{key}", value.mean(), plot=False)
 
+    # %%
     # -- Restore original stdout and close file -----------------------
     sys.stdout = original_stdout
     tee.close()
 
 
+# %%
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train using the dataset.")
     parser.add_argument(
