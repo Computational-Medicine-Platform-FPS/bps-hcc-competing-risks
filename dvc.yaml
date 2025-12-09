@@ -99,9 +99,11 @@ stages:
     outs:
     - ${general_params.repo_data_folder}/predict
 
-metrics:
-- data/train/metrics.json
 artifacts:
   best_model:
     path: data/train/best_model.pkl
     type: model
+metrics:
+- data/train/metrics.json
+plots:
+- data/train/plots/images

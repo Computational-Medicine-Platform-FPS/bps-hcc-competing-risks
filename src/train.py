@@ -17,14 +17,27 @@ from dvclive import Live
 from joblib import dump
 from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
-from sklearn.metrics import make_scorer, matthews_corrcoef, recall_score
-from sklearn.model_selection import RepeatedStratifiedKFold, cross_validate
+from sklearn.metrics import (
+    confusion_matrix,
+    make_scorer,
+    matthews_corrcoef,
+    recall_score,
+)
+from sklearn.model_selection import (
+    RepeatedStratifiedKFold,
+    cross_validate,
+    train_test_split,
+)
 from sklearn.pipeline import Pipeline
 
 from src.models.models import models
 from src.preprocessors.preprocessors import preprocessors
 from src.utils.files import read_params
-from src.utils.metrics import plot_cv_aucs
+from src.utils.metrics import (
+    calculate_confusion_matrix_metrics,
+    find_threshold_for_fpr,
+    plot_cv_aucs,
+)
 from src.utils.TeeOutput import TeeOutput, print_params
 
 warnings.filterwarnings("ignore", category=UserWarning)
@@ -148,12 +161,6 @@ def main(params_file: str = "./params.yaml"):
     # %%
     # -- Configure pipeline -------------------------------------------
     print("Defining pipeline:", flush=True)
-    # Define a KFold strategy
-    skf = RepeatedStratifiedKFold(
-        n_repeats=train_params["n_repeats"],
-        n_splits=train_params["n_splits"],
-        random_state=rng,
-    )
 
     # Define preprocessor and pipeline
     preprocessor = ColumnTransformer(transformers=transformers)
@@ -189,16 +196,86 @@ def main(params_file: str = "./params.yaml"):
     # %%
     # -- Train with cross_validate strategy ---------------------------
     print("Training...", flush=True)
-    cv_results = cross_validate(
-        clf,
-        X,
-        y,
-        cv=skf,
-        scoring=scoring,
-        return_train_score=True,
-        return_estimator=True,
-        return_indices=True,
-    )
+    # Store results for each iteration
+    # Metrics are stored dinamically depending on computation
+    cv_results = {
+        # "fit_time": [], # TODO
+        # "score_time": [], # TODO
+        "estimator": [],
+        "indices": {"train": [], "calib": [], "test": []},
+        "optimal_threshold": [],
+    }
+
+    for fold_idx in range(train_params["n_repeats"]):
+        # Split into train+calibration vs test
+        train_calib_idx, test_idx = train_test_split(
+            range(len(X)),
+            test_size=train_params["test_size"],
+            stratify=y,
+            random_state=random_state + fold_idx,
+        )
+        X_train_calib, X_test = X.iloc[train_calib_idx], X.iloc[test_idx]
+        y_train_calib, y_test = y.iloc[train_calib_idx], y.iloc[test_idx]
+
+        # Further split train_calib into train and calibration
+        # Use stratified split to maintain class balance
+        train_idx, calib_idx = train_test_split(
+            range(len(X_train_calib)),
+            test_size=train_params["calib_size"],
+            stratify=y_train_calib,
+            random_state=random_state + fold_idx,
+        )
+        X_train, X_calib = X_train_calib.iloc[train_idx], X_train_calib.iloc[calib_idx]
+        y_train, y_calib = y_train_calib.iloc[train_idx], y_train_calib.iloc[calib_idx]
+
+        # Save indices
+        cv_results["indices"]["test"].append(test_idx)
+        cv_results["indices"]["calib"].append(calib_idx)
+        cv_results["indices"]["train"].append(train_idx)
+
+        # break
+        # Construct a new unfitted estimator
+        clf_tmp = clone(clf)
+        # Train on training set
+        clf_tmp.fit(X_train, y_train)
+        # Save fitted pipeline
+        cv_results["estimator"].append(clf_tmp)
+
+        # Find threshold on calibration set
+        y_calib_proba = clf_tmp.predict_proba(X_calib)[:, 1]
+        optimal_threshold = find_threshold_for_fpr(
+            y_calib,
+            y_calib_proba,
+            fpr_target=train_params["fpr_target"],
+        )
+
+        # Save optimal_threshold
+        cv_results["optimal_threshold"].append(optimal_threshold)
+
+        # Compute fold metrics
+        splits_dict = {
+            "train": (X_train, y_train),
+            "calib": (X_calib, y_calib),
+            "test": (X_test, y_test),
+        }
+        metrics_fold = {}
+        for split, (X_split, y_split) in splits_dict.items():
+            y_proba = clf_tmp.predict_proba(X_split)[:, 1]
+            y_pred = (y_proba >= optimal_threshold).astype(int)
+            cm_split = confusion_matrix(y_split, y_pred)
+            metrics_split = calculate_confusion_matrix_metrics(cm_split)
+
+            metrics_fold.update(
+                {f"{split}_{key}": value for key, value in metrics_split.items()}
+            )
+
+        # Save fold metrics
+        for key, value in metrics_fold.items():
+            # First appearence, add as a list
+            if key not in cv_results:
+                cv_results[key] = [value]
+            else:
+                cv_results[key].append(value)
 
     # Refit to all data
     clf = clone(clf)
@@ -208,7 +285,8 @@ def main(params_file: str = "./params.yaml"):
     # -- Metrics ------------------------------------------------------
     print("Relevant metrics:")
     for key, value in cv_results.items():
-        if key[5:] in scoring:
+        value = np.array(value)
+        if key.startswith("test"):
             print(
                 f" {key:<25}",
                 f"{value.mean():>6.3f}  +/- {value.std():>6.3f}  ",
@@ -242,9 +320,12 @@ def main(params_file: str = "./params.yaml"):
             str(save_dir / "best_model.pkl"),
             type="model",
         )
+        # Log the aucs image
+        live.log_image("aucs.png", fig)
         # Log the metrics
         for key, value in cv_results.items():
-            if key[5:] in scoring:
+            value = np.array(value)
+            if key.startswith("test"):
                 live.log_metric(f"avg_{key}", value.mean(), plot=False)
 
     # %%
