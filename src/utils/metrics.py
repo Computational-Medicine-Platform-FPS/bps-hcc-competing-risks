@@ -256,7 +256,7 @@ def plot_cv_aucs(cv_results, X, y):
     return axes
 
 
-def find_threshold_for_fpr(y_true, y_proba, fpr_target=0.01):
+def find_threshold_for_fpr(y_true, y_proba, fpr_target=0.01, verbose=0):
     """
     Finds the probability threshold that achieves a target False Positive Rate (FPR).
 
@@ -264,7 +264,7 @@ def find_threshold_for_fpr(y_true, y_proba, fpr_target=0.01):
         y_true (array-like): True binary labels.
         y_proba (array-like): Probabilities of the positive class.
         fpr_target (float): The desired maximum False Positive Rate. Defaults to 0.01 (1%).
-
+        verbose (int): Level of verbosity.
     Returns:
         float: The probability threshold that results in an FPR at or just below the target,
                while maximizing the TPR. Returns 1.0 if no threshold meets the criteria.
@@ -277,10 +277,11 @@ def find_threshold_for_fpr(y_true, y_proba, fpr_target=0.01):
 
     # If no threshold meets the criteria, we can't do better than the strictest one
     if len(valid_indices) == 0:
-        print(
-            f"Warning: No threshold found for FPR <= {fpr_target}. "
-            f"The minimum FPR achieved is {np.min(fpr):.4f}."
-        )
+        if verbose > 0:
+            print(
+                f"Warning: No threshold found for FPR <= {fpr_target}. "
+                f"The minimum FPR achieved is {np.min(fpr):.4f}."
+            )
         # In this case, we return the threshold corresponding to the lowest FPR
         return thresholds[np.argmin(fpr)]
 
@@ -291,9 +292,10 @@ def find_threshold_for_fpr(y_true, y_proba, fpr_target=0.01):
     actual_fpr = fpr[best_index]
     actual_tpr = tpr[best_index]
 
-    print(f"Target FPR: <= {fpr_target:.4f}")
-    print(f"Optimal Threshold: {optimal_threshold:.4f}")
-    print(f" -> Achieved FPR: {actual_fpr:.4f}")
-    print(f" -> Corresponding TPR: {actual_tpr:.4f}")
+    if verbose > 0:
+        print(f"Target FPR: <= {fpr_target:.4f}")
+        print(f"Optimal Threshold: {optimal_threshold:.4f}")
+        print(f" -> Achieved FPR: {actual_fpr:.4f}")
+        print(f" -> Corresponding TPR: {actual_tpr:.4f}")
 
     return optimal_threshold
