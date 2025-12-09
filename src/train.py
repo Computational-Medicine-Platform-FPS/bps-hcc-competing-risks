@@ -23,12 +23,9 @@ from sklearn.metrics import (
     matthews_corrcoef,
     recall_score,
 )
-from sklearn.model_selection import (
-    RepeatedStratifiedKFold,
-    cross_validate,
-    train_test_split,
-)
+from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
+from tqdm import tqdm
 
 from src.models.models import models
 from src.preprocessors.preprocessors import preprocessors
@@ -195,7 +192,6 @@ def main(params_file: str = "./params.yaml"):
 
     # %%
     # -- Train with cross_validate strategy ---------------------------
-    print("Training...", flush=True)
     # Store results for each iteration
     # Metrics are stored dinamically depending on computation
     cv_results = {
@@ -206,8 +202,9 @@ def main(params_file: str = "./params.yaml"):
         "optimal_threshold": [],
     }
 
-    for fold_idx in range(train_params["n_repeats"]):
-        # Split into train+calibration vs test
+    for fold_idx in tqdm(
+        range(train_params["n_repeats"]), desc="Training..."
+    ):  # Split into train+calibration vs test
         train_calib_idx, test_idx = train_test_split(
             range(len(X)),
             test_size=train_params["test_size"],
