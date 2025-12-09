@@ -285,7 +285,7 @@ def main(params_file: str = "./params.yaml"):
                 cv_results[key] = [value]
             else:
                 cv_results[key].append(value)
-        break
+
     # Refit to all data
     clf = clone(clf)
     clf.fit(X, y)
