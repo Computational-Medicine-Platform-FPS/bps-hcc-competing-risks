@@ -18,10 +18,12 @@ from joblib import dump
 from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
 from sklearn.metrics import (
+    average_precision_score,
     confusion_matrix,
     make_scorer,
     matthews_corrcoef,
     recall_score,
+    roc_auc_score,
 )
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
@@ -260,13 +262,20 @@ def main(params_file: str = "./params.yaml"):
         }
         metrics_fold = {}
         for split, (X_split, y_split) in splits_dict.items():
+            # Compute confusion matrix
             y_proba = clf_tmp.predict_proba(X_split)[:, 1]
             y_pred = (y_proba >= optimal_threshold).astype(int)
             cm_split = confusion_matrix(y_split, y_pred)
             metrics_split = calculate_confusion_matrix_metrics(cm_split)
-
+            # Save metrics from confusion matrix
             metrics_fold.update(
                 {f"{split}_{key}": value for key, value in metrics_split.items()}
+            )
+            # Add the area under the curves
+            split_roc_auc = roc_auc_score(y_split, y_proba)
+            split_pr_auc = average_precision_score(y_split, y_proba)
+            metrics_fold.update(
+                {f"{split}_AUROC": split_roc_auc, f"{split}_AVG_PREC": split_pr_auc}
             )
 
         # Save fold metrics
@@ -276,7 +285,7 @@ def main(params_file: str = "./params.yaml"):
                 cv_results[key] = [value]
             else:
                 cv_results[key].append(value)
-
+        break
     # Refit to all data
     clf = clone(clf)
     clf.fit(X, y)
