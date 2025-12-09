@@ -233,9 +233,9 @@ def main(params_file: str = "./params.yaml"):
         original_train_idx = [train_calib_idx[i] for i in train_idx]
 
         # Save indices
-        cv_results["indices"]["test"].append(test_idx)
-        cv_results["indices"]["calib"].append(original_calib_idx)
-        cv_results["indices"]["train"].append(original_train_idx)
+        cv_results["indices"]["test"].append(np.array(test_idx))
+        cv_results["indices"]["calib"].append(np.array(original_calib_idx))
+        cv_results["indices"]["train"].append(np.array(original_train_idx))
 
         # Construct a new unfitted estimator
         clf_tmp = clone(clf)
