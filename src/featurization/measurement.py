@@ -166,12 +166,12 @@ def measurement_slope(
                 )
             ]
         )
-        .select([person_col, variable_col, "slope", "intercept", "n"])
+        .select([person_col, variable_col, "slope", "intercept"])
     )
 
     # Pivot to have only one row per patient
     result = result.pivot(
-        on=variable_col, index="person_id", values=["slope", "intercept", "n"]
+        on=variable_col, index="person_id", values=["slope", "intercept"]
     )
 
     return result.to_pandas()
