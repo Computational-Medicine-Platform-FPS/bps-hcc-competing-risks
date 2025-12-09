@@ -228,12 +228,15 @@ def main(params_file: str = "./params.yaml"):
         X_train, X_calib = X_train_calib.iloc[train_idx], X_train_calib.iloc[calib_idx]
         y_train, y_calib = y_train_calib.iloc[train_idx], y_train_calib.iloc[calib_idx]
 
+        # Map calib and train indices back to original X
+        original_calib_idx = [train_calib_idx[i] for i in calib_idx]
+        original_train_idx = [train_calib_idx[i] for i in train_idx]
+
         # Save indices
         cv_results["indices"]["test"].append(test_idx)
-        cv_results["indices"]["calib"].append(calib_idx)
-        cv_results["indices"]["train"].append(train_idx)
+        cv_results["indices"]["calib"].append(original_calib_idx)
+        cv_results["indices"]["train"].append(original_train_idx)
 
-        # break
         # Construct a new unfitted estimator
         clf_tmp = clone(clf)
         # Train on training set
