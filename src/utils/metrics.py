@@ -53,10 +53,6 @@ def calculate_confusion_matrix_metrics(cm):
 
     # Return metrics as dictionary
     return {
-        "TP": tp,
-        "TN": tn,
-        "FP": fp,
-        "FN": fn,
         "TNR": TNR,
         "TPR": TPR,
         "NPV": NPV,
@@ -136,7 +132,12 @@ def confusion_matrix_breakdown(cm):
     --------
     dict : Dictionary containing all calculated metrics
     """
+    # Compute metrics
     metrics = calculate_confusion_matrix_metrics(cm)
+    # Append values from confusion matrix
+    tn, fp, fn, tp = cm.ravel()
+    metrics.update({"TP": tp, "TN": tn, "FP": fp, "FN": fn})
+    # Call to print
     print_confusion_matrix_metrics(metrics)
     return metrics
 
