@@ -166,15 +166,26 @@ def plot_cv_aucs(cv_results, X, y):
         2x2 array of subplots with ROC and PR curves for train/test sets.
     """
     # Prepare plots
-    fig, axes = plt.subplots(2, 2, figsize=(12, 10))
-    ax_roc_train = axes[0, 0]  # ROC Curves - Training
-    ax_pr_train = axes[0, 1]  # Precision-Recall Curves - Training
-    ax_roc_test = axes[1, 0]  # ROC Curves - Test
-    ax_pr_test = axes[1, 1]  # Precision-Recall Curves - Test
+    if "calib" in cv_results["indices"]:
+        fig, axes = plt.subplots(3, 2, figsize=(12, 10))
+        ax_roc_train = axes[0, 0]  # ROC Curves - Training
+        ax_pr_train = axes[0, 1]  # Precision-Recall Curves - Training
+        ax_roc_calib = axes[1, 0]  # ROC Curves - Calibration
+        ax_pr_calib = axes[1, 1]  # Precision-Recall Curves - Calibration
+        ax_roc_test = axes[2, 0]  # ROC Curves - Test
+        ax_pr_test = axes[2, 1]  # Precision-Recall Curves - Test
+    else:
+        fig, axes = plt.subplots(2, 2, figsize=(12, 10))
+        ax_roc_train = axes[0, 0]  # ROC Curves - Training
+        ax_pr_train = axes[0, 1]  # Precision-Recall Curves - Training
+        ax_roc_calib = None
+        ax_pr_calib = None
+        ax_roc_test = axes[1, 0]  # ROC Curves - Test
+        ax_pr_test = axes[1, 1]  # Precision-Recall Curves - Test
 
     # Store AUC values for summary
-    train_roc_aucs, test_roc_aucs = [], []
-    train_pr_aucs, test_pr_aucs = [], []
+    train_roc_aucs, calib_roc_aucs, test_roc_aucs = [], [], []
+    train_pr_aucs, calib_pr_aucs, test_pr_aucs = [], [], []
 
     for i, model in enumerate(cv_results["estimator"]):
         # Get data splits
@@ -215,6 +226,29 @@ def plot_cv_aucs(cv_results, X, y):
         ax_roc_test.plot(fpr_test, tpr_test, color="gray", alpha=0.6, linewidth=1)
         ax_pr_test.plot(rec_test, prec_test, color="gray", alpha=0.6, linewidth=1)
 
+        if ax_roc_calib:
+            # Get split
+            calib_idx = cv_results["indices"]["calib"][i]
+            X_calib, y_calib = X.iloc[calib_idx], y.iloc[calib_idx]
+            # Get predictions
+            y_calib_proba = model.predict_proba(X_calib)[:, 1]
+            # Calibration curves
+            fpr_calib, tpr_calib, _ = roc_curve(y_calib, y_calib_proba)
+            prec_calib, rec_calib, _ = precision_recall_curve(y_calib, y_calib_proba)
+            # Calculate AUCs
+            calib_roc_auc = auc(fpr_calib, tpr_calib)
+            calib_pr_auc = auc(rec_calib, prec_calib)
+            # Store AUCs
+            calib_roc_aucs.append(calib_roc_auc)
+            calib_pr_aucs.append(calib_pr_auc)
+            # Plot curves
+            ax_roc_calib.plot(
+                fpr_calib, tpr_calib, color="gray", alpha=0.6, linewidth=1
+            )
+            ax_pr_calib.plot(
+                rec_calib, prec_calib, color="gray", alpha=0.6, linewidth=1
+            )
+
     # Add chance level lines
     ax_roc_train.plot([0, 1], [0, 1], "k--", alpha=0.5)
     ax_roc_test.plot([0, 1], [0, 1], "k--", alpha=0.5)
@@ -242,6 +276,22 @@ def plot_cv_aucs(cv_results, X, y):
     ax_roc_test.set_ylabel("True Positive Rate")
     ax_pr_test.set_xlabel("Recall")
     ax_pr_test.set_ylabel("Precision")
+
+    if ax_roc_calib:
+        # Add chance level lines
+        ax_roc_calib.plot([0, 1], [0, 1], "k--", alpha=0.5)
+        # Add mean AUC to titles
+        ax_roc_calib.set_title(
+            f"ROC - Calibration (Mean AUC: {np.mean(calib_roc_aucs):.3f}±{np.std(calib_roc_aucs):.3f})"
+        )
+        ax_pr_calib.set_title(
+            f"PR - Calibration (Mean AUC: {np.mean(calib_pr_aucs):.3f}±{np.std(calib_pr_aucs):.3f})"
+        )
+        # Set labels
+        ax_roc_calib.set_xlabel("False Positive Rate")
+        ax_roc_calib.set_ylabel("True Positive Rate")
+        ax_pr_calib.set_xlabel("Recall")
+        ax_pr_calib.set_ylabel("Precision")
 
     # Set grid
     for ax in fig.axes:
