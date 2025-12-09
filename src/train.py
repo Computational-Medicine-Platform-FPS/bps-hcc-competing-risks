@@ -274,7 +274,7 @@ def main(params_file: str = "./params.yaml"):
 
         # Save fold metrics
         for key, value in metrics_fold.items():
-            # First appearence, add as a list
+            # First appearance, add as a list
             if key not in cv_results:
                 cv_results[key] = [value]
             else:
