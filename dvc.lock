@@ -97,27 +97,27 @@ stages:
       params.yaml:
         general_params.repo_data_folder: ./data/
         set_history_params:
-          horizon: 180
+          horizon: 30
           history: 365
         set_population_params.static_type_concept_ids:
         - 32840
     outs:
     - path: ./data//history/
       hash: md5
-      md5: 791ec2eff08afdff046d0a05adbd32ce.dir
-      size: 623495066
+      md5: 3a952de0bf3b6aa7ee42e9f04680d7b0.dir
+      size: 631984675
       nfiles: 16
   featurize:
     cmd: pixi run python src/featurize.py
     deps:
     - path: ./data//history/
       hash: md5
-      md5: 791ec2eff08afdff046d0a05adbd32ce.dir
-      size: 623495066
+      md5: 3a952de0bf3b6aa7ee42e9f04680d7b0.dir
+      size: 631984675
       nfiles: 16
     - path: src/featurization/
       hash: md5
-      md5: 4c388127d5a6a154d70f3b64da027a0b.dir
+      md5: 573a866f87212edc03a7783c99e03645.dir
       size: 72344
       nfiles: 22
     - path: src/featurize.py
@@ -179,21 +179,21 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: 4e3249c3e57a7302335c7f25ff713463.dir
-      size: 2735689
+      md5: eab9bfa769a1ae90ca3a19c8ed8fbd03.dir
+      size: 2950779
       nfiles: 10
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: 4e3249c3e57a7302335c7f25ff713463.dir
-      size: 2735689
+      md5: eab9bfa769a1ae90ca3a19c8ed8fbd03.dir
+      size: 2950779
       nfiles: 10
     - path: ./data//history/
       hash: md5
-      md5: 791ec2eff08afdff046d0a05adbd32ce.dir
-      size: 623495066
+      md5: 3a952de0bf3b6aa7ee42e9f04680d7b0.dir
+      size: 631984675
       nfiles: 16
     - path: src/models/
       hash: md5
@@ -207,7 +207,7 @@ stages:
       nfiles: 15
     - path: src/train.py
       hash: md5
-      md5: bc8eb74438a9c974a15db62ba0fd824f
+      md5: aeae772d9e7fad7f23297e27c88a7c65
       size: 12711
     params:
       params.yaml:
@@ -215,7 +215,7 @@ stages:
         general_params.repo_data_folder: ./data/
         train_params:
           fpr_target: 0.1
-          n_repeats: 1
+          n_repeats: 100
           test_size: 0.2
           calib_size: 0.2
           features_to_use:
@@ -239,8 +239,8 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: b46e9f6d1717c49ec804d308225d9180.dir
-      size: 10902315
+      md5: a8c0361316f1b80cea76f6cad32b9127.dir
+      size: 124775852
       nfiles: 8
   predict:
     cmd: pixi run python src/predict.py
