@@ -50,13 +50,13 @@ featurize_params:
       output_name: sociodemo_age
   - sociodemo_cat_features:
       output_name: sociodemo_cat
-  - count_sliced_icd10_source_codes:
+  - count_sliced_icd10cm_source_codes:
       output_name: chronic_bps
       n_char: 3
       included_type_concepts:
       - 32840
       prefix: chronic_
-  - count_sliced_icd10_source_codes:
+  - count_sliced_icd10cm_source_codes:
       output_name: condition_count_source_icd10
       n_char: 3
       excluded_type_concepts:
@@ -88,11 +88,15 @@ featurize_params:
       max_depth: 5
   - count_visit_concepts:
       output_name: visit_count
+  - count_sliced_icd10pcs_source_codes:
+      output_name: procedure_count_source_icd10
+      n_char: 3
+      prefix: proc_
 
 # -- Train params --
 train_params:
   fpr_target: 0.1
-  n_repeats: 100
+  n_repeats: 5
   test_size: 0.2
   calib_size: 0.2
   preprocessors_to_use: # Define the features file to use and which preprocessor to apply
@@ -104,6 +108,7 @@ train_params:
     measurement_slope: num_median
     drug_ingredient_count: num_median
     visit_count: num_median
+    procedure_count_source_icd10: num
   model:
     # -- Logistic Regression CV
     name: lrcv
