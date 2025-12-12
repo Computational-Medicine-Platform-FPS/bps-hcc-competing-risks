@@ -61,7 +61,7 @@ def count_non_chronic_condition(
 
 
 # %%
-def count_sliced_icd10_standard_codes(
+def count_sliced_icd10cm_standard_codes(
     n_char: int,
     excluded_type_concepts=None,
     included_type_concepts=None,
@@ -173,7 +173,7 @@ def count_sliced_icd10_standard_codes(
     return cond.to_pandas()
 
 
-def count_sliced_icd10_source_codes(
+def count_sliced_icd10cm_source_codes(
     n_char: int, excluded_type_concepts=None, included_type_concepts=None, prefix=None
 ) -> pd.DataFrame:
     """
