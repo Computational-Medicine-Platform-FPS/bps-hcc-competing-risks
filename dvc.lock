@@ -98,27 +98,27 @@ stages:
         general_params.repo_data_folder: ./data/
         set_history_params:
           horizon: 180
-          history: 365
+          history: 545
         set_population_params.static_type_concept_ids:
         - 32840
     outs:
     - path: ./data//history/
       hash: md5
-      md5: 791ec2eff08afdff046d0a05adbd32ce.dir
-      size: 623495066
+      md5: bd77c282bb3c3bffb7f784691bf2f48c.dir
+      size: 635459750
       nfiles: 16
   featurize:
     cmd: pixi run python src/featurize.py
     deps:
     - path: ./data//history/
       hash: md5
-      md5: 791ec2eff08afdff046d0a05adbd32ce.dir
-      size: 623495066
+      md5: bd77c282bb3c3bffb7f784691bf2f48c.dir
+      size: 635459750
       nfiles: 16
     - path: src/featurization/
       hash: md5
-      md5: 5b8287380d0f4e7c6a3474a045827d55.dir
-      size: 65733
+      md5: 42590391cb6db48a342ece39c25582a1.dir
+      size: 65834
       nfiles: 20
     - path: src/featurize.py
       hash: md5
@@ -175,21 +175,21 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: 9b1fb5047c6ebdaa85d61f2884d28b54.dir
-      size: 2422170
+      md5: 3e527db187c43483fcc56600494a8f46.dir
+      size: 2562943
       nfiles: 9
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: 9b1fb5047c6ebdaa85d61f2884d28b54.dir
-      size: 2422170
+      md5: 3e527db187c43483fcc56600494a8f46.dir
+      size: 2562943
       nfiles: 9
     - path: ./data//history/
       hash: md5
-      md5: 791ec2eff08afdff046d0a05adbd32ce.dir
-      size: 623495066
+      md5: bd77c282bb3c3bffb7f784691bf2f48c.dir
+      size: 635459750
       nfiles: 16
     - path: src/models/
       hash: md5
@@ -224,17 +224,13 @@ stages:
             drug_ingredient_count: num_median
             visit_count: num_median
           model:
-            name: lrcv
+            name: ebm
             params:
-              max_iter: 1000
-              scoring: matthews_score
-              class_weight: balanced
-              penalty: l2
     outs:
     - path: ./data//train/
       hash: md5
-      md5: bcdc5dad2d3ebcef4a0206b57733ff4c.dir
-      size: 97827013
+      md5: f20d9062be9fc883a437cf303d314382.dir
+      size: 7706257995
       nfiles: 8
   predict:
     cmd: pixi run python src/predict.py
