@@ -292,7 +292,7 @@ def main(params_file: str = "./params.yaml"):
 
     # %%
     # -- Metrics ------------------------------------------------------
-    print("Relevant metrics:")
+    print("Computing relevant metrics...", flush=True)
     for key, value in cv_results.items():
         value = np.array(value)
         if key.startswith("test"):
