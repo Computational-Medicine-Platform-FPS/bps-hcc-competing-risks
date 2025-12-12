@@ -4,6 +4,7 @@ Utility model to print and plot metrics.
 
 import matplotlib.pyplot as plt
 import numpy as np
+import polars as pl
 from sklearn.metrics import auc, confusion_matrix, precision_recall_curve, roc_curve
 
 
@@ -304,6 +305,80 @@ def plot_cv_aucs(cv_results, X, y):
     plt.show()
 
     return axes
+
+
+def compute_metrics_summary(cv_results):
+    """
+    Compute summary statistics for cross-validation metrics.
+
+    Parameters
+    ----------
+    cv_results : dict
+        Dictionary containing cross-validation results with keys in the format
+        '{prefix}_{metric}' (e.g., 'train_accuracy', 'test_rmse') and values
+        as arrays of metric values across folds.
+
+    Returns
+    -------
+    polars.DataFrame
+        DataFrame with columns ['metric', 'prefix', 'len', 'mean', 'std', 'max',
+        'p90', 'p75', 'p50', 'p25', 'p10', 'min'] containing summary statistics
+        for each metric and data split (train/calib/test), sorted by prefix and
+        metric name.
+    """
+    metrics_list = [
+        m for m in cv_results if m.split("_")[0] in ["train", "calib", "test"]
+    ]
+    metrics_names = {
+        m.removeprefix("train_").removeprefix("calib_").removeprefix("test_")
+        for m in metrics_list
+    }
+    metrics_names = list(metrics_names)
+    # Convert from the cv_results to a polars dataframe
+    rows = []
+    for key, value in cv_results.items():
+        # Skip not metrics items
+        if key not in metrics_list:
+            continue
+        # Split prefix and metric
+        parts = key.split("_", 1)
+        prefix = parts[0]
+        metric = parts[1]
+
+        # Convert to numpy
+        values = np.array(value)
+
+        for idx, val in enumerate(values):
+            rows.append({"fold": idx, "prefix": prefix, "metric": metric, "value": val})
+
+    metrics_df = pl.DataFrame(rows)
+
+    # Convert splits and mtrics to enum for easy sorting
+    metrics_df = metrics_df.with_columns(
+        pl.col("metric").cast(pl.Enum(metrics_names)).alias("metric"),
+        pl.col("prefix").cast(pl.Enum(["train", "calib", "test"])).alias("prefix"),
+    )
+
+    # Now compute stats and print it nicely formatted
+    metrics_summary = (
+        metrics_df.group_by(["metric", "prefix"])
+        .agg(
+            [
+                pl.col("value").count().alias("len"),
+                pl.col("value").mean().round(2).alias("mean"),
+                pl.col("value").std().round(2).alias("std"),
+                pl.col("value").max().round(2).alias("max"),
+                pl.col("value").quantile(0.90).round(2).alias("p90"),
+                pl.col("value").quantile(0.75).round(2).alias("p75"),
+                pl.col("value").median().round(2).alias("p50"),
+                pl.col("value").quantile(0.25).round(2).alias("p25"),
+                pl.col("value").quantile(0.10).round(2).alias("p10"),
+                pl.col("value").min().round(2).alias("min"),
+            ]
+        )
+        .sort(["prefix", "metric"], descending=False)
+    )
+    return metrics_summary
 
 
 def find_threshold_for_fpr(y_true, y_proba, fpr_target=0.01, verbose=0):
