@@ -16,18 +16,16 @@ general_params:
 initial_clean_params:
   remove_hcc_without_cirrhosis: true
   remove_without_alpha1: false
-  remove_with_previous_cancer: True
-  remove_less_6month_monitoring: True
-  remove_with_pregnancy: True
+  remove_with_previous_cancer: true
+  remove_less_6month_monitoring: true
+  remove_with_pregnancy: true
 
 # -- set_population params --
 set_population_params:
   start_date: '2019-01-01'
   end_date: '2023-12-31'
   static_type_concept_ids:
-    - 32840
-
-# -- Outcome generation params --
+  - 32840
 outcome_generation_params:
   positive_outcome_params:
     target_table: CONDITION_OCCURRENCE # Name of the OMOP table to check
@@ -40,7 +38,7 @@ outcome_generation_params:
 
 # -- set_history params --
 set_history_params:
-  horizon: 180
+  horizon: 30
   history: 365
 
 # -- Feature generation params --
@@ -92,8 +90,6 @@ featurize_params:
       output_name: procedure_count_source_icd10
       n_char: 3
       prefix: proc_
-
-# -- Train params --
 train_params:
   fpr_target: 0.1
   n_repeats: 100
@@ -113,16 +109,16 @@ train_params:
     # SelectKBest: 
     #   k: 1000
   model:
-    # -- Logistic Regression CV
-    name: lrcv
-    params:
-      max_iter: 1000
-      scoring: matthews_score
-      class_weight: balanced
-      penalty: l2
-    # # -- EBM
-    # name: ebm
+    # # -- Logistic Regression CV
+    # name: lrcv
     # params:
+    #   max_iter: 1000
+    #   scoring: matthews_score
+    #   class_weight: balanced
+    #   penalty: l2
+    # -- EBM
+    name: ebm
+    params:
 
 # -- Predict params --
 predict_params:
