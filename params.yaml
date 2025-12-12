@@ -96,7 +96,7 @@ featurize_params:
 # -- Train params --
 train_params:
   fpr_target: 0.1
-  n_repeats: 5
+  n_repeats: 1
   test_size: 0.2
   calib_size: 0.2
   features_to_use: # Define the features file to use and which preprocessor to apply
@@ -109,6 +109,9 @@ train_params:
     drug_ingredient_count: num_median
     visit_count: num_median
     procedure_count_source_icd10: num
+  feature_selection:
+    # SelectKBest: 
+    #   k: 1000
   model:
     # -- Logistic Regression CV
     name: lrcv
