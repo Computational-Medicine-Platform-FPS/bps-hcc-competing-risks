@@ -3,6 +3,7 @@ data
 sandbox
 AutogluonModels
 TODO.md
+src/scores/score_A3B.py
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
