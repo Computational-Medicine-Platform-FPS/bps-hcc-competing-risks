@@ -124,17 +124,6 @@ def prepare_measurement(omopdata: dict):
         .alias("measurement_concept_shortname")
     )
 
-    # Join with person to get the gender and get the concept_name, and age
-    measurement = measurement.join(
-        person.select(["person_id", "gender_concept_id", "birth_datetime"]),
-        left_on="person_id",
-        right_on="person_id",
-        how="left",
-    )
-    measurement = add_concept_name_column(
-        measurement, "gender_concept_id", concept, "polars"
-    )
-
     # Create a column with the year
     measurement = measurement.with_columns(
         pl.col("measurement_date").dt.year().cast(pl.Int64).alias("measurement_year")
