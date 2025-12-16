@@ -154,3 +154,104 @@ def fix_measurements(measurement: pl.DataFrame):
             .otherwise(pl.col("value_as_number")),
         )
     )
+
+
+def gen_toronto_etiology(omopdata: dict):
+
+    # == PARAMS ==
+    # Define concept_id codes by etiology
+    Autoimmune = [200762]
+    HCV_SVR = []
+    Steatohepatitis = [40484532]  # Metabolic dysfunction-associated steatohepatitis
+    HCV = [192242, 197494, 198964, 439672, 763021, 46270037]  # Hepatitis C Virus
+    HBV = [
+        192240,
+        197493,
+        197795,
+        198683,
+        200031,
+        439673,
+        439674,
+        439675,
+        4308946,
+    ]  # Hepatitis B Virus
+
+    # == CODE ==
+    # Unpack for convenience
+    condition = omopdata["condition_raw"]
+    concept = omopdata["concept"]
+
+    # Get the names of the *_concept_id columns that are relevant
+    condition = add_concept_name_column(
+        condition, "condition_concept_id", concept, "polars"
+    )
+    condition = add_concept_name_column(
+        condition, "condition_source_concept_id", concept, "polars"
+    )
+
+    # For others, take all hepatitis codes and remove anything that was previously defined.
+    hepatitis_conditions = (
+        condition.filter(
+            pl.col("condition_source_concept_name")
+            .str.to_lowercase()
+            .str.contains("hepatitis")
+        )
+        .group_by(
+            "condition_source_value",
+            "condition_source_concept_name",
+            "condition_concept_id",
+        )
+        .len()
+        .sort("len", descending=True)
+    )
+
+    Other = set(hepatitis_conditions["condition_concept_id"].unique().to_list())
+
+    Other = list(
+        Other.difference(set(Autoimmune + HCV_SVR + Steatohepatitis + HCV + HBV))
+    )
+
+    # Create a dataframe with person_id and the etiology
+    toronto_etiology = (
+        (
+            condition.with_columns(
+                pl.when(pl.col("condition_concept_id").is_in(Autoimmune))
+                .then(pl.lit("Autoimmune"))
+                .when(pl.col("condition_concept_id").is_in(HCV_SVR))
+                .then(pl.lit("HCV_SVR"))
+                .when(pl.col("condition_concept_id").is_in(Other))
+                .then(pl.lit("Other"))
+                .when(pl.col("condition_concept_id").is_in(Steatohepatitis))
+                .then(pl.lit("Steatohepatitis"))
+                .when(pl.col("condition_concept_id").is_in(HCV))
+                .then(pl.lit("HCV"))
+                .when(pl.col("condition_concept_id").is_in(HBV))
+                .then(pl.lit("HBV"))
+                .otherwise(pl.lit(None))
+                .alias("toronto_etiology")
+            )
+            .with_columns(
+                pl.col("toronto_etiology")
+                .cast(
+                    pl.Enum(
+                        [
+                            "HBV",
+                            "HCV",
+                            "Steatohepatitis",
+                            "Other",
+                            "HCV_SVR",
+                            "Autoimmune",
+                        ]
+                    )
+                )
+                .alias("toronto_etiology")
+            )
+            .select("person_id", "toronto_etiology")
+            .unique()
+        )
+        .group_by(["person_id"], maintain_order=True)
+        .last()
+        .sort("person_id", "toronto_etiology")
+    )
+
+    return toronto_etiology
