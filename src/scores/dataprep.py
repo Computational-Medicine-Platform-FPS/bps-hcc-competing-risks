@@ -255,3 +255,78 @@ def gen_toronto_etiology(omopdata: dict):
     )
 
     return toronto_etiology
+
+
+def join_data(outcome, person, toronto_etiology, measurement_fixed):
+    """Join the previously prepared data and computes ages in years
+
+    See previous functions:
+    - prepare_person()
+    - prepare_measurements()
+    - fix_measurements()
+    - gen_toronto_etiology()
+
+    It adds the information from outcome, person and toroto etiology for
+    each records in measurements fixed. This duplicates informations but
+    prepares the data to be pivoted.
+
+    Parameters
+    ----------
+    outcome : pl.DataFrame
+        dataframe with the outcome for each person_id
+    person : pl.DataFrame
+        dataframe with gender and birth information for each person_id
+    toronto_etiology : pl.DataFrame
+        dataframe with the toronto score etiology field for each person_id
+    measurement_fixed : pl.DataFrame
+        dataframe with measurements information for each person_id
+
+    Returns
+    -------
+    pl.DataFrame
+        Dataframe with all the previous information joined
+    """
+    return (
+        (
+            # start with measurement to have every possible measurement date
+            measurement_fixed.select(
+                "person_id",
+                "measurement_date",
+                "measurement_source_value",
+                "measurement_concept_shortname",
+                "value_as_number",
+            )
+            # Join with outcome to get the outcome
+            .join(
+                outcome,
+                on="person_id",
+                how="left",
+            )
+            # Join with person to get gender and birth
+            .join(
+                person.select(["person_id", "gender_concept_name", "birth_datetime"]),
+                on="person_id",
+                how="left",
+            )
+            # Join with toronto etiology for obvius reasons
+            .join(
+                toronto_etiology,
+                on="person_id",
+                how="left",
+            )
+        )
+        .with_columns(
+            age_years=(
+                (pl.col("index_date") - pl.col("birth_datetime")).dt.total_days()
+                / 365.25
+            )
+        )
+        .sort(
+            [
+                "person_id",
+                "index_date",
+                "measurement_date",
+                "measurement_concept_shortname",
+            ]
+        )
+    )
