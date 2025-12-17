@@ -5,6 +5,44 @@ Script with the fomulas in polars for the main scores
 import polars as pl
 
 
+def pivot_data(df_raw, req_measurements):
+
+    # subset the table
+    df = df_raw.select(
+        [
+            "person_id",
+            "outcome",
+            "index_date",
+            "gender_concept_name",
+            "age_years",
+            "toronto_etiology",
+            "measurement_date",
+            "measurement_source_value",
+            "measurement_concept_shortname",
+            "value_as_number",
+        ]
+    ).filter(pl.col("measurement_source_value").is_in(req_measurements))
+
+    # == Reformat it so we have a wide format
+    # We aggregate by "first", but this should not matter, we should only have one measurement per day at most
+    # This will give us a table with every measurement for patient, showing when all 'measurement_concept_name' were
+    # done at the same time
+    return df.pivot(
+        on="measurement_concept_shortname",
+        values="value_as_number",
+        index=[
+            "person_id",
+            "outcome",
+            "index_date",
+            "gender_concept_name",
+            "age_years",
+            "toronto_etiology",
+            "measurement_date",
+        ],
+        aggregate_function="first",
+    ).sort(["person_id", "measurement_date"])
+
+
 def calculate_albi_score(df: pl.DataFrame) -> pl.DataFrame:
     """
     Calculate ALBI (Albumin-Bilirubin) score.
