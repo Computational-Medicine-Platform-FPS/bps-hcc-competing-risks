@@ -106,7 +106,7 @@ def calculate_fib4_score(df: pl.DataFrame) -> pl.DataFrame:
         DataFrame with additional column: FIB4_score
     """
     FIB4_score = (
-        pl.when(pl.col("Platelets") != 0)
+        pl.when((pl.col("Platelets") != 0) & (pl.col("Alanine aminotransferase") != 0))
         .then(
             pl.col("age_years")
             * pl.col("Aspartate aminotransferase")
