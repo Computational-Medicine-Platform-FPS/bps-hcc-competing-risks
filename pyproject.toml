@@ -62,7 +62,7 @@ holoviews = "*"
 colorcet = "*"
 scikit-image = "*"
 lifelines = "*"
-
+scikit-survival = "*"
 
 [tool.pixi.pypi-dependencies] # pypi dependencies
 paretoset = "*"
