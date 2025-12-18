@@ -1,5 +1,5 @@
 """
-This script contains functions to generate the cohort of negative patients, 
+This script contains functions to generate the cohort of negative patients,
 defined as 'controls', ie outcome = 0.
 
 Related parameters are defined in the 'negative_outcome_params' section

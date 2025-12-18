@@ -1,28 +1,27 @@
 from typing import Tuple
 
 import numpy as np
+from sklearn.metrics import confusion_matrix
 
 
-def find_optimal_threshold_dor(
-    scores: np.ndarray, labels: np.ndarray, n_thresholds: int = 100
+def find_optimal_threshold(
+    maximize_score: str,
+    score_values: np.ndarray,
+    y_true: np.ndarray,
+    n_thresholds: int = 100,
 ) -> Tuple[float, float, dict]:
     """
-    Find the threshold that maximizes the Diagnostic Odds Ratio (DOR).
+    Find the threshold that maximizes the provided score.
 
-    The Diagnostic Odds Ratio is defined as:
-    DOR = (TP * TN) / (FP * FN)
-
-    Where:
-    - TP = True Positives
-    - TN = True Negatives
-    - FP = False Positives
-    - FN = False Negatives
+    For now it only works with metrics where higher is better.
 
     Parameters
     ----------
+    maximize_score : str
+        Name of the metric to maximize.
     scores : np.ndarray
-        Array of diagnostic scores/metrics for each patient
-    labels : np.ndarray
+        Array of diagnostic scores for each patient
+    y_true : np.ndarray
         Array of true binary labels (0 = negative, 1 = positive)
     n_thresholds : int, optional
         Number of threshold values to evaluate (default: 100)
@@ -30,136 +29,86 @@ def find_optimal_threshold_dor(
     Returns
     -------
     optimal_threshold : float
-        The threshold value that maximizes DOR
-    max_dor : float
-        The maximum DOR value achieved
+        The threshold value that maximizes the score
+    max_score : float
+        The maximum value achieved
 
-    Example
-    -------
-    >>> scores = np.array([0.1, 0.4, 0.35, 0.8, 0.9, 0.2, 0.7, 0.6])
-    >>> labels = np.array([0, 0, 1, 1, 1, 0, 1, 1])
-    >>> threshold, dor = find_optimal_threshold_dor(scores, labels)
-    >>> print(f"Optimal threshold: {threshold:.3f}")
-    >>> print(f"Maximum DOR: {dor:.3f}")
     """
-    scores = np.asarray(scores)
-    labels = np.asarray(labels)
+    score_values = np.asarray(score_values)
+    y_true = np.asarray(y_true)
 
     # Validate inputs
-    if len(scores) != len(labels):
+    if len(score_values) != len(y_true):
         raise ValueError("scores and labels must have the same length")
 
-    if not np.all((labels == 0) | (labels == 1)):
+    if not np.all((y_true == 0) | (y_true == 1)):
         raise ValueError("labels must be binary (0 or 1)")
 
     # Generate threshold values to test
-    thresholds = np.linspace(scores.min(), scores.max(), n_thresholds)
+    thresholds = np.linspace(score_values.min(), score_values.max(), n_thresholds)
 
-    best_dor = -np.inf
+    best_score = -np.inf
     optimal_threshold = None
+
+    assert (
+        maximize_score in metrics_dict.keys()
+    ), f"{maximize_score} not available. Options are:\n{list(metrics_dict.keys())}"
+    metric_func = metrics_dict[maximize_score]
 
     for threshold in thresholds:
         # Make predictions
-        predictions = (scores >= threshold).astype(int)
+        y_pred = (score_values >= threshold).astype(int)
 
-        # Calculate confusion matrix elements
-        TP = np.sum((predictions == 1) & (labels == 1))
-        TN = np.sum((predictions == 0) & (labels == 0))
-        FP = np.sum((predictions == 1) & (labels == 0))
-        FN = np.sum((predictions == 0) & (labels == 1))
-
-        # Calculate DOR, handling edge cases
-        # Add small constant to avoid division by zero
-        epsilon = 1e-10
-        dor = (TP * TN) / (FP * FN + epsilon)
-
-        # Skip if we have zero in denominator (perfect or terrible classifier)
-        if FP == 0 or FN == 0:
-            if FP == 0 and FN == 0:
-                # Perfect classifier
-                dor = np.inf
-            else:
-                continue
+        score = metric_func(y_true, y_pred)
 
         # Update best threshold
-        if dor > best_dor:
-            best_dor = dor
+        if score > best_score:
+            best_score = score
             optimal_threshold = threshold
 
-    return optimal_threshold, best_dor
+    return optimal_threshold, best_score
 
 
-def find_optimal_threshold_LRpos(
-    scores: np.ndarray, labels: np.ndarray, n_thresholds: int = 100
-) -> Tuple[float, float, dict]:
-    """
-    Find the threshold that maximizes the Positive Likelihood Ratio (LR+).
+def compute_DOR(y_true, y_pred):
 
-    The Positive Likelihood Ratio (LR+) is defined as:
-    LR+ = TPR / FPR
+    # Compute and extract values from confusion matrix
+    TN, FP, FN, TP = confusion_matrix(y_true, y_pred).ravel()
 
-    Where:
-    - TPR = True Positive Rate
-    - FPR = False Positive Ratio
+    # Calculate DOR, handling edge cases
+    # Add small constant to avoid division by zero
+    epsilon = 1e-10
+    dor = (TP * TN) / (FP * FN + epsilon)
 
-    Parameters
-    ----------
-    scores : np.ndarray
-        Array of diagnostic scores/metrics for each patient
-    labels : np.ndarray
-        Array of true binary labels (0 = negative, 1 = positive)
-    n_thresholds : int, optional
-        Number of threshold values to evaluate (default: 100)
+    return dor
 
-    Returns
-    -------
-    optimal_threshold : float
-        The threshold value that maximizes LR+
-    max_LRpos : float
-        The maximum LR+ value achieved
 
-    Example
-    -------
-    >>> scores = np.array([0.1, 0.4, 0.35, 0.8, 0.9, 0.2, 0.7, 0.6])
-    >>> labels = np.array([0, 0, 1, 1, 1, 0, 1, 1])
-    >>> threshold, LRpos = find_optimal_threshold_dor(scores, labels)
-    >>> print(f"Optimal threshold: {threshold:.3f}")
-    >>> print(f"Maximum LR+: {LRpos:.3f}")
-    """
-    scores = np.asarray(scores)
-    labels = np.asarray(labels)
+def compute_LRpos(y_true, y_pred):
 
-    # Validate inputs
-    if len(scores) != len(labels):
-        raise ValueError("scores and labels must have the same length")
+    # Compute and extract values from confusion matrix
+    TN, FP, FN, TP = confusion_matrix(y_true, y_pred).ravel()
 
-    if not np.all((labels == 0) | (labels == 1)):
-        raise ValueError("labels must be binary (0 or 1)")
+    # Calculate LR+, handling edge cases
+    TPR = TP / (TP + FN)
+    FPR = FP / (TN + FP)
+    LRpos = TPR / FPR if FPR > 0 else float("inf")
 
-    # Generate threshold values to test
-    thresholds = np.linspace(scores.min(), scores.max(), n_thresholds)
+    return LRpos
 
-    best_LRpos = -np.inf
-    optimal_threshold = None
 
-    for threshold in thresholds:
-        # Make predictions
-        predictions = (scores >= threshold).astype(int)
+def compute_MCC(y_true, y_pred):
 
-        # Calculate confusion matrix elements
-        TP = np.sum((predictions == 1) & (labels == 1))
-        TN = np.sum((predictions == 0) & (labels == 0))
-        FP = np.sum((predictions == 1) & (labels == 0))
-        FN = np.sum((predictions == 0) & (labels == 1))
+    # Compute and extract values from confusion matrix
+    TN, FP, FN, TP = confusion_matrix(y_true, y_pred).ravel()
 
-        # Calculate LR+, handling edge cases
-        TPR = TP / (TP + FN)
-        FPR = FP / (TN + FP)
-        LRpos = TPR / FPR if FPR > 0 else float("inf")
+    # Calculate MCC, handling edge cases
+    MCC_num = (TP * TN) - (FP * FN)
+    MCC_den = np.sqrt((TP + FP) * (TP + FN) * (TN + FP) * (TN + FN))
+    if MCC_den == 0:
+        MCC = 0
+    else:
+        MCC = MCC_num / MCC_den
 
-        # Update best threshold
-        if LRpos > best_LRpos:
-            best_LRpos = LRpos
-            optimal_threshold = threshold
+    return MCC
 
-    return optimal_threshold, best_LRpos
+
+metrics_dict = {"DOR": compute_DOR, "LR+": compute_LRpos, "MCC": compute_MCC}
