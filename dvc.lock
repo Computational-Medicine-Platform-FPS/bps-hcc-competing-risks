@@ -97,23 +97,23 @@ stages:
       params.yaml:
         general_params.repo_data_folder: ./data/
         set_history_params:
-          horizon: 30
-          history: 365
+          horizon: 365
+          history: 1095
         set_population_params.static_type_concept_ids:
         - 32840
     outs:
     - path: ./data//history/
       hash: md5
-      md5: 3a952de0bf3b6aa7ee42e9f04680d7b0.dir
-      size: 631984675
+      md5: 8808e195eab8cca30aad12bdd83b6ca8.dir
+      size: 640579717
       nfiles: 16
   featurize:
     cmd: pixi run python src/featurize.py
     deps:
     - path: ./data//history/
       hash: md5
-      md5: 3a952de0bf3b6aa7ee42e9f04680d7b0.dir
-      size: 631984675
+      md5: 8808e195eab8cca30aad12bdd83b6ca8.dir
+      size: 640579717
       nfiles: 16
     - path: src/featurization/
       hash: md5
@@ -179,21 +179,21 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: eab9bfa769a1ae90ca3a19c8ed8fbd03.dir
-      size: 2950779
+      md5: f783dad6d42c87101deca8dffb53e010.dir
+      size: 2912830
       nfiles: 10
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: eab9bfa769a1ae90ca3a19c8ed8fbd03.dir
-      size: 2950779
+      md5: f783dad6d42c87101deca8dffb53e010.dir
+      size: 2912830
       nfiles: 10
     - path: ./data//history/
       hash: md5
-      md5: 3a952de0bf3b6aa7ee42e9f04680d7b0.dir
-      size: 631984675
+      md5: 8808e195eab8cca30aad12bdd83b6ca8.dir
+      size: 640579717
       nfiles: 16
     - path: src/models/
       hash: md5
@@ -230,17 +230,13 @@ stages:
             procedure_count_source_icd10: num
           feature_selection:
           model:
-            name: lrcv
+            name: ebm
             params:
-              max_iter: 1000
-              scoring: matthews_score
-              class_weight: balanced
-              penalty: l2
     outs:
     - path: ./data//train/
       hash: md5
-      md5: a8c0361316f1b80cea76f6cad32b9127.dir
-      size: 124775852
+      md5: f757e83c5dd77f1293a9e6718f5cba05.dir
+      size: 10242843309
       nfiles: 8
   predict:
     cmd: pixi run python src/predict.py
