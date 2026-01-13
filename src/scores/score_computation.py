@@ -12,7 +12,7 @@ def pivot_data(df_raw, req_measurements):
         [
             "person_id",
             "outcome",
-            "index_date",
+            "hcc_date",
             "gender_concept_name",
             "age_years",
             "toronto_etiology",
@@ -33,7 +33,7 @@ def pivot_data(df_raw, req_measurements):
         index=[
             "person_id",
             "outcome",
-            "index_date",
+            "hcc_date",
             "gender_concept_name",
             "age_years",
             "toronto_etiology",
