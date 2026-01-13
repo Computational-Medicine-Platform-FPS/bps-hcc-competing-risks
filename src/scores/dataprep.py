@@ -122,6 +122,7 @@ def prepare_measurement(omopdata: dict):
         .struct.field("field_0")  # Select the first part (before "[")
         .str.strip_chars()
         .alias("measurement_concept_shortname")
+        .str.replace("Alpha-1-fetoprotein.tumor marker", "Alpha-1-fetoprotein")
     )
 
     # Create a column with the year
@@ -304,7 +305,9 @@ def join_data(outcome, person, toronto_etiology, measurement_fixed):
             )
             # Join with person to get gender and birth
             .join(
-                person.select(["person_id", "gender_concept_name", "birth_datetime"]),
+                person.select(
+                    ["person_id", "gender_concept_name", "birth_datetime", "death_date"]
+                ),
                 on="person_id",
                 how="left",
             )
