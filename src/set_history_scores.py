@@ -17,7 +17,7 @@ import pandas as pd
 import polars as pl
 
 from src.utils.files import read_params
-from src.utils.tables import get_date_columns
+from src.utils.tables import get_date_columns, getfilter_type_concept
 from src.utils.TeeOutput import TeeOutput, print_params
 
 
@@ -29,6 +29,8 @@ def main(params_file="./params.yaml"):
     params = read_params(params_file)
     gen_params = params["general_params"]
     set_history_score_params = params["set_history_score_params"]
+    static_type_concept_ids = params["set_population_params"]["static_type_concept_ids"]
+    history = params["set_history_params"]["history"]
 
     # Some tables have dates, but they should not be restricted
     ignored_tables = [
@@ -48,8 +50,8 @@ def main(params_file="./params.yaml"):
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
     input_dir_omop = repo_data_folder / "population_clean/"
-    input_dir_scores = repo_data_folder / "scores/"
-    output_dir = repo_data_folder / "history_scores/"
+    input_dir_scores = repo_data_folder / "scores_raw/"
+    output_dir = repo_data_folder / "scores_history/"
     os.makedirs(output_dir, exist_ok=True)
 
     # -- Start TeeOutput ----------------------------------------------
@@ -125,8 +127,16 @@ def main(params_file="./params.yaml"):
             ).dt.total_days()
         )
 
+        # -- Do the filtering -----------------------------------------
         # Removes any info after index_date
         df = df.filter(pl.col("days_to_index") >= 0)
+        # Set filter to erase records before history
+        hist_filter = pl.col("days_to_index") <= history
+        # But set filter to keep static type_concept_ids
+        type_concept_filter = getfilter_type_concept(df, static_type_concept_ids)
+
+        # Apply the filtering
+        df = df.filter(hist_filter | type_concept_filter)
 
         # -- Remove columns from df_index to prevent data leaks
         df_index_cols = df_index.columns

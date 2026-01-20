@@ -329,8 +329,8 @@ stages:
       nfiles: 16
     - path: src/gen_scores_data.py
       hash: md5
-      md5: 9bfd48bae984419d5b568b837c7b5299
-      size: 7638
+      md5: 69756015ffaba0036f09b5e9cc16ab22
+      size: 7642
     - path: src/scores/
       hash: md5
       md5: 9beea404128f3c0749a82e2dc6e68434.dir
@@ -340,37 +340,35 @@ stages:
       params.yaml:
         general_params.repo_data_folder: ./data/
     outs:
-    - path: ./data//scores/
+    - path: ./data//scores_raw/
       hash: md5
-      md5: 142d05c82b3f6d25814344aacebe527e.dir
-      size: 11965091
+      md5: a5a8cfc764b80b76e872781106722858.dir
+      size: 11959230
       nfiles: 3
   set_history_scores:
     cmd: pixi run python src/set_history_scores.py
     deps:
-    - path: ./data//population_clean/
+    - path: ./data//scores_raw/
       hash: md5
-      md5: 0361eb7a1849b813b93377629027b2f1.dir
-      size: 780616038
-      nfiles: 16
-    - path: ./data//scores/
-      hash: md5
-      md5: 142d05c82b3f6d25814344aacebe527e.dir
-      size: 11965091
+      md5: a5a8cfc764b80b76e872781106722858.dir
+      size: 11959230
       nfiles: 3
     - path: src/set_history_scores.py
       hash: md5
-      md5: 13c2fc6d6512762846c115bf98ec2698
-      size: 7517
+      md5: 21a811fc0ea36b1e3c0815ad4099b607
+      size: 5612
     params:
       params.yaml:
         general_params.repo_data_folder: ./data/
+        set_history_params.history: 365
         set_history_score_params:
           score: A3B_score
           date_to_pick: first
+        set_population_params.static_type_concept_ids:
+        - 32840
     outs:
-    - path: ./data//history_scores/
+    - path: ./data//scores_history/
       hash: md5
-      md5: 1b9e37c14e6b6b58e0e6205bc7d2bb3d.dir
-      size: 632930028
+      md5: 33783b06087e8252a60c4c94296293fb.dir
+      size: 613426542
       nfiles: 16

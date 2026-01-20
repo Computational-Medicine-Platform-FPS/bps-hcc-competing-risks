@@ -200,7 +200,7 @@ def main(params_file: str = "./params.yaml"):
 
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
-    save_dir = repo_data_folder / "scores/"
+    save_dir = repo_data_folder / "scores_raw/"
     os.makedirs(save_dir, exist_ok=True)
 
     # %%
