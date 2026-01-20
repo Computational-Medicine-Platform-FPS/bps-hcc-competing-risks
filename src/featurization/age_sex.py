@@ -1,6 +1,6 @@
 import pandas as pd
 
-from src.utils.files import read_history_table
+from src.utils.files import root_folder
 
 
 def age_sex(
@@ -10,14 +10,12 @@ def age_sex(
     col_born: str,
     col_cohort: str,
     which_age: str,
+    input_dir: str = "data/history/",
 ) -> pd.DataFrame:
 
     # Read the table
-    df_out = read_history_table(omop_cohort)
-    df_socio = read_history_table(omop_socio)
-
-    # df_out = pd.read_parquet('/home/user/projects/bps-pred-hepc/data/history/' + omop_outcome)
-    # df_socio = pd.read_parquet('/home/user/projects/bps-pred-hepc/data/history/' + omop_socio)
+    df_out = pd.read_parquet(root_folder / input_dir / f"{omop_cohort}.parquet")
+    df_socio = pd.read_parquet(root_folder / input_dir / f"{omop_socio}.parquet")
 
     df = df_out.merge(df_socio, on="person_id")
 

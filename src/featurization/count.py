@@ -5,10 +5,14 @@ Simple function that reads an omop table and count the number of occurrences.
 
 import pandas as pd
 
-from src.utils.files import read_history_table
+from src.utils.files import root_folder
 
 
-def count_event(omop_table: str, col_to_count: str) -> pd.DataFrame:
+def count_event(
+    omop_table: str,
+    col_to_count: str,
+    input_dir: str = "data/history/",
+) -> pd.DataFrame:
     """
     Count occurrences of values in a specified column grouped by person_id,
     then pivot to wide format.
@@ -19,6 +23,9 @@ def count_event(omop_table: str, col_to_count: str) -> pd.DataFrame:
         omop table name
     col_to_count : str
         column of the table to count occurrences with
+    input_dir : str, default = "data/history/"
+        Path to the data directory. Path is relative from git main directory.
+
 
     Returns
     -------
@@ -26,7 +33,7 @@ def count_event(omop_table: str, col_to_count: str) -> pd.DataFrame:
         Pivoted DataFrame with person_id as index and counts for each value in col_to_count
     """
     # Read the table
-    df = read_history_table(omop_table)
+    df = pd.read_parquet(root_folder / input_dir / f"{omop_table}.parquet")
 
     # Validate required columns exist
     required_cols = ["person_id", col_to_count]

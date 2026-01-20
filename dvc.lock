@@ -329,7 +329,7 @@ stages:
       nfiles: 16
     - path: src/gen_scores_data.py
       hash: md5
-      md5: 69756015ffaba0036f09b5e9cc16ab22
+      md5: 3d48791ff995cbf019c8b7aba7ef2cdc
       size: 7642
     - path: src/scores/
       hash: md5
@@ -342,21 +342,21 @@ stages:
     outs:
     - path: ./data//scores_raw/
       hash: md5
-      md5: a5a8cfc764b80b76e872781106722858.dir
-      size: 11959230
+      md5: 4c35815d6d2b1f7ca884cfab58fb5f3c.dir
+      size: 11959373
       nfiles: 3
   set_history_scores:
     cmd: pixi run python src/set_history_scores.py
     deps:
     - path: ./data//scores_raw/
       hash: md5
-      md5: a5a8cfc764b80b76e872781106722858.dir
-      size: 11959230
+      md5: 4c35815d6d2b1f7ca884cfab58fb5f3c.dir
+      size: 11959373
       nfiles: 3
     - path: src/set_history_scores.py
       hash: md5
-      md5: 21a811fc0ea36b1e3c0815ad4099b607
-      size: 5612
+      md5: a324bf5c3135d8cc1fae7a2daef17320
+      size: 5643
     params:
       params.yaml:
         general_params.repo_data_folder: ./data/
@@ -372,3 +372,78 @@ stages:
       md5: 33783b06087e8252a60c4c94296293fb.dir
       size: 613426542
       nfiles: 16
+  featurize_scores:
+    cmd: pixi run python src/featurize_scores.py
+    deps:
+    - path: ./data//scores_history/
+      hash: md5
+      md5: 33783b06087e8252a60c4c94296293fb.dir
+      size: 613426542
+      nfiles: 16
+    - path: src/featurization/
+      hash: md5
+      md5: f4dfe36215dda3cb9e50ac83bd637c82.dir
+      size: 75822
+      nfiles: 22
+    - path: src/featurize_scores.py
+      hash: md5
+      md5: 3b375ee3b3af4c92ff1f600134b442db
+      size: 3419
+    params:
+      params.yaml:
+        featurize_params:
+          apply_func:
+          - sociodemo_age_features:
+              output_name: sociodemo_age
+          - sociodemo_cat_features:
+              output_name: sociodemo_cat
+          - count_sliced_icd10cm_source_codes:
+              output_name: chronic_bps
+              n_char: 3
+              included_type_concepts:
+              - 32840
+              prefix: chronic_
+          - count_sliced_icd10cm_source_codes:
+              output_name: condition_count_source_icd10
+              n_char: 3
+              excluded_type_concepts:
+              - 32840
+          - measurements:
+              output_name: measurement
+              omop_measure: MEASUREMENT
+              col_analy_name: measurement_concept_id
+              col_analy_value: value_as_number
+              stats:
+              - mean
+              - median
+              - std
+              - max
+              - min
+              clc_deleted:
+              - '0'
+              included_concept_id:
+              - 3039783
+          - measurement_slope:
+              output_name: measurement_slope
+              included_concept_id:
+              - 3039783
+          - count_active_ingredient:
+              output_name: drug_ingredient_count
+              included_type_concepts:
+              - 32825
+              - 32838
+              max_depth: 5
+          - count_visit_concepts:
+              output_name: visit_count
+          - count_sliced_icd10pcs_source_codes:
+              output_name: procedure_count_source_icd10
+              n_char: 3
+              prefix: proc_
+        general_params.random_state: 42
+        general_params.repo_data_folder: ./data/
+    outs:
+    - path: ./data//scores_features/
+      hash: md5
+      md5: 74c8119fef5444d1eac169b4d6897b8c.dir
+      size: 2402405
+      nfiles: 10

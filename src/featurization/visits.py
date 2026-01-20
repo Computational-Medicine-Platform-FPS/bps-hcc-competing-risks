@@ -6,7 +6,7 @@ Featurization submodule for visit_occurrence and visit_detail table.
 import pandas as pd
 import polars as pl
 
-from src.utils.files import read_history_table
+from src.utils.files import root_folder
 from src.utils.tables import add_concept_name_column
 
 
@@ -15,6 +15,7 @@ def count_visit_concepts(
     excluded_type_concepts=None,
     included_type_concepts=None,
     prefix=None,
+    input_dir: str = "data/history/",
 ) -> pd.DataFrame:
     """
     Count occurrences of sliced ICD10CM codes by patient.
@@ -30,6 +31,8 @@ def count_visit_concepts(
         List of condition_type_concept_ids to include from analysis. (ie. White list)
     prefix : str, optional. By default None
         Prefix to append to column names. Useful to avoid column names conflicts.
+    input_dir : str, default = "data/history/"
+        Path to the data directory. Path is relative from git main directory.
 
     Returns
     -------
@@ -38,18 +41,8 @@ def count_visit_concepts(
         as columns containing occurrence counts. Missing combinations are filled with 0.
     """
     # -- LOAD --
-    df: pl.DataFrame = read_history_table(
-        "VISIT_OCCURRENCE",
-        output_frame="polars",
-    )
-    concept: pl.DataFrame = read_history_table(
-        "CONCEPT",
-        output_frame="polars",
-    )
-    concept_rel: pl.DataFrame = read_history_table(
-        "CONCEPT_RELATIONSHIP",
-        output_frame="polars",
-    )
+    df = pl.read_parquet(root_folder / input_dir / "VISIT_OCCURRENCE.parquet")
+    concept = pl.read_parquet(root_folder / input_dir / "CONCEPT.parquet")
 
     # -- Clean CONDITION OCCURRENCE --
     # Remove or keep instances of condition_type_concept_id

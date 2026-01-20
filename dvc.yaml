@@ -109,6 +109,18 @@ stages:
     - set_history_params.history
     outs:
     - ${general_params.repo_data_folder}/scores_history/
+  featurize_scores:
+    cmd: pixi run python src/featurize_scores.py
+    deps:
+    - ${general_params.repo_data_folder}/scores_history/
+    - src/featurize_scores.py
+    - src/featurization/
+    params:
+    - general_params.repo_data_folder
+    - general_params.random_state
+    - featurize_params
+    outs:
+    - ${general_params.repo_data_folder}/scores_features/
 
 artifacts:
   best_model:

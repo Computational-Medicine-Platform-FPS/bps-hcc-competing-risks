@@ -6,13 +6,14 @@ Simple function that reads an omop table and count the number of occurrences.
 import pandas as pd
 import polars as pl
 
-from src.utils.files import read_history_table
-from src.utils.tables import add_concept_name_column
+from src.utils.files import root_folder
 
 
 # %%
 def count_non_chronic_condition(
-    col_to_count: str, excluded_type_concepts: list
+    col_to_count: str,
+    excluded_type_concepts: list,
+    input_dir: str = "data/history/",
 ) -> pd.DataFrame:
     """
     Count occurrences of values in a specified column grouped by person_id,
@@ -24,6 +25,8 @@ def count_non_chronic_condition(
         column of the table to count occurrences with.
     excluded_type_concepts : list
         List of type_concept_id that will be removed prior grouping.
+    input_dir : str, default = "data/history/"
+        Path to the data directory. Path is relative from git main directory.
 
     Returns
     -------
@@ -31,7 +34,8 @@ def count_non_chronic_condition(
         Pivoted DataFrame with person_id as index and counts for each value in col_to_count
     """
     # Read the table
-    df = read_history_table("CONDITION_OCCURRENCE")
+    df = pl.read_parquet(root_folder / input_dir / "CONDITION_OCCURRENCE.parquet")
+    # df = read_history_table("CONDITION_OCCURRENCE")
 
     # Validate required columns exist
     required_cols = ["person_id", col_to_count]
@@ -66,6 +70,7 @@ def count_sliced_icd10cm_standard_codes(
     excluded_type_concepts=None,
     included_type_concepts=None,
     prefix=None,
+    input_dir: str = "data/history/",
 ) -> pd.DataFrame:
     """
     Count occurrences of sliced ICD10CM codes by patient.
@@ -83,6 +88,9 @@ def count_sliced_icd10cm_standard_codes(
         List of condition_type_concept_ids to include from analysis. (ie. White list)
     prefix : str, optional. By default None
         Prefix to append to column names. Useful to avoid column names conflicts.
+    input_dir : str, default = "data/history/"
+        Path to the data directory. Path is relative from git main directory.
+
 
     Returns
     -------
@@ -101,12 +109,10 @@ def count_sliced_icd10cm_standard_codes(
     """
 
     # -- LOAD --
-    cond: pl.DataFrame = read_history_table(
-        "CONDITION_OCCURRENCE", output_frame="polars"
-    )
-    concept: pl.DataFrame = read_history_table("CONCEPT", output_frame="polars")
-    concept_rel: pl.DataFrame = read_history_table(
-        "CONCEPT_RELATIONSHIP", output_frame="polars"
+    cond = pl.read_parquet(root_folder / input_dir / "CONDITION_OCCURRENCE.parquet")
+    concept = pl.read_parquet(root_folder / input_dir / "CONCEPT.parquet")
+    concept_rel = pl.read_parquet(
+        root_folder / input_dir / "CONCEPT_RELATIONSHIP.parquet"
     )
 
     # -- Clean CONDITION OCCURRENCE --
@@ -174,7 +180,11 @@ def count_sliced_icd10cm_standard_codes(
 
 
 def count_sliced_icd10cm_source_codes(
-    n_char: int, excluded_type_concepts=None, included_type_concepts=None, prefix=None
+    n_char: int,
+    excluded_type_concepts=None,
+    included_type_concepts=None,
+    prefix=None,
+    input_dir: str = "data/history/",
 ) -> pd.DataFrame:
     """
     Count occurrences of sliced ICD10CM codes by patient.
@@ -193,6 +203,8 @@ def count_sliced_icd10cm_source_codes(
         List of condition_type_concept_ids to include from analysis. (ie. White list)
     prefix : str, optional. By default None
         Prefix to append to column names. Useful to avoid column names conflicts.
+    input_dir : str, default = "data/history/"
+        Path to the data directory. Path is relative from git main directory.
 
     Returns
     -------
@@ -210,10 +222,8 @@ def count_sliced_icd10cm_source_codes(
     1         1002           1           0           0   ...
     """
     # -- LOAD --
-    cond: pl.DataFrame = read_history_table(
-        "CONDITION_OCCURRENCE", output_frame="polars"
-    )
-    concept: pl.DataFrame = read_history_table("CONCEPT", output_frame="polars")
+    cond = pl.read_parquet(root_folder / input_dir / "CONDITION_OCCURRENCE.parquet")
+    concept = pl.read_parquet(root_folder / input_dir / "CONCEPT.parquet")
 
     # -- CLEAN --
     # Remove or keep instances of condition_type_concept_id

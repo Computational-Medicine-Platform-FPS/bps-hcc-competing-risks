@@ -7,8 +7,7 @@ import numpy as np
 import pandas as pd
 import polars as pl
 
-from src.utils.files import read_history_table
-from src.utils.tables import add_concept_name_column
+from src.utils.files import root_folder
 
 
 # %%
@@ -259,6 +258,7 @@ def count_active_ingredient(
     excluded_type_concepts=None,
     included_type_concepts=None,
     prefix: str | None = None,
+    input_dir: str = "data/history/",
 ) -> pd.DataFrame:
     """Calculates the count of drug exposures for each patient, grouped by the active
     ingredient concept derived from a hierarchical drug concept map.
@@ -281,6 +281,8 @@ def count_active_ingredient(
         A prefix to add to the resulting ingredient count columns (e.g., 'drug_').
         If None, columns are named by the ingredient concept name.
         By default, None.
+    input_dir : str, default = "data/history/"
+        Path to the data directory. Path is relative from git main directory.
 
     Returns
     -------
@@ -300,17 +302,10 @@ def count_active_ingredient(
     max_depth = 5
 
     # Read the table
-    df: pl.DataFrame = read_history_table(
-        "DRUG_EXPOSURE",
-        output_frame="polars",
-    )
-    concept: pl.DataFrame = read_history_table(
-        "CONCEPT",
-        output_frame="polars",
-    )
-    concept_rel: pl.DataFrame = read_history_table(
-        "CONCEPT_RELATIONSHIP",
-        output_frame="polars",
+    df = pl.read_parquet(root_folder / input_dir / "DRUG_EXPOSURE.parquet")
+    concept = pl.read_parquet(root_folder / input_dir / "CONCEPT.parquet")
+    concept_rel = pl.read_parquet(
+        root_folder / input_dir / "CONCEPT_RELATIONSHIP.parquet"
     )
 
     # -- Clean DRUG_EXPOSURE --

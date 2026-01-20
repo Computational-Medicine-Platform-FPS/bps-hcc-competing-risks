@@ -6,13 +6,18 @@ Simple function that reads an omop table and count the number of occurrences.
 import pandas as pd
 import polars as pl
 
-from src.utils.files import read_history_table
+from src.utils.files import root_folder
 
 
 # %%
-def sociodemo_cat_features() -> pd.DataFrame:
+def sociodemo_cat_features(input_dir: str = "data/history/") -> pd.DataFrame:
     """
     Generate some features using age, gender and location.
+
+    Parameters
+    ----------
+    input_dir : str, default = "data/history/"
+        Path to the data directory. Path is relative from git main directory.
 
     Returns
     -------
@@ -20,8 +25,8 @@ def sociodemo_cat_features() -> pd.DataFrame:
         DataFrame with each person_id, gender, age and location
     """
     # Read the tables
-    person = read_history_table("PERSON", "polars")
-    location = read_history_table("LOCATION", "polars")
+    person = pl.read_parquet(root_folder / input_dir / "PERSON.parquet")
+    location = pl.read_parquet(root_folder / input_dir / "LOCATION.parquet")
 
     df = person
     # Create the location
@@ -45,9 +50,14 @@ def sociodemo_cat_features() -> pd.DataFrame:
     return df.to_pandas()
 
 
-def sociodemo_age_features() -> pd.DataFrame:
+def sociodemo_age_features(input_dir: str = "data/history/") -> pd.DataFrame:
     """
     Generate a feature with the age at the index_point in days.
+
+    Parameters
+    ----------
+    input_dir : str, default = "data/history/"
+        Path to the data directory. Path is relative from git main directory.
 
     Returns
     -------
@@ -55,8 +65,8 @@ def sociodemo_age_features() -> pd.DataFrame:
         DataFrame with each person_id, gender, age and location
     """
     # Read the tables
-    person: pl.DataFrame = read_history_table("PERSON", "polars")
-    outcome: pl.DataFrame = read_history_table("outcome", "polars")
+    person = pl.read_parquet(root_folder / input_dir / "PERSON.parquet")
+    outcome = pl.read_parquet(root_folder / input_dir / "outcome.parquet")
 
     df = person
     # Create the age (in days) at index_date
@@ -84,7 +94,7 @@ def sociodemo_age_features() -> pd.DataFrame:
 
 
 # %%
-def chronic_bps_features() -> pd.DataFrame:
+def chronic_bps_features(input_dir: str = "data/history/") -> pd.DataFrame:
     """
     Counts the number of times each patient has been diagnosed
     a chronic conditions in its current history.
@@ -92,13 +102,20 @@ def chronic_bps_features() -> pd.DataFrame:
     These chronic conditions can be identified by the field
     condition_type_concept_id, which should be 32840 - EHR Problem List
 
+    Parameters
+    ----------
+    input_dir : str, default = "data/history/"
+        Path to the data directory. Path is relative from git main directory.
+
     Returns
     -------
     pd.DataFrame
         DataFrame with number of chronic conditions for each patient
     """
     # Read the tables
-    condition: pl.DataFrame = read_history_table("CONDITION_OCCURRENCE", "polars")
+    condition = pl.read_parquet(
+        root_folder / input_dir / "CONDITION_OCCURRENCE.parquet"
+    )
 
     # Filter to only get chronic conditions
     df = condition.filter(pl.col("condition_type_concept_id") == 32840)

@@ -6,12 +6,16 @@ Functions to create features from OMOP table PROCEDURE_OCCURRENCE
 import pandas as pd
 import polars as pl
 
-from src.utils.files import read_history_table
+from src.utils.files import root_folder
 
 
 # %%
 def count_sliced_icd10pcs_source_codes(
-    n_char: int, excluded_type_concepts=None, included_type_concepts=None, prefix=None
+    n_char: int,
+    excluded_type_concepts=None,
+    included_type_concepts=None,
+    prefix=None,
+    input_dir: str = "data/history/",
 ) -> pd.DataFrame:
     """
     Count occurrences of sliced ICD10 codes by patient.
@@ -30,6 +34,8 @@ def count_sliced_icd10pcs_source_codes(
         List of procedure_type_concept_ids to include from analysis. (ie. White list)
     prefix : str, optional. By default None
         Prefix to append to column names. Useful to avoid column names conflicts.
+    input_dir : str, default = "data/history/"
+        Path to the data directory. Path is relative from git main directory.
 
     Returns
     -------
@@ -47,10 +53,8 @@ def count_sliced_icd10pcs_source_codes(
     1         1002           1           0           0   ...
     """
     # -- LOAD --
-    proc: pl.DataFrame = read_history_table(
-        "PROCEDURE_OCCURRENCE", output_frame="polars"
-    )
-    concept: pl.DataFrame = read_history_table("CONCEPT", output_frame="polars")
+    proc = pl.read_parquet(root_folder / input_dir / "PROCEDURE_OCCURRENCE.parquet")
+    concept = pl.read_parquet(root_folder / input_dir / "CONCEPT.parquet")
 
     # -- CLEAN --
     # Remove or keep instances of procedure_type_concept_id

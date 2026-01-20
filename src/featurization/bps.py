@@ -1,6 +1,6 @@
 import pandas as pd
 
-from src.utils.files import read_history_table
+from src.utils.files import root_folder
 
 
 def bps_event(
@@ -12,12 +12,13 @@ def bps_event(
     age_bps: bool,
     which_age: str,
     deleted_cies: list,
+    input_dir: str = "data/history/",
 ) -> pd.DataFrame:
+
     # Read the table
-    df_bps = read_history_table(omop_bps)
-    df_socio = read_history_table(omop_socio)
-    # df_bps = pd.read_parquet('/home/user/projects/bps-pred-hepc/data/history/' + omop_bps)
-    # df_socio = pd.read_parquet('/home/user/projects/bps-pred-hepc/data/history/' + omop_socio)
+    df_bps = pd.read_parquet(root_folder / input_dir / f"{omop_bps}.parquet")
+    df_socio = pd.read_parquet(root_folder / input_dir / f"{omop_socio}.parquet")
+
     df = df_bps.merge(df_socio, on="person_id")
     df = df[df.condition_type_concept_id == 32840]
     df = df[~(df[col_bps].str.contains("|".join(deleted_cies)))]

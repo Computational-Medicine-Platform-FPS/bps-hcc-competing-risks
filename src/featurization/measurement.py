@@ -1,7 +1,7 @@
 import pandas as pd
 import polars as pl
 
-from src.utils.files import read_history_table
+from src.utils.files import root_folder
 
 
 # %%
@@ -15,10 +15,12 @@ def measurements(
     included_type_concepts=None,
     excluded_concept_id=None,
     included_concept_id=None,
+    input_dir: str = "data/history/",
 ) -> pd.DataFrame:
 
     # Read the table
-    df: pd.DataFrame = read_history_table(omop_measure)
+    df = pl.read_parquet(root_folder / input_dir / f"{omop_measure}.parquet")
+    df = df.to_pandas()
 
     # Validate required columns exist
     required_cols = ["person_id", col_analy_name, col_analy_value]
@@ -82,9 +84,10 @@ def measurement_slope(
     included_type_concepts=None,
     excluded_concept_id=None,
     included_concept_id=None,
+    input_dir: str = "data/history/",
 ) -> pd.DataFrame:
     # Read the table
-    df: pl.DataFrame = read_history_table("MEASUREMENT", output_frame="polars")
+    df = pl.read_parquet(root_folder / input_dir / "MEASUREMENT.parquet")
 
     # -- Clean MEASUREMENT --
     # Remove or keep instances of condition_type_concept_id
