@@ -155,7 +155,7 @@ def main(params_file="./params.yaml"):
 # %%
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Generates outcome file from a cohort."
+        description="Generates history omop data from an index_date retrieved from scores"
     )
     parser.add_argument(
         "--parameters_file",

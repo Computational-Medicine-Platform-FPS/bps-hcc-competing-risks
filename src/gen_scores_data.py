@@ -241,7 +241,7 @@ def main(params_file: str = "./params.yaml"):
 
 # %%
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Train using the dataset.")
+    parser = argparse.ArgumentParser(description="Generates the score data")
     parser.add_argument(
         "--parameters_file",
         type=str,
