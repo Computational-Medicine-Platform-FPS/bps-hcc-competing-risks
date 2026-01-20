@@ -1,0 +1,321 @@
+schema: '2.0'
+stages:
+  retrieve_raw_bps_data:
+    cmd: pixi run python src/retrieve_raw_bps_data.py
+    deps:
+    - path: src/retrieve_raw_bps_data.py
+      hash: md5
+      md5: 31dabfc4a5930c0fba11d98f8267169e
+      size: 1397
+    params:
+      params.yaml:
+        general_params.remote_raw_bps_data_folders:
+        - 20250403/
+        - 20250407/
+        - 20250409/
+        - 20250623_Farmacia_calle/
+        - 20250707/
+        - 20250716/
+        general_params.repo_data_folder: ./data/
+    outs:
+    - path: ./data//raw_bps/
+      hash: md5
+      md5: 50c6ef395fed8962d7ec3cd307616068.dir
+      size: 3321381621
+      nfiles: 24
+  retrieve_raw_data:
+    cmd: pixi run python src/retrieve_raw_data.py
+    deps:
+    - path: src/retrieve_raw_data.py
+      hash: md5
+      md5: 5f7d79a546675467b0cbb56866c5bd3b
+      size: 1251
+    params:
+      params.yaml:
+        general_params.remote_raw_data_folders:
+        - omop/20251127/
+        general_params.repo_data_folder: ./data/
+    outs:
+    - path: ./data//raw/
+      hash: md5
+      md5: f016e46fcf638b3a8592e7356559a8e0.dir
+      size: 1142975637
+      nfiles: 14
+  set_population:
+    cmd: pixi run python src/set_population.py
+    deps:
+    - path: ./data//clean/
+      hash: md5
+      md5: cd42cc686d95573ac85472cb1b9d1ce0.dir
+      size: 1032199567
+      nfiles: 15
+    - path: src/cohort_generation/
+      hash: md5
+      md5: b0dcebca05c41d84dde84152c63e6a4a.dir
+      size: 14391
+      nfiles: 7
+    - path: src/set_population.py
+      hash: md5
+      md5: a6ea9bd54e382178756cef50c76b603b
+      size: 13102
+    params:
+      params.yaml:
+        general_params.repo_data_folder: ./data/
+        outcome_generation_params:
+          positive_outcome_params:
+            target_table: CONDITION_OCCURRENCE
+            target_column: condition_concept_id
+            target_concept_ids:
+            - 4001171
+          negative_outcome_params:
+            method: random
+            date_seed: 42
+        set_population_params:
+          start_date: '2019-01-01'
+          end_date: '2023-12-31'
+          static_type_concept_ids:
+          - 32840
+    outs:
+    - path: ./data//population/
+      hash: md5
+      md5: 47343fceaa2e9dd6c3b06eca2b6dc213.dir
+      size: 891737207
+      nfiles: 16
+  set_history:
+    cmd: pixi run python src/set_history.py
+    deps:
+    - path: ./data//population_clean/
+      hash: md5
+      md5: 76b469e360d061dde9c715cc20b95ba1.dir
+      size: 822149305
+      nfiles: 16
+    - path: src/set_history.py
+      hash: md5
+      md5: 65db7f13bf1be642d74b6d7030bc5c6f
+      size: 7051
+    params:
+      params.yaml:
+        general_params.repo_data_folder: ./data/
+        set_history_params:
+          horizon: 180
+          history: 1095
+        set_population_params.static_type_concept_ids:
+        - 32840
+    outs:
+    - path: ./data//history/
+      hash: md5
+      md5: 5816f57a57bca7ddb70221394dcab3a4.dir
+      size: 658340805
+      nfiles: 16
+  featurize:
+    cmd: pixi run python src/featurize.py
+    deps:
+    - path: ./data//history/
+      hash: md5
+      md5: 5816f57a57bca7ddb70221394dcab3a4.dir
+      size: 658340805
+      nfiles: 16
+    - path: src/featurization/
+      hash: md5
+      md5: 573a866f87212edc03a7783c99e03645.dir
+      size: 72344
+      nfiles: 22
+    - path: src/featurize.py
+      hash: md5
+      md5: 4ccd76dda2958acd8d4a085cf948a5da
+      size: 3307
+    params:
+      params.yaml:
+        featurize_params:
+          apply_func:
+          - sociodemo_age_features:
+              output_name: sociodemo_age
+          - sociodemo_cat_features:
+              output_name: sociodemo_cat
+          - count_sliced_icd10cm_source_codes:
+              output_name: chronic_bps
+              n_char: 3
+              included_type_concepts:
+              - 32840
+              prefix: chronic_
+          - count_sliced_icd10cm_source_codes:
+              output_name: condition_count_source_icd10
+              n_char: 3
+              excluded_type_concepts:
+              - 32840
+          - measurements:
+              output_name: measurement
+              omop_measure: MEASUREMENT
+              col_analy_name: measurement_concept_id
+              col_analy_value: value_as_number
+              stats:
+              - mean
+              - median
+              - std
+              - max
+              - min
+              clc_deleted:
+              - '0'
+              included_concept_id:
+              - 3039783
+          - measurement_slope:
+              output_name: measurement_slope
+              included_concept_id:
+              - 3039783
+          - count_active_ingredient:
+              output_name: drug_ingredient_count
+              included_type_concepts:
+              - 32825
+              - 32838
+              max_depth: 5
+          - count_visit_concepts:
+              output_name: visit_count
+          - count_sliced_icd10pcs_source_codes:
+              output_name: procedure_count_source_icd10
+              n_char: 3
+              prefix: proc_
+        general_params.random_state: 42
+        general_params.repo_data_folder: ./data/
+    outs:
+    - path: ./data//features/
+      hash: md5
+      md5: 5671c432eae8b8c6a87a9ca6afa8ea59.dir
+      size: 3179162
+      nfiles: 10
+  train:
+    cmd: pixi run python src/train.py
+    deps:
+    - path: ./data//features/
+      hash: md5
+      md5: 5671c432eae8b8c6a87a9ca6afa8ea59.dir
+      size: 3179162
+      nfiles: 10
+    - path: ./data//history/
+      hash: md5
+      md5: 5816f57a57bca7ddb70221394dcab3a4.dir
+      size: 658340805
+      nfiles: 16
+    - path: src/models/
+      hash: md5
+      md5: a24f69281ec103bfb48dc3b64233c146.dir
+      size: 2426
+      nfiles: 6
+    - path: src/preprocessors/
+      hash: md5
+      md5: f4feadfd66de2aef41811f15569f0d35.dir
+      size: 16596
+      nfiles: 15
+    - path: src/train.py
+      hash: md5
+      md5: aeae772d9e7fad7f23297e27c88a7c65
+      size: 12711
+    params:
+      params.yaml:
+        general_params.random_state: 42
+        general_params.repo_data_folder: ./data/
+        train_params:
+          fpr_target: 0.1
+          n_repeats: 100
+          test_size: 0.2
+          calib_size: 0.2
+          features_to_use:
+            sociodemo_age: sociodemo_age_prep
+            sociodemo_cat: sociodemo_cat_prep
+            chronic_bps: num
+            condition_count_source_icd10: num
+            measurement: num_median
+            measurement_slope: num_median
+            drug_ingredient_count: num_median
+            visit_count: num_median
+            procedure_count_source_icd10: num
+          feature_selection:
+          model:
+            name: ebm
+            params:
+    outs:
+    - path: ./data//train/
+      hash: md5
+      md5: 607802bf473520729a41a16078463edc.dir
+      size: 11075006582
+      nfiles: 8
+  predict:
+    cmd: pixi run python src/predict.py
+    deps:
+    - path: ./data//train/
+      hash: md5
+      md5: 8ac84ce7fb4abd8043c1233214e3ba4f.dir
+      size: 97886009
+      nfiles: 8
+    - path: src/predict.py
+      hash: md5
+      md5: d54c059cad6bd91a15f9b84f3f174661
+      size: 3680
+    params:
+      params.yaml:
+        general_params.random_state: 42
+        general_params.repo_data_folder: ./data/
+        predict_params:
+    outs:
+    - path: ./data//predict
+      hash: md5
+      md5: 50a4387d87738d2bed420279b1bb42ac.dir
+      size: 929195
+      nfiles: 2
+  initial_clean:
+    cmd: pixi run python src/initial_clean.py
+    deps:
+    - path: ./data//raw/
+      hash: md5
+      md5: f016e46fcf638b3a8592e7356559a8e0.dir
+      size: 1142975637
+      nfiles: 14
+    - path: src/initial_clean.py
+      hash: md5
+      md5: 8e6eddbca128517c829927ab62496370
+      size: 13361
+    - path: src/utils/files.py
+      hash: md5
+      md5: c63639b06e457e77ae4fc561b367dcc5
+      size: 5788
+    params:
+      params.yaml:
+        general_params.repo_data_folder: ./data/
+        initial_clean_params:
+          remove_hcc_without_cirrhosis: true
+          remove_without_alpha1: false
+          remove_with_previous_cancer: true
+          remove_less_6month_monitoring: true
+          remove_with_pregnancy: true
+    outs:
+    - path: ./data//clean/
+      hash: md5
+      md5: cd42cc686d95573ac85472cb1b9d1ce0.dir
+      size: 1032199567
+      nfiles: 15
+  clean_population:
+    cmd: pixi run python src/clean_population.py
+    deps:
+    - path: ./data//population/
+      hash: md5
+      md5: 47343fceaa2e9dd6c3b06eca2b6dc213.dir
+      size: 891737207
+      nfiles: 16
+    - path: src/clean_population.py
+      hash: md5
+      md5: 168948474639dd0ec91d30b1913ab2f1
+      size: 8080
+    params:
+      params.yaml:
+        general_params.repo_data_folder: ./data/
+        initial_clean_params:
+          remove_hcc_without_cirrhosis: true
+          remove_without_alpha1: false
+          remove_with_previous_cancer: true
+          remove_less_6month_monitoring: true
+          remove_with_pregnancy: true
+    outs:
+    - path: ./data//population_clean/
+      hash: md5
+      md5: 76b469e360d061dde9c715cc20b95ba1.dir
+      size: 822149305
+      nfiles: 16
