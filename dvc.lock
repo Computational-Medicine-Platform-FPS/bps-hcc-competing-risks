@@ -329,8 +329,8 @@ stages:
       nfiles: 16
     - path: src/gen_scores_data.py
       hash: md5
-      md5: 5537e4f51adc7d38dc48037cb7e6dd93
-      size: 7399
+      md5: 9bfd48bae984419d5b568b837c7b5299
+      size: 7638
     - path: src/scores/
       hash: md5
       md5: 9beea404128f3c0749a82e2dc6e68434.dir
@@ -342,6 +342,6 @@ stages:
     outs:
     - path: ./data//scores/
       hash: md5
-      md5: d25d812c06428297c1278bb1ab1a735c.dir
-      size: 11369197
+      md5: 142d05c82b3f6d25814344aacebe527e.dir
+      size: 11965091
       nfiles: 3
