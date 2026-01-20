@@ -1,0 +1,160 @@
+"""
+This script restricts the data for each patient to a time window preceding their
+respective index_date.
+
+In this case the index_date is defined by a measurement_date from a precomputed
+score. See ./gen_scores_data.py
+"""
+
+# %%
+import argparse
+import os
+import pathlib
+import shutil
+import sys
+
+import pandas as pd
+import polars as pl
+
+from src.utils.files import read_params
+from src.utils.tables import get_date_columns
+from src.utils.TeeOutput import TeeOutput, print_params
+
+
+# %%
+def main(params_file="./params.yaml"):
+
+    # -- Parameters ---------------------------------------------------
+    print("Reading params...", flush=True)
+    params = read_params(params_file)
+    gen_params = params["general_params"]
+    set_history_score_params = params["set_history_score_params"]
+
+    # Some tables have dates, but they should not be restricted
+    ignored_tables = [
+        "PERSON",
+        "PROVIDER",
+        "CONCEPT",
+        "CONCEPT_RELATIONSHIP",
+        "VOCABULARY",
+        "COHORT_DEFINITION",
+        "COHORT",
+        "CDM_SOURCE",
+        "OBSERVATION_PERIOD",
+        "output",
+        "outcome",
+        "LOCATION",
+    ]
+    # Create dirs
+    repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
+    input_dir_omop = repo_data_folder / "population_clean/"
+    input_dir_scores = repo_data_folder / "scores/"
+    output_dir = repo_data_folder / "history_scores/"
+    os.makedirs(output_dir, exist_ok=True)
+
+    # -- Start TeeOutput ----------------------------------------------
+    original_stdout = sys.stdout
+    tee = TeeOutput(output_dir / "output.log")
+    sys.stdout = tee
+
+    # -- Print params info --------------------------------------------
+    print("Parameters used:", flush=True)
+    for pname, pvalue in set_history_score_params.items():
+        print_params(pname, pvalue)
+
+    print("Ignored_tables are:", flush=True)
+    for table in ignored_tables:
+        print(f" {table}")
+
+    # -- load relevant tables -----------------------------------------
+    scores = pl.read_parquet(input_dir_scores / "scores.parquet")
+
+    # Make sure the requested score is present
+    set_score = set_history_score_params["score"]
+    assert set_score in scores.columns, f"{set_score} not computed. Check for typos"
+
+    # -- Retrieve relevant measurement_date --
+    # We are going to use the measurement_date of the chosen score as the
+    # index_date
+    df_index = (
+        scores.select(["person_id", "measurement_date", set_score])
+        .drop_nulls()
+        .drop(set_score)
+        .rename({"measurement_date": "index_date"})
+    )
+    date_to_pick = set_history_score_params.get("date_to_pick", "first")
+    if date_to_pick == "first":
+        df_index = df_index.group_by("person_id").agg(
+            pl.all().sort_by("index_date").first()
+        )
+    elif date_to_pick == "last":
+        df_index = df_index.group_by("person_id").agg(
+            pl.all().sort_by("index_date").last()
+        )
+
+    # -- Restrict to history window -----------------------------------
+    # Iterate over OMOP tables and erase any records outside the validation range
+    print("Processing files...")
+
+    file_list = os.listdir(input_dir_omop)
+    file_list = [f for f in file_list if f.endswith(".parquet")]
+    file_list.remove("outcome.parquet")
+
+    for f in os.listdir(input_dir_omop):
+        table_name = f.split(".")[0]
+
+        # -- Do not process if we should not filter dates on this table
+        if table_name in ignored_tables:
+            shutil.copyfile(
+                input_dir_omop / f,
+                output_dir / f,
+            )
+            continue
+
+        # -- Read the file
+        print(f" Processing {table_name}")
+        df = pl.read_parquet(input_dir_omop / f)
+        df = df.drop("__index_level_0__", strict=False)
+
+        # -- Tranform table so it reflects number of days instead of dates
+        start_date_col, _end_date_col = get_date_columns(df)
+
+        df = df.join(df_index, on="person_id", how="inner").with_columns(
+            days_to_index=(
+                pl.col("index_date") - pl.col(start_date_col)
+            ).dt.total_days()
+        )
+
+        # Removes any info after index_date
+        df = df.filter(pl.col("days_to_index") >= 0)
+
+        # -- Remove columns from df_index to prevent data leaks
+        df_index_cols = df_index.columns
+        df_index_cols.remove("person_id")
+        df = df.drop(df_index_cols)
+
+        # -- Save
+        df.write_parquet(output_dir / f)
+
+    # -- Restore original stdout and close file -----------------------
+    print("Done!")
+    sys.stdout = original_stdout
+    tee.close()
+
+
+# %%
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="Generates outcome file from a cohort."
+    )
+    parser.add_argument(
+        "--parameters_file",
+        type=str,
+        help="Parameters file. See guide.",
+        default="./params.yaml",
+    )
+    args = parser.parse_args()
+
+    args = parser.parse_args()
+    main(args.parameters_file)
+    # %%

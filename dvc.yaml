@@ -97,6 +97,17 @@ stages:
     - general_params.repo_data_folder
     outs:
     - ${general_params.repo_data_folder}/scores/
+  set_history_scores:
+    cmd: pixi run python src/set_history_scores.py
+    deps:
+    - src/set_history_scores.py
+    - ${general_params.repo_data_folder}/population_clean/
+    - ${general_params.repo_data_folder}/scores/
+    params:
+    - general_params.repo_data_folder
+    - set_history_score_params
+    outs:
+    - ${general_params.repo_data_folder}/history_scores/
 
 artifacts:
   best_model:

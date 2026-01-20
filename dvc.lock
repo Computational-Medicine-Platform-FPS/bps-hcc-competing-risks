@@ -345,3 +345,32 @@ stages:
       md5: 142d05c82b3f6d25814344aacebe527e.dir
       size: 11965091
       nfiles: 3
+  set_history_scores:
+    cmd: pixi run python src/set_history_scores.py
+    deps:
+    - path: ./data//population_clean/
+      hash: md5
+      md5: 0361eb7a1849b813b93377629027b2f1.dir
+      size: 780616038
+      nfiles: 16
+    - path: ./data//scores/
+      hash: md5
+      md5: 142d05c82b3f6d25814344aacebe527e.dir
+      size: 11965091
+      nfiles: 3
+    - path: src/set_history_scores.py
+      hash: md5
+      md5: 13c2fc6d6512762846c115bf98ec2698
+      size: 7517
+    params:
+      params.yaml:
+        general_params.repo_data_folder: ./data/
+        set_history_score_params:
+          score: A3B_score
+          date_to_pick: first
+    outs:
+    - path: ./data//history_scores/
+      hash: md5
+      md5: 1b9e37c14e6b6b58e0e6205bc7d2bb3d.dir
+      size: 632930028
+      nfiles: 16

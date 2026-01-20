@@ -121,4 +121,6 @@ train_params:
     params:
 
 # -- Predict params --
-predict_params:
+set_history_score_params:
+  score: A3B_score
+  date_to_pick: first
