@@ -17,6 +17,7 @@ from dvclive import Live
 from joblib import dump
 from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
+from sklearn.feature_selection import SelectKBest, SelectPercentile
 from sklearn.metrics import (
     average_precision_score,
     confusion_matrix,
@@ -104,8 +105,8 @@ def main(params_file: str = "./params.yaml"):
     df = None
     transformers = []
 
-    preprocessors_to_use = train_params["preprocessors_to_use"]
-    for i, (table_file, table_preproc) in enumerate(preprocessors_to_use.items()):
+    features_to_use = train_params["features_to_use"]
+    for i, (table_file, table_preproc) in enumerate(features_to_use.items()):
         if table_file is None:
             raise ValueError("No files to use. Check features_to_use at params.yaml")
         print(f" {i+1} {table_file}", end=" ", flush=True)
@@ -164,6 +165,24 @@ def main(params_file: str = "./params.yaml"):
     # Define preprocessor and pipeline
     preprocessor = ColumnTransformer(transformers=transformers)
 
+    # Apply feature selection, if any
+    if train_params.get("feature_selection", False):
+
+        selector_name = list(train_params["feature_selection"].keys())[0]
+
+        if selector_name == "SelectKBest":
+            selector_params = train_params["feature_selection"][selector_name]
+            final_preprocessor = Pipeline(
+                steps=[("SelectKBest", SelectKBest(**selector_params))]
+            )
+        elif selector_name == "SelectPercentile":
+            selector_params = train_params["feature_selection"][selector_name]
+            final_preprocessor = Pipeline(
+                steps=[("SelectPercentile", SelectPercentile(**selector_params))]
+            )
+    else:
+        final_preprocessor = "passthrough"
+
     # Load model and params
     model = models[train_params["model"]["name"]]
     model_params = train_params["model"].get("params", None)
@@ -174,7 +193,6 @@ def main(params_file: str = "./params.yaml"):
     elif model_params.get("scoring", None):
         model_params["scoring"] = scoring[model_params["scoring"]]
 
-    # %%
     # -- Specific Model adaptations --
     # Adapt random_state to model
     if train_params["model"]["name"] in ["ebm"]:
@@ -184,6 +202,7 @@ def main(params_file: str = "./params.yaml"):
     clf = Pipeline(
         steps=[
             ("preprocessor", preprocessor),
+            ("final_preprocessor", final_preprocessor),
             (
                 "classifier",
                 model(random_state=rng, **model_params),
@@ -292,10 +311,10 @@ def main(params_file: str = "./params.yaml"):
 
     # %%
     # -- Metrics ------------------------------------------------------
-    print("Relevant metrics:")
+    print("Computing relevant metrics...", flush=True)
     for key, value in cv_results.items():
-        value = np.array(value)
         if key.startswith("test"):
+            value = np.array(value)
             print(
                 f" {key:<25}",
                 f"{value.mean():>6.3f}  +/- {value.std():>6.3f}  ",
@@ -333,8 +352,8 @@ def main(params_file: str = "./params.yaml"):
         live.log_image("aucs.png", fig)
         # Log the metrics
         for key, value in cv_results.items():
-            value = np.array(value)
             if key.startswith("test"):
+                value = np.array(value)
                 live.log_metric(f"avg_{key}", value.mean(), plot=False)
 
     # %%

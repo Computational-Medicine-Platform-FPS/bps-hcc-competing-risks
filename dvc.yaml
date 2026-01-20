@@ -103,7 +103,7 @@ artifacts:
   best_model:
     path: data/train/best_model.pkl
     type: model
-metrics:
-- data/train/metrics.json
 plots:
 - data/train/plots/images
+metrics:
+- data/train/metrics.json
