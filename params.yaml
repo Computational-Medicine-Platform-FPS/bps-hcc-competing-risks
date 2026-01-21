@@ -15,7 +15,7 @@ general_params:
 # -- initial_clean params --
 initial_clean_params:
   remove_hcc_without_cirrhosis: true
-  remove_without_alpha1: True
+  remove_without_alpha1: false
   remove_with_previous_cancer: true
   remove_less_6month_monitoring: true
   remove_with_pregnancy: true
@@ -23,7 +23,7 @@ initial_clean_params:
 # -- set_population params --
 set_population_params:
   start_date: '2019-01-01'
-  end_date: '2024-12-31'
+  end_date: '2023-12-31'
   static_type_concept_ids:
   - 32840
 outcome_generation_params:
@@ -38,8 +38,8 @@ outcome_generation_params:
 
 # -- set_history params --
 set_history_params:
-  horizon: 30
-  history: 365
+  horizon: 180
+  history: 1095
 
 # -- Feature generation params --
 featurize_params:
