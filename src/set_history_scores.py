@@ -44,7 +44,6 @@ def main(params_file="./params.yaml"):
         "CDM_SOURCE",
         "OBSERVATION_PERIOD",
         "output",
-        "outcome",
         "LOCATION",
     ]
     # Create dirs
@@ -70,29 +69,39 @@ def main(params_file="./params.yaml"):
 
     # -- load relevant tables -----------------------------------------
     scores = pl.read_parquet(input_dir_scores / "scores.parquet")
+    events = pl.read_parquet(input_dir_scores / "durations_events.parquet")
 
     # Make sure the requested score is present
     set_score = set_history_score_params["score"]
     assert set_score in scores.columns, f"{set_score} not computed. Check for typos"
 
-    # -- Retrieve relevant measurement_date --
+    # -- Rebuild new outcome.parquet --
     # We are going to use the measurement_date of the chosen score as the
     # index_date
-    df_index = (
-        scores.select(["person_id", "measurement_date", set_score])
+    outcome = (
+        (
+            scores.select(["person_id", "measurement_date", set_score])
+            .drop_nulls()
+            .drop(set_score)
+            .rename({"measurement_date": "index_date"})
+        )
+        .join(
+            events.select("person_id", "outcome", "event"), on="person_id", how="left"
+        )
         .drop_nulls()
-        .drop(set_score)
-        .rename({"measurement_date": "index_date"})
     )
+
     date_to_pick = set_history_score_params.get("date_to_pick", "first")
     if date_to_pick == "first":
-        df_index = df_index.group_by("person_id").agg(
+        outcome = outcome.group_by("person_id").agg(
             pl.all().sort_by("index_date").first()
         )
     elif date_to_pick == "last":
-        df_index = df_index.group_by("person_id").agg(
+        outcome = outcome.group_by("person_id").agg(
             pl.all().sort_by("index_date").last()
         )
+    # Save
+    outcome.write_parquet(output_dir / "outcome.parquet")
 
     # -- Restrict to history window -----------------------------------
     # Iterate over OMOP tables and erase any records outside the validation range
@@ -102,7 +111,7 @@ def main(params_file="./params.yaml"):
     file_list = [f for f in file_list if f.endswith(".parquet")]
     file_list.remove("outcome.parquet")
 
-    for f in os.listdir(input_dir_omop):
+    for f in file_list:
         table_name = f.split(".")[0]
 
         # -- Do not process if we should not filter dates on this table
@@ -121,7 +130,7 @@ def main(params_file="./params.yaml"):
         # -- Tranform table so it reflects number of days instead of dates
         start_date_col, _end_date_col = get_date_columns(df)
 
-        df = df.join(df_index, on="person_id", how="inner").with_columns(
+        df = df.join(outcome, on="person_id", how="inner").with_columns(
             days_to_index=(
                 pl.col("index_date") - pl.col(start_date_col)
             ).dt.total_days()
@@ -139,9 +148,9 @@ def main(params_file="./params.yaml"):
         df = df.filter(hist_filter | type_concept_filter)
 
         # -- Remove columns from df_index to prevent data leaks
-        df_index_cols = df_index.columns
-        df_index_cols.remove("person_id")
-        df = df.drop(df_index_cols)
+        outcome_cols = outcome.columns
+        outcome_cols.remove("person_id")
+        df = df.drop(outcome_cols)
 
         # -- Save
         df.write_parquet(output_dir / f)
