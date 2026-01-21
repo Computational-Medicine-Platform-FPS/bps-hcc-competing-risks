@@ -320,14 +320,13 @@ def join_data(outcome, person, toronto_etiology, measurement_fixed):
         )
         .with_columns(
             age_years=(
-                (pl.col("index_date") - pl.col("birth_datetime")).dt.total_days()
+                (pl.col("measurement_date") - pl.col("birth_datetime")).dt.total_days()
                 / 365.25
             )
         )
         .sort(
             [
                 "person_id",
-                "index_date",
                 "measurement_date",
                 "measurement_concept_shortname",
             ]
