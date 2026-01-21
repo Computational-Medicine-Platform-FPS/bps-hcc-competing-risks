@@ -46,8 +46,8 @@ stages:
     deps:
     - path: ./data//clean/
       hash: md5
-      md5: fc31335708849da9a2e3654c6daf9e9e.dir
-      size: 893582216
+      md5: ba9535c48fdccca1a084fefc3cb4f599.dir
+      size: 1032199567
       nfiles: 15
     - path: src/cohort_generation/
       hash: md5
@@ -72,22 +72,22 @@ stages:
             date_seed: 42
         set_population_params:
           start_date: '2019-01-01'
-          end_date: '2024-12-31'
+          end_date: '2023-12-31'
           static_type_concept_ids:
           - 32840
     outs:
     - path: ./data//population/
       hash: md5
-      md5: 31ead153a4e50f3843000da24c602c25.dir
-      size: 841751234
+      md5: 869846672497f795d1415e04031a38ca.dir
+      size: 891737207
       nfiles: 16
   set_history:
     cmd: pixi run python src/set_history.py
     deps:
     - path: ./data//population_clean/
       hash: md5
-      md5: 0361eb7a1849b813b93377629027b2f1.dir
-      size: 780616038
+      md5: 4df7830d3ab53edebfeebafccbe3a9fc.dir
+      size: 822149305
       nfiles: 16
     - path: src/set_history.py
       hash: md5
@@ -97,28 +97,28 @@ stages:
       params.yaml:
         general_params.repo_data_folder: ./data/
         set_history_params:
-          horizon: 30
-          history: 365
+          horizon: 180
+          history: 1095
         set_population_params.static_type_concept_ids:
         - 32840
     outs:
     - path: ./data//history/
       hash: md5
-      md5: d96abec1e9d199951b01c5545c1db24a.dir
-      size: 623222918
+      md5: e3e3ecb12e12766dd749fdce3b4ab4ab.dir
+      size: 658340805
       nfiles: 16
   featurize:
     cmd: pixi run python src/featurize.py
     deps:
     - path: ./data//history/
       hash: md5
-      md5: d96abec1e9d199951b01c5545c1db24a.dir
-      size: 623222918
+      md5: e3e3ecb12e12766dd749fdce3b4ab4ab.dir
+      size: 658340805
       nfiles: 16
     - path: src/featurization/
       hash: md5
-      md5: 1d25432624659a555a3a5d95f33c7840.dir
-      size: 72344
+      md5: f61bb82aac45b5cc9c4094a6855dc642.dir
+      size: 75819
       nfiles: 22
     - path: src/featurize.py
       hash: md5
@@ -179,21 +179,21 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: 80cbab5f8b79365ac75edea1aef879a9.dir
-      size: 2462234
+      md5: c900d72bc5852ed20120ba3a3b69d8c1.dir
+      size: 3180314
       nfiles: 10
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: 5671c432eae8b8c6a87a9ca6afa8ea59.dir
-      size: 3179162
+      md5: 80cbab5f8b79365ac75edea1aef879a9.dir
+      size: 2462234
       nfiles: 10
     - path: ./data//history/
       hash: md5
-      md5: 5816f57a57bca7ddb70221394dcab3a4.dir
-      size: 658340805
+      md5: d96abec1e9d199951b01c5545c1db24a.dir
+      size: 623222918
       nfiles: 16
     - path: src/models/
       hash: md5
@@ -235,8 +235,8 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: 607802bf473520729a41a16078463edc.dir
-      size: 11075006582
+      md5: 9eb9814cedd1c52deb99a77851de69f8.dir
+      size: 15417933803
       nfiles: 8
   predict:
     cmd: pixi run python src/predict.py
@@ -282,23 +282,23 @@ stages:
         general_params.repo_data_folder: ./data/
         initial_clean_params:
           remove_hcc_without_cirrhosis: true
-          remove_without_alpha1: true
+          remove_without_alpha1: false
           remove_with_previous_cancer: true
           remove_less_6month_monitoring: true
           remove_with_pregnancy: true
     outs:
     - path: ./data//clean/
       hash: md5
-      md5: fc31335708849da9a2e3654c6daf9e9e.dir
-      size: 893582216
+      md5: ba9535c48fdccca1a084fefc3cb4f599.dir
+      size: 1032199567
       nfiles: 15
   clean_population:
     cmd: pixi run python src/clean_population.py
     deps:
     - path: ./data//population/
       hash: md5
-      md5: 31ead153a4e50f3843000da24c602c25.dir
-      size: 841751234
+      md5: 869846672497f795d1415e04031a38ca.dir
+      size: 891737207
       nfiles: 16
     - path: src/clean_population.py
       hash: md5
@@ -309,32 +309,32 @@ stages:
         general_params.repo_data_folder: ./data/
         initial_clean_params:
           remove_hcc_without_cirrhosis: true
-          remove_without_alpha1: true
+          remove_without_alpha1: false
           remove_with_previous_cancer: true
           remove_less_6month_monitoring: true
           remove_with_pregnancy: true
     outs:
     - path: ./data//population_clean/
       hash: md5
-      md5: 0361eb7a1849b813b93377629027b2f1.dir
-      size: 780616038
+      md5: 4df7830d3ab53edebfeebafccbe3a9fc.dir
+      size: 822149305
       nfiles: 16
   gen_scores_data:
     cmd: pixi run python src/gen_scores_data.py
     deps:
     - path: ./data//population_clean/
       hash: md5
-      md5: 0361eb7a1849b813b93377629027b2f1.dir
-      size: 780616038
+      md5: 4df7830d3ab53edebfeebafccbe3a9fc.dir
+      size: 822149305
       nfiles: 16
     - path: src/gen_scores_data.py
       hash: md5
-      md5: 3d48791ff995cbf019c8b7aba7ef2cdc
-      size: 7642
+      md5: e8c28d774c82f5f0427753f7ca1ddf4f
+      size: 7811
     - path: src/scores/
       hash: md5
-      md5: 9beea404128f3c0749a82e2dc6e68434.dir
-      size: 41818
+      md5: 570407fc70941b201e48c66ac816c086.dir
+      size: 41777
       nfiles: 10
     params:
       params.yaml:
@@ -342,25 +342,25 @@ stages:
     outs:
     - path: ./data//scores_raw/
       hash: md5
-      md5: 4c35815d6d2b1f7ca884cfab58fb5f3c.dir
-      size: 11959373
+      md5: 361b3983d687b681fd7f4ef3fcf78737.dir
+      size: 13722081
       nfiles: 3
   set_history_scores:
     cmd: pixi run python src/set_history_scores.py
     deps:
     - path: ./data//scores_raw/
       hash: md5
-      md5: 4c35815d6d2b1f7ca884cfab58fb5f3c.dir
-      size: 11959373
+      md5: 361b3983d687b681fd7f4ef3fcf78737.dir
+      size: 13722081
       nfiles: 3
     - path: src/set_history_scores.py
       hash: md5
-      md5: a324bf5c3135d8cc1fae7a2daef17320
-      size: 5643
+      md5: 64fe43cf3a5b85d474e5b31c3825b81a
+      size: 5906
     params:
       params.yaml:
         general_params.repo_data_folder: ./data/
-        set_history_params.history: 365
+        set_history_params.history: 1095
         set_history_score_params:
           score: A3B_score
           date_to_pick: first
@@ -369,21 +369,21 @@ stages:
     outs:
     - path: ./data//scores_history/
       hash: md5
-      md5: 33783b06087e8252a60c4c94296293fb.dir
-      size: 613426542
+      md5: 11553bab543be707a0d349b8a01a5ae2.dir
+      size: 628728051
       nfiles: 16
   featurize_scores:
     cmd: pixi run python src/featurize_scores.py
     deps:
     - path: ./data//scores_history/
       hash: md5
-      md5: 33783b06087e8252a60c4c94296293fb.dir
-      size: 613426542
+      md5: 11553bab543be707a0d349b8a01a5ae2.dir
+      size: 628728051
       nfiles: 16
     - path: src/featurization/
       hash: md5
-      md5: f4dfe36215dda3cb9e50ac83bd637c82.dir
-      size: 75822
+      md5: f61bb82aac45b5cc9c4094a6855dc642.dir
+      size: 75819
       nfiles: 22
     - path: src/featurize_scores.py
       hash: md5
@@ -444,6 +444,6 @@ stages:
     outs:
     - path: ./data//scores_features/
       hash: md5
-      md5: 74c8119fef5444d1eac169b4d6897b8c.dir
-      size: 2402405
+      md5: 3bd98a32378282d6200b60f3703e1edc.dir
+      size: 2711741
       nfiles: 10
