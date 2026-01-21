@@ -71,12 +71,20 @@ def prepare_raw_data(omopdata) -> pl.DataFrame:
     # This prepares the etiology field from condition_occurrence
     toronto_etiology = gen_toronto_etiology(omopdata)
 
-    # Join person, outcome and measurement to have a unique dataframe with everything relevant
-    outcome = omopdata["outcome"]
-    df_raw = join_data(outcome, person, toronto_etiology, measurement_fixed)
+    # Retrive the hcc_date
+    outcome = (
+        omopdata["outcome"]
+        .with_columns(
+            pl.when(pl.col("outcome") == 1)
+            .then(pl.col("index_date"))
+            .otherwise(None)
+            .alias("hcc_date")
+        )
+        .select("person_id", "outcome", "hcc_date")
+    )
 
-    # Rename index_date to hcc_date to be clear
-    df_raw = df_raw.rename({"index_date": "hcc_date"})
+    # Join person, outcome and measurement to have a unique dataframe with everything relevant
+    df_raw = join_data(outcome, person, toronto_etiology, measurement_fixed)
 
     return df_raw
 
