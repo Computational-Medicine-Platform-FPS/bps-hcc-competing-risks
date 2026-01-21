@@ -95,6 +95,20 @@ def compute_LRpos(y_true, y_pred):
     return LRpos
 
 
+def compute_LRneg(y_true, y_pred):
+
+    # Compute and extract values from confusion matrix
+    TN, FP, FN, TP = confusion_matrix(y_true, y_pred).ravel()
+
+    # Calculate LR+, handling edge cases
+    TNR = TN / (TN + FP)
+
+    FNR = FN / (TP + FN)
+    LRneg = FNR / TNR if TNR > 0 else float("inf")
+
+    return LRneg
+
+
 def compute_MCC(y_true, y_pred):
 
     # Compute and extract values from confusion matrix
@@ -111,4 +125,9 @@ def compute_MCC(y_true, y_pred):
     return MCC
 
 
-metrics_dict = {"DOR": compute_DOR, "LR+": compute_LRpos, "MCC": compute_MCC}
+metrics_dict = {
+    "DOR": compute_DOR,
+    "LR+": compute_LRpos,
+    "LR-": compute_LRneg,
+    "MCC": compute_MCC,
+}
