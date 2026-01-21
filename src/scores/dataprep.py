@@ -51,6 +51,8 @@ def load_exp_omopdata(rev: str):
         "data/population_clean/MEASUREMENT.parquet", rev=rev, mode="rb"
     ) as f:
         measurement_raw = pl.read_parquet(f)
+    with dvc.api.open("data/population_clean/outcome.parquet", rev=rev, mode="rb") as f:
+        outcome = pl.read_parquet(f)
 
     return {
         "concept": concept,
@@ -59,6 +61,7 @@ def load_exp_omopdata(rev: str):
         "death": death,
         "condition_raw": condition_raw,
         "measurement_raw": measurement_raw,
+        "outcome": outcome,
     }
 
 
