@@ -180,7 +180,6 @@ def main(params_file: str = "./params.yaml"):
     # %%
     print("Saving data...", flush=True)
     durations.write_parquet(save_dir / "durations_events.parquet")
-    df_scores = df_scores.drop(["outcome", "hcc_date", "death_date"])
     df_scores.to_pandas().to_parquet(save_dir / "scores.parquet")
 
     # %%
