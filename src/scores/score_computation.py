@@ -47,10 +47,9 @@ def pivot_data(df_raw, req_measurements, verbose=0):
         print(" Days with more than 1 entry were aggregated by the mean")
 
     # == Reformat it so we have a wide format
-    # We aggregate by "first", but this should not matter, we should only
-    # have one measurement per day at most This will give us a table with
-    # every measurement for patient, showing when all 'measurement_concept_name'
-    # were done at the same time
+    # We aggregate by "mean", some days have more than 1 measurement.
+    # This will give us a table with every measurement for patient,
+    # showing when all 'measurement_concept_name' were done at the same time
     return df.pivot(
         on="measurement_concept_shortname",
         values="value_as_number",
@@ -276,9 +275,9 @@ def prepare_scores_data(df_raw, verbose=0) -> pl.DataFrame:
 
     if verbose > 0:
         val = df_scores.shape[0]
-        print(f"-> Reamaining days with records: {val:>7}")
+        print(f"-> Remaining days with records:    {val:>7}")
         val = df_scores["person_id"].n_unique()
-        print(f"-> Remaining patients:           {val:>7}")
+        print(f"-> Remaining patients with recods: {val:>7}")
 
     # Compute the scores
     df_scores = calculate_a3b_score(df_scores)

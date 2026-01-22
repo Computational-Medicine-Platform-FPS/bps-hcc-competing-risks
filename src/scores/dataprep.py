@@ -388,14 +388,4 @@ def gen_durations_raw(omopdata, verbose=0) -> pl.DataFrame:
         val = durations_raw["death_date"].count()
         print(f" Patients deceased:          {val:>7}")
 
-    # Remove patients without cirrhosis
-    durations_raw = durations_raw.drop_nulls(subset="cirrhosis_date")
-
-    if verbose > 0:
-        print("Patients without cirrhosis date were removed:")
-        val = durations_raw.shape[0]
-        print(f"-> Remaining measurements:   {val:>7}")
-        val = durations_raw["person_id"].n_unique()
-        print(f"-> Remaining patients:       {val:>7}")
-
     return durations_raw

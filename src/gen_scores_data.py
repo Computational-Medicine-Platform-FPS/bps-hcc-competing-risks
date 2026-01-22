@@ -40,15 +40,10 @@ def load_data(input_dir) -> dict:
     }
 
 
-def compute_durations_events(df_raw, verbose=0) -> pl.DataFrame:
+def compute_durations_events(durations_raw, verbose=0) -> pl.DataFrame:
 
     durations = (
-        df_raw.select(
-            "person_id", "cirrhosis_date", "hcc_date", "death_date", "outcome"
-        )
-        .unique()
-        .drop_nulls(subset=["person_id", "cirrhosis_date"])
-        .with_columns(
+        durations_raw.with_columns(
             # Assign outcome: 1 for HCC, 2 for death, 0 for neither
             pl.when(pl.col("outcome") == 1)
             .then(pl.lit(1))
@@ -72,8 +67,6 @@ def compute_durations_events(df_raw, verbose=0) -> pl.DataFrame:
             .dt.total_days()
             .alias("duration")
         )
-        # Remove ppl with less than 6 months between cirrhosis and hcc
-        .filter(pl.col("duration") >= 180)
         .with_columns((pl.col("duration") / 30).alias("duration (months)"))
         .select(
             "person_id",
@@ -88,10 +81,30 @@ def compute_durations_events(df_raw, verbose=0) -> pl.DataFrame:
         )
     )
 
+    n_initial = durations["person_id"].count()
+    # Keep only ppl with more than 6 months between cirrhosis and hcc
+    filter_less6months = pl.col("duration") >= 180
+    n_6monhts = durations.filter(filter_less6months)["person_id"].n_unique()
+    # Keep only ppl with cirrhosis
+    filter_noncirrhosis = pl.col("cirrhosis_date").is_not_null()
+    n_cirrhosis = durations.filter(filter_noncirrhosis)["person_id"].n_unique()
+
+    durations = durations.filter(filter_less6months | filter_noncirrhosis)
+
     if verbose > 0:
+        print("Patients filtered")
         print(
-            "Patients with less than 6 months between cirrhosis and hcc were removed:"
+            f"- {n_initial-n_cirrhosis:>5}",
+            "patients without cirrhosis date were removed.",
         )
+        print(
+            f"- {n_initial-n_6monhts:>5}",
+            "patients with less than 6 months between cirrhosis and hcc were removed.",
+        )
+        val = durations["person_id"].n_unique()
+        print(f"-> Remaining patients:       {val:>7}")
+
+    if verbose > 0:
         print("Distribution of end dates:")
         remaining = durations["person_id"].n_unique()
         val = durations.filter(pl.col("event") == 1).n_unique()
@@ -100,7 +113,6 @@ def compute_durations_events(df_raw, verbose=0) -> pl.DataFrame:
         print(f" Due to death:               {val:>7} ({val/remaining*100:>4.1f}%)")
         val = durations.filter(pl.col("event") == 0).n_unique()
         print(f" Censored:                   {val:>7} ({val/remaining*100:>4.1f}%)")
-        print(f"-> Remaining patients:       {remaining:>7}")
 
     return durations
 
@@ -142,11 +154,14 @@ def main(params_file: str = "./params.yaml"):
     omopdata = load_data(input_dir)
 
     if verbose_lvl > 0:
-        print(f"{omopdata['person_raw']['person_id'].n_unique()} patients loaded")
+        print(f"{omopdata['person_raw']['person_id'].n_unique()} patients loaded.")
 
     # %%
-    print("Processing scores...", flush=True)
+    print("Processing scores... ", flush=True, end="")
     scores_raw = gen_scores_raw(omopdata)
+    if verbose_lvl > 0:
+        print(f"{scores_raw.shape[0]} raw measurements.")
+
     df_scores = prepare_scores_data(scores_raw, verbose=verbose_lvl)
 
     # %%
