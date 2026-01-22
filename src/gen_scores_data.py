@@ -43,7 +43,7 @@ def load_data(input_dir, verbose=0) -> dict:
     }
 
 
-def compute_durations_events(df_raw) -> pl.DataFrame:
+def compute_durations_events(df_raw, verbose=0) -> pl.DataFrame:
 
     durations = (
         df_raw.select(
@@ -90,6 +90,20 @@ def compute_durations_events(df_raw) -> pl.DataFrame:
             "duration (months)",
         )
     )
+
+    if verbose > 0:
+        print(
+            "Patients with less than 6 months between cirrhosis and hcc were removed:"
+        )
+        print("Distribution of end dates:")
+        remaining = durations["person_id"].n_unique()
+        val = durations.filter(pl.col("event") == 1).n_unique()
+        print(f" Due to hcc:                 {val:>7} ({val/remaining*100:>4.1f}%)")
+        val = durations.filter(pl.col("event") == 2).n_unique()
+        print(f" Due to death:               {val:>7} ({val/remaining*100:>4.1f}%)")
+        val = durations.filter(pl.col("event") == 0).n_unique()
+        print(f" Censored:                   {val:>7} ({val/remaining*100:>4.1f}%)")
+        print(f"-> Remaining patients:       {remaining:>7}")
 
     return durations
 
@@ -140,7 +154,7 @@ def main(params_file: str = "./params.yaml"):
 
     # %%
     print("Processing durations and events...", flush=True)
-    durations = compute_durations_events(df_raw)
+    durations = compute_durations_events(df_raw, verbose=verbose_lvl)
 
     # %%
     print("Saving data...", flush=True)

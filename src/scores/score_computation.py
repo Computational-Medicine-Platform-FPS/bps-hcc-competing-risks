@@ -276,9 +276,9 @@ def prepare_scores_data(df_raw, verbose=0) -> pl.DataFrame:
 
     if verbose > 0:
         val = df_scores.shape[0]
-        print(f"-> Reamaining records:       {val:>7}")
+        print(f"-> Reamaining days with records: {val:>7}")
         val = df_scores["person_id"].n_unique()
-        print(f"-> Remaining patients:       {val:>7}")
+        print(f"-> Remaining patients:           {val:>7}")
 
     # Compute the scores
     df_scores = calculate_a3b_score(df_scores)
