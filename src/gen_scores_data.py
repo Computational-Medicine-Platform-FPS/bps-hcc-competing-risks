@@ -80,44 +80,40 @@ def prepare_scores_data(df_raw) -> pl.DataFrame:
     return df_scores
 
 
-def compute_durations_events(df_raw, cirrhosis_dates) -> pl.DataFrame:
+def compute_durations_events(df_raw) -> pl.DataFrame:
 
     durations = (
-        (
-            cirrhosis_dates.join(
-                df_raw.select(
-                    "person_id", "hcc_date", "death_date", "outcome"
-                ).unique(),
-                on="person_id",
-                how="right",
-            )
-            .with_columns(
-                # Assign outcome: 1 for HCC, 2 for death, 0 for neither
-                pl.when(pl.col("outcome") == 1)
-                .then(pl.lit(1))
-                .when((pl.col("outcome") == 0) & (pl.col("death_date").is_not_null()))
-                .then(pl.lit(2))
-                .otherwise(pl.lit(0))
-                .alias("event")
-            )
-            .with_columns(
-                # Assign end_date based on the new event col
-                pl.when(pl.col("event") == 1)
-                .then(pl.col("hcc_date"))
-                .when(pl.col("event") == 2)
-                .then(pl.col("death_date"))
-                .otherwise(pl.datetime(2023, 12, 31))
-                .alias("end_date")
-            )
-            .with_columns(
-                # Compute the time between cirrhosis diagnosis and hcc_date
-                (pl.col("end_date") - pl.col("cirrhosis_date"))
-                .dt.total_days()
-                .alias("duration")
-            )
-            # Remove ppl with less than 6 months between cirrhosis and hcc
-            .filter(pl.col("duration") >= 180)
+        df_raw.select(
+            "person_id", "cirrhosis_date", "hcc_date", "death_date", "outcome"
         )
+        .unique()
+        .drop_nulls(subset=["person_id", "cirrhosis_date"])
+        .with_columns(
+            # Assign outcome: 1 for HCC, 2 for death, 0 for neither
+            pl.when(pl.col("outcome") == 1)
+            .then(pl.lit(1))
+            .when((pl.col("outcome") == 0) & (pl.col("death_date").is_not_null()))
+            .then(pl.lit(2))
+            .otherwise(pl.lit(0))
+            .alias("event")
+        )
+        .with_columns(
+            # Assign end_date based on the new event col
+            pl.when(pl.col("event") == 1)
+            .then(pl.col("hcc_date"))
+            .when(pl.col("event") == 2)
+            .then(pl.col("death_date"))
+            .otherwise(pl.datetime(2023, 12, 31))
+            .alias("end_date")
+        )
+        .with_columns(
+            # Compute the time between cirrhosis diagnosis and hcc_date
+            (pl.col("end_date") - pl.col("cirrhosis_date"))
+            .dt.total_days()
+            .alias("duration")
+        )
+        # Remove ppl with less than 6 months between cirrhosis and hcc
+        .filter(pl.col("duration") >= 180)
         .with_columns((pl.col("duration") / 30).alias("duration (months)"))
         .select(
             "person_id",
