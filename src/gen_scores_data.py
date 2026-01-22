@@ -163,7 +163,7 @@ def main(params_file: str = "./params.yaml"):
     print("Loading data...", flush=True)
     # This loads all necessary tables in a dictionary
     input_dir = repo_data_folder / "population_clean/"
-    omopdata = load_data(input_dir)
+    omopdata = load_data(input_dir, verbose=verbose_lvl)
 
     # %%
     print("Preparing data...", flush=True)
