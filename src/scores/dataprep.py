@@ -51,6 +51,10 @@ def load_exp_omopdata(rev: str):
         "data/population_clean/MEASUREMENT.parquet", rev=rev, mode="rb"
     ) as f:
         measurement_raw = pl.read_parquet(f)
+    with dvc.api.open(
+        "data/population_clean/PROCEDURE_OCCURRENCE.parquet", rev=rev, mode="rb"
+    ) as f:
+        proc_raw = pl.read_parquet(f)
     with dvc.api.open("data/population_clean/outcome.parquet", rev=rev, mode="rb") as f:
         outcome = pl.read_parquet(f)
 
@@ -60,6 +64,7 @@ def load_exp_omopdata(rev: str):
         "person_raw": person_raw,
         "death": death,
         "condition_raw": condition_raw,
+        "proc_raw": proc_raw,
         "measurement_raw": measurement_raw,
         "outcome": outcome,
     }
@@ -261,7 +266,7 @@ def gen_toronto_etiology(omopdata: dict):
     return toronto_etiology
 
 
-def compute_cirrhosis_dates(omopdata) -> pl.DataFrame:
+def retrieve_cirrhosis_dates(omopdata) -> pl.DataFrame:
 
     # == Compute durations ==
     # First we need to know the durations between the cirrhosis diagnosis and the hcc.
@@ -350,6 +355,24 @@ def gen_scores_raw(omopdata) -> pl.DataFrame:
     return scores_raw
 
 
+def retrieve_transp_dates(omopdata):
+
+    proc = omopdata["proc_raw"]
+
+    # Miramos si está el código de transplante de hígado
+    COD_TRANSPLANTE = [
+        "0FY00Z0",  # Trasplante de hígado, alogénico, abordaje abierto
+        "0FY00Z1",  # Trasplante de hígado, singénico, abordaje abierto
+    ]
+    patients_trasplant = (
+        proc.filter(pl.col("procedure_source_value").is_in(COD_TRANSPLANTE))
+        .select("person_id", "procedure_date")
+        .rename({"procedure_date": "transplant_date"})
+    )
+
+    return patients_trasplant
+
+
 def gen_durations_raw(omopdata, verbose=0) -> pl.DataFrame:
 
     # These prepare each table to be exactly how it should
@@ -367,25 +390,36 @@ def gen_durations_raw(omopdata, verbose=0) -> pl.DataFrame:
         .select("person_id", "outcome", "hcc_date")
     )
 
-    # Retrieve the cirrhosis dates
-    cirrhosis_dates = compute_cirrhosis_dates(omopdata)
+    # Retrieve the cirrhosis and transplant dates
+    cirrhosis_dates = retrieve_cirrhosis_dates(omopdata)
+    transplant_dates = retrieve_transp_dates(omopdata)
 
     durations_raw = (
         person.join(outcome, on="person_id", how="left")
         .join(cirrhosis_dates, on="person_id", how="left")
-        .select("person_id", "cirrhosis_date", "hcc_date", "death_date", "outcome")
+        .join(transplant_dates, on="person_id", how="left")
+        .select(
+            "person_id",
+            "cirrhosis_date",
+            "hcc_date",
+            "death_date",
+            "transplant_date",
+            "outcome",
+        )
         .unique()
     )
 
     # Print verbosity stats
     if verbose > 0:
-        val = durations_raw["person_id"].n_unique()
-        print(f"Initial patients:            {val:>7}")
+        n_initial = durations_raw["person_id"].n_unique()
+        print(f"Initial patients:            {n_initial:>7}")
         val = durations_raw["cirrhosis_date"].count()
-        print(f" Patients with cirrhosis:    {val:>7}")
+        print(f" Patients with cirrhosis:    {val:>7} ({val/n_initial*100:>4.1f}%)")
         val = durations_raw["hcc_date"].count()
-        print(f" Patients with hcc:          {val:>7}")
+        print(f" Patients with hcc:          {val:>7} ({val/n_initial*100:>4.1f}%)")
+        val = durations_raw["transplant_date"].count()
+        print(f" Patients with transplants:  {val:>7} ({val/n_initial*100:>4.1f}%)")
         val = durations_raw["death_date"].count()
-        print(f" Patients deceased:          {val:>7}")
+        print(f" Patients deceased:          {val:>7} ({val/n_initial*100:>4.1f}%)")
 
     return durations_raw

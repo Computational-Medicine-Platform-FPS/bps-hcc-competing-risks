@@ -187,13 +187,13 @@ stages:
     deps:
     - path: ./data//features/
       hash: md5
-      md5: 80cbab5f8b79365ac75edea1aef879a9.dir
-      size: 2462234
+      md5: c900d72bc5852ed20120ba3a3b69d8c1.dir
+      size: 3180314
       nfiles: 10
     - path: ./data//history/
       hash: md5
-      md5: d96abec1e9d199951b01c5545c1db24a.dir
-      size: 623222918
+      md5: e3e3ecb12e12766dd749fdce3b4ab4ab.dir
+      size: 658340805
       nfiles: 16
     - path: src/models/
       hash: md5
@@ -235,8 +235,8 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: 9eb9814cedd1c52deb99a77851de69f8.dir
-      size: 15417933803
+      md5: 4c8c3fa482807643d35623520406ec74.dir
+      size: 11148391782
       nfiles: 8
   predict:
     cmd: pixi run python src/predict.py
@@ -329,12 +329,12 @@ stages:
       nfiles: 16
     - path: src/gen_scores_data.py
       hash: md5
-      md5: 70380bd62d024f3f0b723bca7f678e8c
-      size: 6088
+      md5: 746c04090b1b6a2411d93c8e3921ce14
+      size: 6934
     - path: src/scores/
       hash: md5
-      md5: fc0933b7b9b3d110a5fb211690265e75.dir
-      size: 54170
+      md5: c907a8c5e73375355fa5971bae01a51e.dir
+      size: 57434
       nfiles: 12
     params:
       params.yaml:
@@ -342,16 +342,16 @@ stages:
     outs:
     - path: ./data//scores_raw/
       hash: md5
-      md5: 36701edd1e5764036cd0e51a26361283.dir
-      size: 13721999
+      md5: 76bb60107dedc7b7d90f0e6a0260ddde.dir
+      size: 14193057
       nfiles: 3
   set_history_scores:
     cmd: pixi run python src/set_history_scores.py
     deps:
     - path: ./data//scores_raw/
       hash: md5
-      md5: 36701edd1e5764036cd0e51a26361283.dir
-      size: 13721999
+      md5: 76bb60107dedc7b7d90f0e6a0260ddde.dir
+      size: 14193057
       nfiles: 3
     - path: src/set_history_scores.py
       hash: md5
@@ -369,16 +369,16 @@ stages:
     outs:
     - path: ./data//scores_history/
       hash: md5
-      md5: 4ab09be4ab42dada4c08f72a29b8e481.dir
-      size: 628728418
+      md5: f005f7a0886803bf0afb6cd6dd03140a.dir
+      size: 635902893
       nfiles: 16
   featurize_scores:
     cmd: pixi run python src/featurize_scores.py
     deps:
     - path: ./data//scores_history/
       hash: md5
-      md5: 4ab09be4ab42dada4c08f72a29b8e481.dir
-      size: 628728418
+      md5: f005f7a0886803bf0afb6cd6dd03140a.dir
+      size: 635902893
       nfiles: 16
     - path: src/featurization/
       hash: md5
@@ -444,6 +444,6 @@ stages:
     outs:
     - path: ./data//scores_features/
       hash: md5
-      md5: 45f7be540ee9a3ed1920404094d38632.dir
-      size: 2709178
+      md5: 4008957f6ca275bbb98afecbfa017caf.dir
+      size: 2916236
       nfiles: 10

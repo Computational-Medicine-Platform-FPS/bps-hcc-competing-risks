@@ -26,6 +26,7 @@ def load_data(input_dir) -> dict:
     person_raw = pl.read_parquet(input_dir / "PERSON.parquet")
     death = pl.read_parquet(input_dir / "DEATH.parquet")
     condition_raw = pl.read_parquet(input_dir / "CONDITION_OCCURRENCE.parquet")
+    proc_raw = pl.read_parquet(input_dir / "PROCEDURE_OCCURRENCE.parquet")
     measurement_raw = pl.read_parquet(input_dir / "MEASUREMENT.parquet")
     outcome = pl.read_parquet(input_dir / "outcome.parquet")
 
@@ -35,22 +36,88 @@ def load_data(input_dir) -> dict:
         "person_raw": person_raw,
         "death": death,
         "condition_raw": condition_raw,
+        "proc_raw": proc_raw,
         "measurement_raw": measurement_raw,
         "outcome": outcome,
     }
+
+
+def filter_durations(durations_raw, verbose=0) -> pl.DataFrame:
+
+    durations_filtered = durations_raw
+    n_initial = durations_filtered["person_id"].count()
+    if verbose > 0:
+        print("Patients filtered")
+
+    # == Filtering ==
+    # -- Keep only ppl with cirrhosis
+    filter_cirrhosis = pl.col("cirrhosis_date").is_not_null()
+    n_cirrhosis = durations_filtered.filter(filter_cirrhosis)["person_id"].n_unique()
+    durations_filtered = durations_filtered.filter(filter_cirrhosis)
+    if verbose > 0:
+        print(
+            f"- {n_initial-n_cirrhosis:>5}",
+            "patients without cirrhosis date were removed.",
+        )
+
+    # -- Keep only ppl with more than 6 months between cirrhosis and hcc
+    filter_less6months = pl.col("hcc_date").is_null() | (
+        (pl.col("hcc_date") - pl.col("cirrhosis_date")) >= 180
+    )
+    n_6monhts = durations_raw.filter(filter_less6months)["person_id"].n_unique()
+    durations_filtered = durations_filtered.filter(filter_less6months)
+    if verbose > 0:
+        print(
+            f"- {n_initial-n_6monhts:>5}",
+            "patients with less than 6 months between cirrhosis and hcc were removed.",
+        )
+
+    # -- Keep only ppl with transplants AFTER cirrhosis
+    filter_prevtransplant = pl.col("transplant_date").is_null() | (
+        pl.col("transplant_date") > pl.col("cirrhosis_date")
+    )
+    n_prevtransplant = durations_raw.filter(filter_prevtransplant)[
+        "person_id"
+    ].n_unique()
+    durations_filtered = durations_raw.filter(filter_prevtransplant)
+
+    if verbose > 0:
+        print(
+            f"- {n_initial-n_prevtransplant:>5}",
+            "patients with a transplant.",
+        )
+        val = durations_filtered["person_id"].n_unique()
+        print(f"-> Remaining patients:       {val:>7}")
+
+    return durations_filtered
 
 
 def compute_durations_events(durations_raw, verbose=0) -> pl.DataFrame:
 
     durations = (
         durations_raw.with_columns(
-            # Assign outcome: 1 for HCC, 2 for death, 0 for neither
+            # Assign outcome: 1 for HCC, 2 for death, 3 for transplant, 0 for neither
             pl.when(pl.col("outcome") == 1)
             .then(pl.lit(1))
             .when((pl.col("outcome") == 0) & (pl.col("death_date").is_not_null()))
             .then(pl.lit(2))
+            .when((pl.col("outcome") == 0) & (pl.col("transplant_date").is_not_null()))
+            .then(pl.lit(2))
             .otherwise(pl.lit(0))
             .alias("event")
+        )
+        .with_columns(
+            pl.when(
+                pl.col("event").is_in([2, 3])
+                & (pl.col("death_date") <= pl.col("transplant_date"))
+            )
+            .then(pl.lit(2))
+            .when(
+                pl.col("event").is_in([2, 3])
+                & (pl.col("death_date") > pl.col("transplant_date"))
+            )
+            .then(pl.lit(3))
+            .otherwise(pl.col("event"))
         )
         .with_columns(
             # Assign end_date based on the new event col
@@ -81,29 +148,6 @@ def compute_durations_events(durations_raw, verbose=0) -> pl.DataFrame:
         )
     )
 
-    n_initial = durations["person_id"].count()
-    # Keep only ppl with more than 6 months between cirrhosis and hcc
-    filter_less6months = pl.col("duration") >= 180
-    n_6monhts = durations.filter(filter_less6months)["person_id"].n_unique()
-    # Keep only ppl with cirrhosis
-    filter_noncirrhosis = pl.col("cirrhosis_date").is_not_null()
-    n_cirrhosis = durations.filter(filter_noncirrhosis)["person_id"].n_unique()
-
-    durations = durations.filter(filter_less6months | filter_noncirrhosis)
-
-    if verbose > 0:
-        print("Patients filtered")
-        print(
-            f"- {n_initial-n_cirrhosis:>5}",
-            "patients without cirrhosis date were removed.",
-        )
-        print(
-            f"- {n_initial-n_6monhts:>5}",
-            "patients with less than 6 months between cirrhosis and hcc were removed.",
-        )
-        val = durations["person_id"].n_unique()
-        print(f"-> Remaining patients:       {val:>7}")
-
     if verbose > 0:
         print("Distribution of end dates:")
         remaining = durations["person_id"].n_unique()
@@ -111,6 +155,8 @@ def compute_durations_events(durations_raw, verbose=0) -> pl.DataFrame:
         print(f" Due to hcc:                 {val:>7} ({val/remaining*100:>4.1f}%)")
         val = durations.filter(pl.col("event") == 2).n_unique()
         print(f" Due to death:               {val:>7} ({val/remaining*100:>4.1f}%)")
+        val = durations.filter(pl.col("event") == 3).n_unique()
+        print(f" Due to transplant:          {val:>7} ({val/remaining*100:>4.1f}%)")
         val = durations.filter(pl.col("event") == 0).n_unique()
         print(f" Censored:                   {val:>7} ({val/remaining*100:>4.1f}%)")
 
@@ -167,6 +213,9 @@ def main(params_file: str = "./params.yaml"):
     # %%
     print("Processing durations and events...", flush=True)
     durations_raw = gen_durations_raw(omopdata, verbose=verbose_lvl)
+    # Filtering
+    durations = filter_durations(durations_raw, verbose=verbose_lvl)
+    # Compute durations
     durations = compute_durations_events(durations_raw, verbose=verbose_lvl)
 
     # %%
