@@ -292,7 +292,7 @@ def compute_cirrhosis_dates(omopdata) -> pl.DataFrame:
     return cirrhosis_dates
 
 
-def join_data(measurement_fixed, outcome, person, toronto_etiology, cirrhosis_dates):
+def join_data(measurement_fixed, person, outcome, toronto_etiology, cirrhosis_dates):
     """Join the previously prepared data and computes ages in years
 
     See previous functions:
@@ -310,10 +310,10 @@ def join_data(measurement_fixed, outcome, person, toronto_etiology, cirrhosis_da
     ----------
     measurement_fixed : pl.DataFrame
         dataframe with measurements information for each person_id
-    outcome : pl.DataFrame
-        dataframe with the outcome for each person_id
     person : pl.DataFrame
         dataframe with gender and birth information for each person_id
+    outcome : pl.DataFrame
+        dataframe with the outcome for each person_id
     toronto_etiology : pl.DataFrame
         dataframe with the toronto score etiology field for each person_id
     cirrhosis_dates : pl.DataFrame
@@ -396,6 +396,8 @@ def prepare_raw_data(omopdata) -> pl.DataFrame:
     cirrhosis_dates = compute_cirrhosis_dates(omopdata)
 
     # Join person, outcome and measurement to have a unique dataframe with everything relevant
-    df_raw = join_data(outcome, person, toronto_etiology, cirrhosis_dates)
+    df_raw = join_data(
+        measurement_fixed, person, outcome, toronto_etiology, cirrhosis_dates
+    )
 
     return df_raw
