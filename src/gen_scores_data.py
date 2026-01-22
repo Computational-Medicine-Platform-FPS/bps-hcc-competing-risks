@@ -61,7 +61,7 @@ def filter_durations(durations_raw, verbose=0) -> pl.DataFrame:
         )
 
     # -- Keep only ppl with more than 6 months between cirrhosis and hcc
-    filter_less6months = pl.col("hcc_date").is_null() | (
+    filter_less6months = pl.col("hcc_date").is_not_null() | (
         (pl.col("hcc_date") - pl.col("cirrhosis_date")) >= 180
     )
     n_6monhts = durations_filtered.filter(filter_less6months)["person_id"].n_unique()
@@ -212,9 +212,9 @@ def main(params_file: str = "./params.yaml"):
     print("Processing durations and events...", flush=True)
     durations_raw = gen_durations_raw(omopdata, verbose=verbose_lvl)
     # Filtering
-    durations = filter_durations(durations_raw, verbose=verbose_lvl)
+    durations_filtered = filter_durations(durations_raw, verbose=verbose_lvl)
     # Compute durations
-    durations = compute_durations_events(durations_raw, verbose=verbose_lvl)
+    durations = compute_durations_events(durations_filtered, verbose=verbose_lvl)
 
     # %%
     print("Saving data...", flush=True)
