@@ -407,7 +407,7 @@ def prepare_raw_data(omopdata, verbose=0) -> pl.DataFrame:
         ).unique()
 
         val = df_raw.shape[0]
-        print(f" Total number measurements:  {val:>7}")
+        print(f" Number of measurements:     {val:>7}")
         val = df_raw["person_id"].n_unique()
         print(f" Unique patients:            {val:>7}")
         val = tmp_dates["cirrhosis_date"].count()
@@ -421,7 +421,10 @@ def prepare_raw_data(omopdata, verbose=0) -> pl.DataFrame:
     df_raw = df_raw.drop_nulls(subset="cirrhosis_date")
 
     if verbose > 0:
+        print("Patients without cirrhosis date were removed:")
+        val = df_raw.shape[0]
+        print(f"-> Remaining measurements:  {val:>7}")
         val = df_raw["person_id"].n_unique()
-        print(f" -> Remaining patients:      {val:>7}")
+        print(f"-> Remaining patients:      {val:>7}")
 
     return df_raw

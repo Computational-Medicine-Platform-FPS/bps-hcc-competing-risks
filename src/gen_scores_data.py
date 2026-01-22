@@ -38,7 +38,7 @@ def load_data(input_dir, verbose=0) -> dict:
     outcome = pl.read_parquet(input_dir / "outcome.parquet")
 
     if verbose > 0:
-        print(f" -> {person_raw['person_id'].n_unique()} patients loaded")
+        print(f"-> {person_raw['person_id'].n_unique()} patients loaded")
 
     return {
         "concept": concept,
