@@ -25,9 +25,10 @@ def pivot_data(df_raw, req_measurements):
     ).filter(pl.col("measurement_source_value").is_in(req_measurements))
 
     # == Reformat it so we have a wide format
-    # We aggregate by "first", but this should not matter, we should only have one measurement per day at most
-    # This will give us a table with every measurement for patient, showing when all 'measurement_concept_name' were
-    # done at the same time
+    # We aggregate by "first", but this should not matter, we should only
+    # have one measurement per day at most This will give us a table with
+    # every measurement for patient, showing when all 'measurement_concept_name'
+    # were done at the same time
     return df.pivot(
         on="measurement_concept_shortname",
         values="value_as_number",

@@ -218,7 +218,6 @@ def main(params_file: str = "./params.yaml"):
     sys.stdout = tee
 
     # %%
-    # -- Read data ----------------------------------------------------
     print("Reading data...", flush=True)
     # This loads all necessary tables in a dictionary
     input_dir = repo_data_folder / "population_clean/"
@@ -227,14 +226,15 @@ def main(params_file: str = "./params.yaml"):
     # Prepare data
     df_raw = prepare_raw_data(omopdata)
 
-    # Compute the scores
+    # %%
     print("Processing scores...", flush=True)
     df_scores = prepare_scores_data(df_raw)
 
+    # %%
     print("Processing durations and events...", flush=True)
     durations = compute_durations_events(df_scores, omopdata)
 
-    # Save
+    # %%
     print("Saving data...", flush=True)
     durations.write_parquet(save_dir / "durations_events.parquet")
     df_scores = df_scores.drop(["outcome", "hcc_date", "death_date"])
