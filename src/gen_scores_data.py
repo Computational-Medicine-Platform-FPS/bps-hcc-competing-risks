@@ -180,8 +180,6 @@ def main(params_file: str = "./params.yaml"):
 
     # %%
     print("Params used:", flush=True)
-    for pname, pvalue in params["general_params"].items():
-        print_params(pname, pvalue)
     for pname, pvalue in params["initial_clean_params"].items():
         print_params(pname, pvalue)
     for pname, pvalue in params["set_population_params"].items():
