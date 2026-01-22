@@ -4,8 +4,10 @@ Script with the fomulas in polars for the main scores
 
 import polars as pl
 
+from src.scores.score_A3B import calculate_a3b_score
 
-def pivot_data(df_raw, req_measurements):
+
+def pivot_data(df_raw, req_measurements, verbose=0):
 
     # subset the table
     df = df_raw.select(
@@ -20,6 +22,29 @@ def pivot_data(df_raw, req_measurements):
             "value_as_number",
         ]
     ).filter(pl.col("measurement_source_value").is_in(req_measurements))
+
+    if verbose > 0:
+        print(" Required measurements stats:")
+        stats = (
+            df.group_by(["measurement_source_value", "measurement_concept_shortname"])
+            .len()
+            .sort("len", descending=True)
+        ).rename({"len": "n_total"})
+        duplicate_counts = []
+        for meas in req_measurements:
+            tmp = df.filter(pl.col("measurement_source_value") == meas).select(
+                "person_id", "measurement_date"
+            )
+            n_dup = tmp.filter(tmp.is_duplicated()).n_unique()
+            duplicate_counts.append(
+                {"measurement_source_value": meas, "n_duplicates": n_dup}
+            )
+        # Create a dataframe from duplicate counts and join to stats
+        duplicates_df = pl.DataFrame(duplicate_counts)
+        stats = stats.join(duplicates_df, on="measurement_source_value", how="left")
+
+        print(stats)
+        print(" Days with more than 1 entry were aggregated by the mean")
 
     # == Reformat it so we have a wide format
     # We aggregate by "first", but this should not matter, we should only
@@ -36,7 +61,7 @@ def pivot_data(df_raw, req_measurements):
             "toronto_etiology",
             "measurement_date",
         ],
-        aggregate_function="first",
+        aggregate_function="mean",
     ).sort(["person_id", "measurement_date"])
 
 
@@ -231,3 +256,36 @@ def calculate_toronto_score(df: pl.DataFrame) -> pl.DataFrame:
     ).with_columns(
         toronto_score,
     )
+
+
+def prepare_scores_data(df_raw, verbose=0) -> pl.DataFrame:
+
+    # Define codes used in score computation
+    req_measurements = [
+        "CLC00198",  # Platelets
+        "CLC00504",  # Creatinine
+        "CLC00506",  # Sodium
+        "CLC00522",  # Bilirubin.total
+        "CLC00541",  # Aspartate aminotransferase
+        "CLC00606",  # Albumin
+        "CLC00542",  # Alanine aminotransferase
+        "CLC00813",  # Alpha-1-fetoprotein.tumor marker [Mass/volume] in Serum or Plasma
+    ]
+
+    df_scores = pivot_data(df_raw, req_measurements, verbose=verbose)
+
+    if verbose > 0:
+        val = df_scores.shape[0]
+        print(f"-> Reamaining records:       {val:>7}")
+        val = df_scores["person_id"].n_unique()
+        print(f"-> Remaining patients:       {val:>7}")
+
+    # Compute the scores
+    df_scores = calculate_a3b_score(df_scores)
+    df_scores = calculate_albi_score(df_scores)
+    df_scores = calculate_amap_score(df_scores)
+    df_scores = calculate_apri_score(df_scores)
+    df_scores = calculate_fib4_score(df_scores)
+    df_scores = calculate_toronto_score(df_scores)
+
+    return df_scores

@@ -12,15 +12,7 @@ import pandas as pd
 import polars as pl
 
 from src.scores.dataprep import prepare_raw_data
-from src.scores.score_A3B import calculate_a3b_score
-from src.scores.score_computation import (
-    calculate_albi_score,
-    calculate_amap_score,
-    calculate_apri_score,
-    calculate_fib4_score,
-    calculate_toronto_score,
-    pivot_data,
-)
+from src.scores.score_computation import prepare_scores_data
 from src.utils.files import read_params
 from src.utils.TeeOutput import TeeOutput, print_params
 
@@ -49,33 +41,6 @@ def load_data(input_dir, verbose=0) -> dict:
         "measurement_raw": measurement_raw,
         "outcome": outcome,
     }
-
-
-def prepare_scores_data(df_raw) -> pl.DataFrame:
-
-    # Define codes used in score computation
-    req_measurements = [
-        "CLC00198",  # Platelets
-        "CLC00504",  # Creatinine
-        "CLC00506",  # Sodium
-        "CLC00522",  # Bilirubin.total
-        "CLC00541",  # Aspartate aminotransferase
-        "CLC00606",  # Albumin
-        "CLC00542",  # Alanine aminotransferase
-        "CLC00813",  # Alpha-1-fetoprotein.tumor marker [Mass/volume] in Serum or Plasma
-    ]
-
-    df_scores = pivot_data(df_raw, req_measurements)
-
-    # Compute the scores
-    df_scores = calculate_a3b_score(df_scores)
-    df_scores = calculate_albi_score(df_scores)
-    df_scores = calculate_amap_score(df_scores)
-    df_scores = calculate_apri_score(df_scores)
-    df_scores = calculate_fib4_score(df_scores)
-    df_scores = calculate_toronto_score(df_scores)
-
-    return df_scores
 
 
 def compute_durations_events(df_raw) -> pl.DataFrame:
@@ -171,7 +136,7 @@ def main(params_file: str = "./params.yaml"):
 
     # %%
     print("Processing scores...", flush=True)
-    df_scores = prepare_scores_data(df_raw)
+    df_scores = prepare_scores_data(df_raw, verbose=verbose_lvl)
 
     # %%
     print("Processing durations and events...", flush=True)
