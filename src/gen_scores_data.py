@@ -64,7 +64,7 @@ def filter_durations(durations_raw, verbose=0) -> pl.DataFrame:
     filter_less6months = pl.col("hcc_date").is_null() | (
         (pl.col("hcc_date") - pl.col("cirrhosis_date")) >= 180
     )
-    n_6monhts = durations_raw.filter(filter_less6months)["person_id"].n_unique()
+    n_6monhts = durations_filtered.filter(filter_less6months)["person_id"].n_unique()
     durations_filtered = durations_filtered.filter(filter_less6months)
     if verbose > 0:
         print(
@@ -76,10 +76,10 @@ def filter_durations(durations_raw, verbose=0) -> pl.DataFrame:
     filter_prevtransplant = pl.col("transplant_date").is_null() | (
         pl.col("transplant_date") > pl.col("cirrhosis_date")
     )
-    n_prevtransplant = durations_raw.filter(filter_prevtransplant)[
+    n_prevtransplant = durations_filtered.filter(filter_prevtransplant)[
         "person_id"
     ].n_unique()
-    durations_filtered = durations_raw.filter(filter_prevtransplant)
+    durations_filtered = durations_filtered.filter(filter_prevtransplant)
 
     if verbose > 0:
         print(
