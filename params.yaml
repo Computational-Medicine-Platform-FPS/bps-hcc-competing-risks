@@ -14,6 +14,7 @@ general_params:
 
 # -- initial_clean params --
 initial_clean_params:
+  remove_without_cirrhosis: true
   remove_hcc_without_cirrhosis: true
   remove_without_alpha1: false
   remove_with_previous_cancer: true

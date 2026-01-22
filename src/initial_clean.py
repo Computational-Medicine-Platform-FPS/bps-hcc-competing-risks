@@ -87,6 +87,55 @@ def get_patients_with_hcc_without_cirrhosis():
     return patients_with_hcc_without_cirrhosis, "person_id", "hcc without cirrhosis"
 
 
+def get_patients_without_cirrhosis():
+    """Some patients do not have a record for cirrhosis. These do not
+    fit the criteria of the project so they are removed."""
+
+    # -- Params -------------------------------------------------------
+    codes_cirrhosis = [
+        "K70.30",
+        "K70.31",
+        "K71.7",
+        "K74.0",
+        "K74.00",
+        "K74.01",
+        "K74.02",
+        "K74.1",
+        "K74.2",
+        "K74.3",
+        "K74.4",
+        "K74.5",
+        "K74.60",
+        "K74.69",
+    ]
+
+    # -- Read tables --------------------------------------------------
+    cond: pl.DataFrame = read_raw_table("CONDITION_OCCURRENCE", output_frame="polars")
+
+    # Get patients with HCC who don't have cirrhosis
+    patients_without_cirrhosis = (
+        cond.group_by("person_id")
+        .agg(
+            [
+                pl.col("condition_source_value")
+                .is_in(codes_cirrhosis)
+                .any()
+                .alias("has_cirrhosis"),
+            ]
+        )
+        .filter(~pl.col("has_cirrhosis"))
+        .get_column("person_id")
+        .unique()
+        .to_list()
+    )
+
+    # Return the list of patients that need to be removed because they have
+    # nocirrhosis
+    # Also return the column where these patients codes are
+    # Also return a message to clarify why are they removed during processing
+    return patients_without_cirrhosis, "person_id", "no cirrhosis"
+
+
 def get_patients_without_alpha1_marker():
     """
     The measurement 3039783-OMOP, Alpha-1-fetoprotein.tumor marker [Mass/volume]
@@ -293,6 +342,10 @@ def main(params_file: str = "./params.yaml"):
     codes_to_remove = []
 
     # -- Add here more if clauses to add cleaning functions
+    if clean_params.get("remove_without_cirrhosis", False):
+        print(" - remove patients without cirrhosis")
+        codes_to_remove.append(get_patients_without_cirrhosis())
+
     if clean_params.get("remove_hcc_without_cirrhosis", False):
         print(" - remove patients with hcc but without cirrhosis")
         codes_to_remove.append(get_patients_with_hcc_without_cirrhosis())
