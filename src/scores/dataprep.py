@@ -368,7 +368,7 @@ def join_data(measurement_fixed, person, outcome, toronto_etiology, cirrhosis_da
     )
 
 
-def prepare_raw_data(omopdata) -> pl.DataFrame:
+def prepare_raw_data(omopdata, verbose=0) -> pl.DataFrame:
 
     # These prepare each table to be exactly how it should
     person = prepare_person(omopdata)
@@ -399,5 +399,34 @@ def prepare_raw_data(omopdata) -> pl.DataFrame:
     df_raw = join_data(
         measurement_fixed, person, outcome, toronto_etiology, cirrhosis_dates
     )
+
+    # Make sure every case has an hcc_date
+    assert df_raw["outcome"].count() == df_raw["cirrhosis_date"].count()
+    # Make sure every control does not have an hcc_date
+    assert df_raw["outcome"].null_count() == df_raw["cirrhosis_date"].null_count()
+
+    # Print verbosity stats
+    if verbose > 0:
+        tmp_dates = df_raw.select(
+            "person_id", "cirrhosis_date", "hcc_date", "death_date", "outcome"
+        ).unique()
+
+        val = df_raw.shape[0]
+        print(f" Total number measurements:  {val:>7}")
+        val = df_raw["person_id"].n_unique()
+        print(f" Unique patients:            {val:>7}")
+        val = tmp_dates["cirrhosis_date"].count()
+        print(f" Patients with cirrhosis:    {val:>7}")
+        val = tmp_dates["hcc_date"].count()
+        print(f" Patients with hcc:          {val:>7}")
+        val = tmp_dates["death_date"].count()
+        print(f" Patients deceased:          {val:>7}")
+
+    # Remove patients without cirrhosis
+    df_raw = df_raw.drop_nulls(subset="cirrhosis_date")
+
+    if verbose > 0:
+        val = df_raw["person_id"].n_unique()
+        print(f" -> Remaining patients:      {val:>7}")
 
     return df_raw
