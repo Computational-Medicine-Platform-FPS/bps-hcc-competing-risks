@@ -11,9 +11,6 @@ def pivot_data(df_raw, req_measurements):
     df = df_raw.select(
         [
             "person_id",
-            "outcome",
-            "hcc_date",
-            "death_date",
             "gender_concept_name",
             "age_years",
             "toronto_etiology",
@@ -34,9 +31,6 @@ def pivot_data(df_raw, req_measurements):
         values="value_as_number",
         index=[
             "person_id",
-            "outcome",
-            "hcc_date",
-            "death_date",
             "gender_concept_name",
             "age_years",
             "toronto_etiology",

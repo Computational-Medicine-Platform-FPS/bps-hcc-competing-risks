@@ -261,7 +261,38 @@ def gen_toronto_etiology(omopdata: dict):
     return toronto_etiology
 
 
-def join_data(outcome, person, toronto_etiology, measurement_fixed):
+def compute_cirrhosis_dates(omopdata) -> pl.DataFrame:
+
+    # == Compute durations ==
+    # First we need to know the durations between the cirrhosis diagnosis and the hcc.
+    codes_cirrhosis = [
+        "K70.30",
+        "K70.31",
+        "K71.7",
+        "K74.0",
+        "K74.00",
+        "K74.01",
+        "K74.02",
+        "K74.1",
+        "K74.2",
+        "K74.3",
+        "K74.4",
+        "K74.5",
+        "K74.60",
+        "K74.69",
+    ]
+    cirrhosis_dates = (
+        omopdata["condition_raw"]
+        .filter(pl.col("condition_source_value").is_in(codes_cirrhosis))
+        .select(["person_id", pl.col("condition_start_date").alias("cirrhosis_date")])
+        .group_by("person_id")
+        .agg(pl.col("cirrhosis_date").min())
+    )
+
+    return cirrhosis_dates
+
+
+def join_data(measurement_fixed, outcome, person, toronto_etiology, cirrhosis_dates):
     """Join the previously prepared data and computes ages in years
 
     See previous functions:
@@ -269,21 +300,27 @@ def join_data(outcome, person, toronto_etiology, measurement_fixed):
     - prepare_measurements()
     - fix_measurements()
     - gen_toronto_etiology()
+    - compute_cirrhosis_dates()
 
-    It adds the information from outcome, person and toroto etiology for
-    each records in measurements fixed. This duplicates informations but
+    It adds the information from outcome, person, toroto etiology cirrhosis
+    dates for each records in measurements fixed. This duplicates informations but
     prepares the data to be pivoted.
 
     Parameters
     ----------
+    measurement_fixed : pl.DataFrame
+        dataframe with measurements information for each person_id
     outcome : pl.DataFrame
         dataframe with the outcome for each person_id
     person : pl.DataFrame
         dataframe with gender and birth information for each person_id
     toronto_etiology : pl.DataFrame
         dataframe with the toronto score etiology field for each person_id
-    measurement_fixed : pl.DataFrame
-        dataframe with measurements information for each person_id
+    cirrhosis_dates : pl.DataFrame
+        dataframe with the cirrhosis dates for every patient
+        (!) Even though every patient is here, we make sure to do a left join
+        to avoid introducing patients not present.
+
 
     Returns
     -------
@@ -300,12 +337,6 @@ def join_data(outcome, person, toronto_etiology, measurement_fixed):
                 "measurement_concept_shortname",
                 "value_as_number",
             )
-            # Join with outcome to get the outcome
-            .join(
-                outcome,
-                on="person_id",
-                how="left",
-            )
             # Join with person to get gender and birth
             .join(
                 person.select(
@@ -314,12 +345,12 @@ def join_data(outcome, person, toronto_etiology, measurement_fixed):
                 on="person_id",
                 how="left",
             )
+            # Join with outcome to get the outcome
+            .join(outcome, on="person_id", how="left")
             # Join with toronto etiology for obvius reasons
-            .join(
-                toronto_etiology,
-                on="person_id",
-                how="left",
-            )
+            .join(toronto_etiology, on="person_id", how="left")
+            # Join with toronto etiology for obvius reasons
+            .join(cirrhosis_dates, on="person_id", how="left")
         )
         .with_columns(
             age_years=(
@@ -335,3 +366,36 @@ def join_data(outcome, person, toronto_etiology, measurement_fixed):
             ]
         )
     )
+
+
+def prepare_raw_data(omopdata) -> pl.DataFrame:
+
+    # These prepare each table to be exactly how it should
+    person = prepare_person(omopdata)
+    measurement = prepare_measurement(omopdata)
+
+    # This fixes the units of the measurements we are using
+    measurement_fixed = fix_measurements(measurement)
+
+    # This prepares the etiology field from condition_occurrence
+    toronto_etiology = gen_toronto_etiology(omopdata)
+
+    # Retrive the hcc_date
+    outcome = (
+        omopdata["outcome"]
+        .with_columns(
+            pl.when(pl.col("outcome") == 1)
+            .then(pl.col("index_date"))
+            .otherwise(None)
+            .alias("hcc_date")
+        )
+        .select("person_id", "outcome", "hcc_date")
+    )
+
+    # Retrieve the cirrhosis dates
+    cirrhosis_dates = compute_cirrhosis_dates(omopdata)
+
+    # Join person, outcome and measurement to have a unique dataframe with everything relevant
+    df_raw = join_data(outcome, person, toronto_etiology, cirrhosis_dates)
+
+    return df_raw

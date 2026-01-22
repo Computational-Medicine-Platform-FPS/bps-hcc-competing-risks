@@ -11,13 +11,7 @@ import sys
 import pandas as pd
 import polars as pl
 
-from src.scores.dataprep import (
-    fix_measurements,
-    gen_toronto_etiology,
-    join_data,
-    prepare_measurement,
-    prepare_person,
-)
+from src.scores.dataprep import prepare_raw_data
 from src.scores.score_A3B import calculate_a3b_score
 from src.scores.score_computation import (
     calculate_albi_score,
@@ -59,36 +53,6 @@ def load_data(input_dir) -> dict:
     }
 
 
-def prepare_raw_data(omopdata) -> pl.DataFrame:
-
-    # These prepare each table to be exactly how it should
-    person = prepare_person(omopdata)
-    measurement = prepare_measurement(omopdata)
-
-    # This fixes the units of the measurements we are using
-    measurement_fixed = fix_measurements(measurement)
-
-    # This prepares the etiology field from condition_occurrence
-    toronto_etiology = gen_toronto_etiology(omopdata)
-
-    # Retrive the hcc_date
-    outcome = (
-        omopdata["outcome"]
-        .with_columns(
-            pl.when(pl.col("outcome") == 1)
-            .then(pl.col("index_date"))
-            .otherwise(None)
-            .alias("hcc_date")
-        )
-        .select("person_id", "outcome", "hcc_date")
-    )
-
-    # Join person, outcome and measurement to have a unique dataframe with everything relevant
-    df_raw = join_data(outcome, person, toronto_etiology, measurement_fixed)
-
-    return df_raw
-
-
 def prepare_scores_data(df_raw) -> pl.DataFrame:
 
     # Define codes used in score computation
@@ -116,43 +80,12 @@ def prepare_scores_data(df_raw) -> pl.DataFrame:
     return df_scores
 
 
-def compute_cirrhosis_dates(omopdata) -> pl.DataFrame:
-
-    # == Compute durations ==
-    # First we need to know the durations between the cirrhosis diagnosis and the hcc.
-    codes_cirrhosis = [
-        "K70.30",
-        "K70.31",
-        "K71.7",
-        "K74.0",
-        "K74.00",
-        "K74.01",
-        "K74.02",
-        "K74.1",
-        "K74.2",
-        "K74.3",
-        "K74.4",
-        "K74.5",
-        "K74.60",
-        "K74.69",
-    ]
-    cirrhosis_dates = (
-        omopdata["condition_raw"]
-        .filter(pl.col("condition_source_value").is_in(codes_cirrhosis))
-        .select(["person_id", pl.col("condition_start_date").alias("cirrhosis_date")])
-        .group_by("person_id")
-        .agg(pl.col("cirrhosis_date").min())
-    )
-
-    return cirrhosis_dates
-
-
-def compute_durations_events(df_scores, cirrhosis_dates) -> pl.DataFrame:
+def compute_durations_events(df_raw, cirrhosis_dates) -> pl.DataFrame:
 
     durations = (
         (
             cirrhosis_dates.join(
-                df_scores.select(
+                df_raw.select(
                     "person_id", "hcc_date", "death_date", "outcome"
                 ).unique(),
                 on="person_id",
@@ -237,8 +170,7 @@ def main(params_file: str = "./params.yaml"):
 
     # %%
     print("Processing durations and events...", flush=True)
-    cirrhosis_dates = compute_cirrhosis_dates(omopdata)
-    durations = compute_durations_events(df_scores, cirrhosis_dates)
+    durations = compute_durations_events(df_raw)
 
     # %%
     print("Saving data...", flush=True)
