@@ -11,13 +11,13 @@ import sys
 import pandas as pd
 import polars as pl
 
-from src.scores.dataprep import prepare_raw_data
+from src.scores.dataprep import gen_durations_raw, gen_scores_raw
 from src.scores.score_computation import prepare_scores_data
 from src.utils.files import read_params
 from src.utils.TeeOutput import TeeOutput, print_params
 
 
-def load_data(input_dir, verbose=0) -> dict:
+def load_data(input_dir) -> dict:
     """Loads all relevant data as a dictionary"""
 
     # Load raw data
@@ -28,9 +28,6 @@ def load_data(input_dir, verbose=0) -> dict:
     condition_raw = pl.read_parquet(input_dir / "CONDITION_OCCURRENCE.parquet")
     measurement_raw = pl.read_parquet(input_dir / "MEASUREMENT.parquet")
     outcome = pl.read_parquet(input_dir / "outcome.parquet")
-
-    if verbose > 0:
-        print(f"-> {person_raw['person_id'].n_unique()} patients loaded")
 
     return {
         "concept": concept,
@@ -139,22 +136,23 @@ def main(params_file: str = "./params.yaml"):
     sys.stdout = tee
 
     # %%
-    print("Loading data...", flush=True)
+    print("Loading data... ", flush=True, end="")
     # This loads all necessary tables in a dictionary
     input_dir = repo_data_folder / "population_clean/"
-    omopdata = load_data(input_dir, verbose=verbose_lvl)
+    omopdata = load_data(input_dir)
 
-    # %%
-    print("Preparing data...", flush=True)
-    df_raw = prepare_raw_data(omopdata, verbose=verbose_lvl)
+    if verbose_lvl > 0:
+        print(f"{omopdata['person_raw']['person_id'].n_unique()} patients loaded")
 
     # %%
     print("Processing scores...", flush=True)
-    df_scores = prepare_scores_data(df_raw, verbose=verbose_lvl)
+    scores_raw = gen_scores_raw(omopdata)
+    df_scores = prepare_scores_data(scores_raw, verbose=verbose_lvl)
 
     # %%
     print("Processing durations and events...", flush=True)
-    durations = compute_durations_events(df_raw, verbose=verbose_lvl)
+    durations_raw = gen_durations_raw(omopdata, verbose=verbose_lvl)
+    durations = compute_durations_events(durations_raw, verbose=verbose_lvl)
 
     # %%
     print("Saving data...", flush=True)

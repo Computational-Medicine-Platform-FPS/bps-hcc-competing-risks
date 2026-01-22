@@ -292,71 +292,51 @@ def compute_cirrhosis_dates(omopdata) -> pl.DataFrame:
     return cirrhosis_dates
 
 
-def join_data(measurement_fixed, person, outcome, toronto_etiology, cirrhosis_dates):
-    """Join the previously prepared data and computes ages in years
+def gen_scores_raw(omopdata) -> pl.DataFrame:
 
-    See previous functions:
-    - prepare_person()
-    - prepare_measurements()
-    - fix_measurements()
-    - gen_toronto_etiology()
-    - compute_cirrhosis_dates()
+    # Prepare person
+    person = prepare_person(omopdata)
 
-    It adds the information from outcome, person, toroto etiology cirrhosis
-    dates for each records in measurements fixed. This duplicates informations but
-    prepares the data to be pivoted.
+    # Load measurements and fix units
+    measurement = prepare_measurement(omopdata)
+    measurement_fixed = fix_measurements(measurement)
 
-    Parameters
-    ----------
-    measurement_fixed : pl.DataFrame
-        dataframe with measurements information for each person_id
-    person : pl.DataFrame
-        dataframe with gender and birth information for each person_id
-    outcome : pl.DataFrame
-        dataframe with the outcome for each person_id
-    toronto_etiology : pl.DataFrame
-        dataframe with the toronto score etiology field for each person_id
-    cirrhosis_dates : pl.DataFrame
-        dataframe with the cirrhosis dates for every patient
-        (!) Even though every patient is here, we make sure to do a left join
-        to avoid introducing patients not present.
+    # This prepares the etiology field from condition_occurrence
+    toronto_etiology = gen_toronto_etiology(omopdata)
 
-
-    Returns
-    -------
-    pl.DataFrame
-        Dataframe with all the previous information joined
-    """
-    return (
-        (
-            # start with measurement to have every possible measurement date
-            measurement_fixed.select(
-                "person_id",
-                "measurement_date",
-                "measurement_source_value",
-                "measurement_concept_shortname",
-                "value_as_number",
-            )
-            # Join with person to get gender and birth
-            .join(
-                person.select(
-                    ["person_id", "gender_concept_name", "birth_datetime", "death_date"]
-                ),
-                on="person_id",
-                how="left",
-            )
-            # Join with outcome to get the outcome
-            .join(outcome, on="person_id", how="left")
-            # Join with toronto etiology for obvius reasons
-            .join(toronto_etiology, on="person_id", how="left")
-            # Join with toronto etiology for obvius reasons
-            .join(cirrhosis_dates, on="person_id", how="left")
+    # start with measurement to have every possible measurement date
+    scores_raw = (
+        measurement_fixed.select(
+            "person_id",
+            "measurement_date",
+            "measurement_source_value",
+            "measurement_concept_shortname",
+            "value_as_number",
         )
+        # Join with toronto etiology
+        .join(toronto_etiology, on="person_id", how="left")
+        # Join with person to get gender and birth
+        .join(
+            person.select(["person_id", "gender_concept_name", "birth_datetime"]),
+            on="person_id",
+            how="left",
+        )
+        # Compute age
         .with_columns(
-            age_years=(
+            (
                 (pl.col("measurement_date") - pl.col("birth_datetime")).dt.total_days()
                 / 365.25
-            )
+            ).alias("age_years")
+        )
+        .select(
+            "person_id",
+            "age_years",
+            "gender_concept_name",
+            "toronto_etiology",
+            "measurement_date",
+            "measurement_source_value",
+            "measurement_concept_shortname",
+            "value_as_number",
         )
         .sort(
             [
@@ -367,18 +347,13 @@ def join_data(measurement_fixed, person, outcome, toronto_etiology, cirrhosis_da
         )
     )
 
+    return scores_raw
 
-def prepare_raw_data(omopdata, verbose=0) -> pl.DataFrame:
+
+def gen_durations_raw(omopdata, verbose=0) -> pl.DataFrame:
 
     # These prepare each table to be exactly how it should
     person = prepare_person(omopdata)
-    measurement = prepare_measurement(omopdata)
-
-    # This fixes the units of the measurements we are using
-    measurement_fixed = fix_measurements(measurement)
-
-    # This prepares the etiology field from condition_occurrence
-    toronto_etiology = gen_toronto_etiology(omopdata)
 
     # Retrive the hcc_date
     outcome = (
@@ -395,36 +370,32 @@ def prepare_raw_data(omopdata, verbose=0) -> pl.DataFrame:
     # Retrieve the cirrhosis dates
     cirrhosis_dates = compute_cirrhosis_dates(omopdata)
 
-    # Join person, outcome and measurement to have a unique dataframe with everything relevant
-    df_raw = join_data(
-        measurement_fixed, person, outcome, toronto_etiology, cirrhosis_dates
+    durations_raw = (
+        person.join(outcome, on="person_id", how="left")
+        .join(cirrhosis_dates, on="person_id", how="left")
+        .select("person_id", "cirrhosis_date", "hcc_date", "death_date", "outcome")
+        .unique()
     )
 
     # Print verbosity stats
     if verbose > 0:
-        tmp_dates = df_raw.select(
-            "person_id", "cirrhosis_date", "hcc_date", "death_date", "outcome"
-        ).unique()
-
-        val = df_raw.shape[0]
-        print(f" Number of measurements:     {val:>7}")
-        val = df_raw["person_id"].n_unique()
-        print(f" Unique patients:            {val:>7}")
-        val = tmp_dates["cirrhosis_date"].count()
+        val = durations_raw["person_id"].n_unique()
+        print(f"Initial patients:            {val:>7}")
+        val = durations_raw["cirrhosis_date"].count()
         print(f" Patients with cirrhosis:    {val:>7}")
-        val = tmp_dates["hcc_date"].count()
+        val = durations_raw["hcc_date"].count()
         print(f" Patients with hcc:          {val:>7}")
-        val = tmp_dates["death_date"].count()
+        val = durations_raw["death_date"].count()
         print(f" Patients deceased:          {val:>7}")
 
     # Remove patients without cirrhosis
-    df_raw = df_raw.drop_nulls(subset="cirrhosis_date")
+    durations_raw = durations_raw.drop_nulls(subset="cirrhosis_date")
 
     if verbose > 0:
         print("Patients without cirrhosis date were removed:")
-        val = df_raw.shape[0]
+        val = durations_raw.shape[0]
         print(f"-> Remaining measurements:   {val:>7}")
-        val = df_raw["person_id"].n_unique()
+        val = durations_raw["person_id"].n_unique()
         print(f"-> Remaining patients:       {val:>7}")
 
-    return df_raw
+    return durations_raw
