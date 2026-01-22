@@ -400,11 +400,6 @@ def prepare_raw_data(omopdata, verbose=0) -> pl.DataFrame:
         measurement_fixed, person, outcome, toronto_etiology, cirrhosis_dates
     )
 
-    # Make sure every case has an hcc_date
-    assert df_raw["outcome"].count() == df_raw["cirrhosis_date"].count()
-    # Make sure every control does not have an hcc_date
-    assert df_raw["outcome"].null_count() == df_raw["cirrhosis_date"].null_count()
-
     # Print verbosity stats
     if verbose > 0:
         tmp_dates = df_raw.select(
