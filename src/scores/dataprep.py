@@ -409,12 +409,19 @@ def gen_durations_raw(omopdata, verbose=0) -> pl.DataFrame:
         .unique()
     )
 
+    # Clean patients without cirrhosis
+    n_initial = durations_raw["person_id"].n_unique()
+    print(f"Initial patients:            {n_initial:>7}")
+    val = durations_raw["cirrhosis_date"].count()
+    print(f" Patients with cirrhosis:    {val:>7} ({val/n_initial*100:>4.1f}%)")
+    val = durations_raw["hcc_date"].count()
+
+    durations_raw = durations_raw.filter(pl.col("cirrhosis_date").is_not_null())
+
     # Print verbosity stats
     if verbose > 0:
         n_initial = durations_raw["person_id"].n_unique()
         print(f"Initial patients:            {n_initial:>7}")
-        val = durations_raw["cirrhosis_date"].count()
-        print(f" Patients with cirrhosis:    {val:>7} ({val/n_initial*100:>4.1f}%)")
         val = durations_raw["hcc_date"].count()
         print(f" Patients with hcc:          {val:>7} ({val/n_initial*100:>4.1f}%)")
         val = durations_raw["transplant_date"].count()
