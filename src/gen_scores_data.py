@@ -25,14 +25,9 @@ from src.utils.files import read_params
 from src.utils.TeeOutput import TeeOutput, print_params
 
 
-def load_data(input_dir) -> dict:
-    """Loads all relevantdata as a dictionary
+def load_data(input_dir, verbose=0) -> dict:
+    """Loads all relevant data as a dictionary"""
 
-    Returns
-    -------
-    _type_
-        _description_
-    """
     # Load raw data
     concept = pl.read_parquet(input_dir / "CONCEPT.parquet")
     location = pl.read_parquet(input_dir / "LOCATION.parquet")
@@ -41,6 +36,9 @@ def load_data(input_dir) -> dict:
     condition_raw = pl.read_parquet(input_dir / "CONDITION_OCCURRENCE.parquet")
     measurement_raw = pl.read_parquet(input_dir / "MEASUREMENT.parquet")
     outcome = pl.read_parquet(input_dir / "outcome.parquet")
+
+    if verbose > 0:
+        print(f" -> {person_raw['person_id'].n_unique()} patients loaded")
 
     return {
         "concept": concept,
@@ -139,6 +137,7 @@ def main(params_file: str = "./params.yaml"):
     print("Reading params...", flush=True)
     params = read_params(params_file)
     gen_params = params["general_params"]
+    verbose_lvl = 1
 
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
@@ -161,13 +160,14 @@ def main(params_file: str = "./params.yaml"):
     sys.stdout = tee
 
     # %%
-    print("Reading data...", flush=True)
+    print("Loading data...", flush=True)
     # This loads all necessary tables in a dictionary
     input_dir = repo_data_folder / "population_clean/"
     omopdata = load_data(input_dir)
 
-    # Prepare data
-    df_raw = prepare_raw_data(omopdata)
+    # %%
+    print("Preparing data...", flush=True)
+    df_raw = prepare_raw_data(omopdata, verbose=verbose_lvl)
 
     # %%
     print("Processing scores...", flush=True)
