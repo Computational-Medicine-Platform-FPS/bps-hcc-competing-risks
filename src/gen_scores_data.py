@@ -116,7 +116,7 @@ def prepare_scores_data(df_raw) -> pl.DataFrame:
     return df_scores
 
 
-def compute_durations_events(df_scores, omopdata) -> pl.DataFrame:
+def compute_cirrhosis_dates(omopdata) -> pl.DataFrame:
 
     # == Compute durations ==
     # First we need to know the durations between the cirrhosis diagnosis and the hcc.
@@ -143,6 +143,11 @@ def compute_durations_events(df_scores, omopdata) -> pl.DataFrame:
         .group_by("person_id")
         .agg(pl.col("cirrhosis_date").min())
     )
+
+    return cirrhosis_dates
+
+
+def compute_durations_events(df_scores, cirrhosis_dates) -> pl.DataFrame:
 
     durations = (
         (
@@ -232,7 +237,8 @@ def main(params_file: str = "./params.yaml"):
 
     # %%
     print("Processing durations and events...", flush=True)
-    durations = compute_durations_events(df_scores, omopdata)
+    cirrhosis_dates = compute_cirrhosis_dates(omopdata)
+    durations = compute_durations_events(df_scores, cirrhosis_dates)
 
     # %%
     print("Saving data...", flush=True)
