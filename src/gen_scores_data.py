@@ -42,39 +42,50 @@ def load_data(input_dir) -> dict:
     }
 
 
+def apply_duration_filter(df, filter_cond, filter_msg, verbose=0):
+
+    n_initial = df["person_id"].count()
+    n_tmp = df.filter(filter_cond)["person_id"].n_unique()
+    df = df.filter(filter_cond)
+
+    if verbose > 0:
+        print(f"- {n_initial-n_tmp:>5} {filter_msg} were removed.")
+
+    return df
+
+
 def filter_durations(durations_raw, verbose=0) -> pl.DataFrame:
 
     durations_filtered = durations_raw
     if verbose > 0:
-        print("Patients filtered")
+        print("Patients filtered:")
 
-    # == Filtering ==
-    # -- Keep only ppl with cirrhosis
-    n_initial = durations_filtered["person_id"].count()
-    filter_cirrhosis = pl.col("cirrhosis_date").is_not_null()
-    n_cirrhosis = durations_filtered.filter(filter_cirrhosis)["person_id"].n_unique()
-    durations_filtered = durations_filtered.filter(filter_cirrhosis)
-    if verbose > 0:
-        print(
-            f"- {n_initial-n_cirrhosis:>5}",
-            "patients without cirrhosis date were removed.",
+    # polars filters are defined positive, so define this as
+    # ppl you want to keep.
+    # apply_duration_filter() will report what dropped after the
+    # filtering, not what you kept.
+    # The key is the message that will be printed. It is kind of the
+    # oposite of the rule.
+    filters = {
+        "patients without cirrhosis date": pl.col("cirrhosis_date").is_not_null(),
+        "patients under 18": (
+            (pl.col("cirrhosis_date") - pl.col("birth_datetime")).dt.total_days()
+            / 365.5
+        )
+        >= 18,
+        "patients with a transplant before cirrosis": (
+            pl.col("transplant_date").is_null()
+            | (pl.col("transplant_date") > pl.col("cirrhosis_date"))
+        ),
+    }
+
+    # Filtering
+    for filter_msg, filter_cond in filters.items():
+        durations_filtered = apply_duration_filter(
+            durations_filtered, filter_cond, filter_msg, verbose=verbose
         )
 
-    # -- Keep only ppl with transplants AFTER cirrhosis
-    n_initial = durations_filtered["person_id"].count()
-    filter_prevtransplant = pl.col("transplant_date").is_null() | (
-        pl.col("transplant_date") > pl.col("cirrhosis_date")
-    )
-    n_prevtransplant = durations_filtered.filter(filter_prevtransplant)[
-        "person_id"
-    ].n_unique()
-    durations_filtered = durations_filtered.filter(filter_prevtransplant)
-
     if verbose > 0:
-        print(
-            f"- {n_initial-n_prevtransplant:>5}",
-            "patients with a transplant.",
-        )
         val = durations_filtered["person_id"].n_unique()
         print(f"-> Remaining patients:       {val:>7}")
 
@@ -157,6 +168,10 @@ def compute_durations_events(durations_raw, verbose=0) -> pl.DataFrame:
 def main(params_file: str = "./params.yaml"):
 
     # %%
+
+    params_file: str = "./params.yaml"
+    verbose = 1
+
     # -- Parameters ---------------------------------------------------
     print("Reading params...", flush=True)
     params = read_params(params_file)
