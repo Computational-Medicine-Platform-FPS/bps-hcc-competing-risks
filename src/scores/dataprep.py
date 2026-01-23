@@ -400,6 +400,7 @@ def gen_durations_raw(omopdata, verbose=0) -> pl.DataFrame:
         .join(transplant_dates, on="person_id", how="left")
         .select(
             "person_id",
+            "birth_datetime",
             "cirrhosis_date",
             "hcc_date",
             "death_date",
