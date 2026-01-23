@@ -44,8 +44,6 @@ def main(params_file: str = "./params.yaml"):
 
     # -- Print params info --------------------------------------------
     print("Params used:", flush=True)
-    for pname, pvalue in gen_params.items():
-        print_params(pname, pvalue)
     for pname, pvalue in feat_params.items():
         print_params(pname, pvalue)
 
