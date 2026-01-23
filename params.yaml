@@ -123,5 +123,12 @@ train_params:
 
 # -- Predict params --
 set_history_score_params:
-  score: A3B_score
+  score: ALBI_score
   date_to_pick: first
+
+survival_analysis_params:
+  # estimator: AalenJohansen
+  # estimator: NelsonAalen
+  estimator: AalenJohansen
+  event_col: event
+  max_months: 60
