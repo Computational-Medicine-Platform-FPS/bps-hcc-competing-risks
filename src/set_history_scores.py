@@ -145,10 +145,10 @@ def main(params_file="./params.yaml"):
     )
 
     # Restrict to patients still in outcome
-    restricted_events = events.filter(
+    restricted_events = restricted_events.filter(
         pl.col("person_id").is_in(outcome["person_id"].to_list())
     )
-    restricted_scores = events.filter(
+    restricted_scores = restricted_scores.filter(
         pl.col("person_id").is_in(outcome["person_id"].to_list())
     )
 
