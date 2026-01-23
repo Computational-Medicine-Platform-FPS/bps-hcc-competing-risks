@@ -156,19 +156,15 @@ def compute_durations_events(durations_raw) -> pl.DataFrame:
 def main(params_file: str = "./params.yaml"):
 
     # %%
-
-    params_file: str = "./params.yaml"
-    verbose = 1
-
     # -- Parameters ---------------------------------------------------
     print("Reading params...", flush=True)
     params = read_params(params_file)
     gen_params = params["general_params"]
     verbose_lvl = 1
-    input_dir = repo_data_folder / "population_clean/"
 
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
+    input_dir = repo_data_folder / "population_clean/"
     save_dir = repo_data_folder / "scores_raw/"
     os.makedirs(save_dir, exist_ok=True)
 
@@ -207,7 +203,7 @@ def main(params_file: str = "./params.yaml"):
     # Filtering
     durations_filtered = filter_durations(durations_raw, verbose=verbose_lvl)
     # Compute durations
-    durations = compute_durations_events(durations_filtered, verbose=verbose_lvl)
+    durations = compute_durations_events(durations_filtered)
 
     # %%
     print("Restricting to patients with both events and measurements...")
