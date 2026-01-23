@@ -177,6 +177,7 @@ def main(params_file: str = "./params.yaml"):
     params = read_params(params_file)
     gen_params = params["general_params"]
     verbose_lvl = 1
+    input_dir = repo_data_folder / "population_clean/"
 
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
@@ -199,7 +200,6 @@ def main(params_file: str = "./params.yaml"):
     # %%
     print("Loading data... ", flush=True, end="")
     # This loads all necessary tables in a dictionary
-    input_dir = repo_data_folder / "population_clean/"
     omopdata = load_data(input_dir)
 
     if verbose_lvl > 0:
