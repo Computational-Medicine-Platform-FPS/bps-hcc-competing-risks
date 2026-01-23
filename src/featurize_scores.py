@@ -8,9 +8,9 @@ import os
 import pathlib
 import sys
 
-from featurization.featurization import featurizers
-from utils.files import read_params
-from utils.TeeOutput import TeeOutput, print_params
+from src.featurization.featurization import featurizers
+from src.utils.files import read_params
+from src.utils.TeeOutput import TeeOutput, print_params
 
 
 def main(params_file: str = "./params.yaml"):
