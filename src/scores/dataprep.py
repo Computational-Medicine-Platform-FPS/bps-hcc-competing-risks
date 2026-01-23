@@ -365,9 +365,13 @@ def retrieve_transp_dates(omopdata):
         "0FY00Z1",  # Trasplante de hígado, singénico, abordaje abierto
     ]
     patients_trasplant = (
-        proc.filter(pl.col("procedure_source_value").is_in(COD_TRANSPLANTE))
-        .select("person_id", "procedure_date")
-        .rename({"procedure_date": "transplant_date"})
+        (
+            proc.filter(pl.col("procedure_source_value").is_in(COD_TRANSPLANTE))
+            .select("person_id", "procedure_date")
+            .rename({"procedure_date": "transplant_date"})
+        )
+        .group_by("person_id")
+        .agg(pl.all().sort_by("transplant_date").first())
     )
 
     return patients_trasplant
