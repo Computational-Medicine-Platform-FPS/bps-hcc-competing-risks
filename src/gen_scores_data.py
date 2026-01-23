@@ -64,8 +64,8 @@ def filter_durations(durations_raw, verbose=0) -> pl.DataFrame:
     # ppl you want to keep.
     # apply_duration_filter() will report what dropped after the
     # filtering, not what you kept.
-    # The key is the message that will be printed. It is kind of the
-    # oposite of the rule.
+    # The key of the dict is the message that will be printed.
+    # Be careful since it is kind of the oposite of the rule.
     filters = {
         "patients without cirrhosis date": pl.col("cirrhosis_date").is_not_null(),
         "patients under 18": (
