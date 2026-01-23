@@ -92,7 +92,7 @@ def filter_durations(durations_raw, verbose=0) -> pl.DataFrame:
     return durations_filtered
 
 
-def compute_durations_events(durations_raw, verbose=0) -> pl.DataFrame:
+def compute_durations_events(durations_raw) -> pl.DataFrame:
 
     durations = (
         durations_raw.with_columns(
@@ -148,18 +148,6 @@ def compute_durations_events(durations_raw, verbose=0) -> pl.DataFrame:
             "duration (months)",
         )
     )
-
-    if verbose > 0:
-        print("Distribution of end dates:")
-        remaining = durations["person_id"].n_unique()
-        val = durations.filter(pl.col("event") == 1).n_unique()
-        print(f" Due to hcc:                 {val:>7} ({val/remaining*100:>4.1f}%)")
-        val = durations.filter(pl.col("event") == 2).n_unique()
-        print(f" Due to death:               {val:>7} ({val/remaining*100:>4.1f}%)")
-        val = durations.filter(pl.col("event") == 3).n_unique()
-        print(f" Due to transplant:          {val:>7} ({val/remaining*100:>4.1f}%)")
-        val = durations.filter(pl.col("event") == 0).n_unique()
-        print(f" Censored:                   {val:>7} ({val/remaining*100:>4.1f}%)")
 
     return durations
 
@@ -229,6 +217,18 @@ def main(params_file: str = "./params.yaml"):
     if verbose_lvl > 0:
         print(f"-> {df_scores.shape[0]} remaining records")
         print(f"-> {df_scores['person_id'].n_unique()} unique patients")
+
+    # %%
+    print("Distribution of end dates:")
+    remaining = durations["person_id"].n_unique()
+    val = durations.filter(pl.col("event") == 1).n_unique()
+    print(f" Due to hcc:                 {val:>7} ({val/remaining*100:>4.1f}%)")
+    val = durations.filter(pl.col("event") == 2).n_unique()
+    print(f" Due to death:               {val:>7} ({val/remaining*100:>4.1f}%)")
+    val = durations.filter(pl.col("event") == 3).n_unique()
+    print(f" Due to transplant:          {val:>7} ({val/remaining*100:>4.1f}%)")
+    val = durations.filter(pl.col("event") == 0).n_unique()
+    print(f" Censored:                   {val:>7} ({val/remaining*100:>4.1f}%)")
 
     # %%
     print("Saving data...", flush=True)
