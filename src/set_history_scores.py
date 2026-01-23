@@ -68,6 +68,7 @@ def main(params_file="./params.yaml"):
         print(f" {table}")
 
     # -- load relevant tables -----------------------------------------
+    print("Loading scores and events...", flush=True)
     scores = pl.read_parquet(input_dir_scores / "scores.parquet")
     events = pl.read_parquet(input_dir_scores / "durations_events.parquet")
 
@@ -75,7 +76,8 @@ def main(params_file="./params.yaml"):
     set_score = set_history_score_params["score"]
     assert set_score in scores.columns, f"{set_score} not computed. Check for typos"
 
-    # -- Rebuild new outcome.parquet --
+    # -- Rebuild new outcome.parquet ----------------------------------
+    print("Rebuilding outcomes...", flush=True)
     # We are going to use the measurement_date of the chosen score as the
     # index_date
     outcome = (
@@ -100,7 +102,26 @@ def main(params_file="./params.yaml"):
         outcome = outcome.group_by("person_id").agg(
             pl.all().sort_by("index_date").last()
         )
-    # Save
+
+    # -- Filter hcc patients at index_point (start of the study) ------
+    # If a patient has less than 6 months between the measurement (index_date)
+    # and the hcc_date, he might have it already, so we remove them
+    n_initial = outcome.shape[0]
+    outcome = (
+        outcome.join(events.select("person_id", "hcc_date"), on="person_id", how="left")
+        .filter(
+            pl.col("hcc_date").is_null()
+            | ((pl.col("hcc_date") - pl.col("index_date")).dt.total_days() >= 180)
+        )
+        .drop("hcc_date")
+    )
+    print(
+        f" {n_initial-outcome.shape[0]} patients with less than 6 months",
+        "between mesurement date and hcc date were removed.",
+    )
+
+    # -- Save outcome -------------------------------------------------
+    print(" Rebuilt outcome saved", flush=True)
     outcome.write_parquet(output_dir / "outcome.parquet")
 
     # -- Restrict to history window -----------------------------------
