@@ -268,8 +268,6 @@ def gen_toronto_etiology(omopdata: dict):
 
 def retrieve_cirrhosis_dates(omopdata) -> pl.DataFrame:
 
-    # == Compute durations ==
-    # First we need to know the durations between the cirrhosis diagnosis and the hcc.
     codes_cirrhosis = [
         "K70.30",
         "K70.31",
@@ -377,7 +375,7 @@ def retrieve_transp_dates(omopdata):
     return patients_trasplant
 
 
-def gen_durations_raw(omopdata, verbose=0) -> pl.DataFrame:
+def gen_events_raw(omopdata, verbose=0) -> pl.DataFrame:
 
     # These prepare each table to be exactly how it should
     person = prepare_person(omopdata)
@@ -398,7 +396,7 @@ def gen_durations_raw(omopdata, verbose=0) -> pl.DataFrame:
     cirrhosis_dates = retrieve_cirrhosis_dates(omopdata)
     transplant_dates = retrieve_transp_dates(omopdata)
 
-    durations_raw = (
+    events_raw = (
         person.join(outcome, on="person_id", how="left")
         .join(cirrhosis_dates, on="person_id", how="left")
         .join(transplant_dates, on="person_id", how="left")
@@ -415,23 +413,23 @@ def gen_durations_raw(omopdata, verbose=0) -> pl.DataFrame:
     )
 
     # Clean patients without cirrhosis
-    n_initial = durations_raw["person_id"].n_unique()
+    n_initial = events_raw["person_id"].n_unique()
     print(f"Initial patients:            {n_initial:>7}")
-    val = durations_raw["cirrhosis_date"].count()
+    val = events_raw["cirrhosis_date"].count()
     print(f" Patients with cirrhosis:    {val:>7} ({val/n_initial*100:>4.1f}%)")
-    val = durations_raw["hcc_date"].count()
+    val = events_raw["hcc_date"].count()
 
-    durations_raw = durations_raw.filter(pl.col("cirrhosis_date").is_not_null())
+    events_raw = events_raw.filter(pl.col("cirrhosis_date").is_not_null())
 
     # Print verbosity stats
     if verbose > 0:
-        n_initial = durations_raw["person_id"].n_unique()
+        n_initial = events_raw["person_id"].n_unique()
         print(f"Initial patients:            {n_initial:>7}")
-        val = durations_raw["hcc_date"].count()
+        val = events_raw["hcc_date"].count()
         print(f" Patients with hcc:          {val:>7} ({val/n_initial*100:>4.1f}%)")
-        val = durations_raw["death_date"].count()
+        val = events_raw["death_date"].count()
         print(f" Patients deceased:          {val:>7} ({val/n_initial*100:>4.1f}%)")
-        val = durations_raw["transplant_date"].count()
+        val = events_raw["transplant_date"].count()
         print(f" Patients with transplants:  {val:>7} ({val/n_initial*100:>4.1f}%)")
 
-    return durations_raw
+    return events_raw

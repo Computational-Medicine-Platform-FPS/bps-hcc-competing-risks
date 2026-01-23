@@ -8,10 +8,9 @@ import os
 import pathlib
 import sys
 
-import pandas as pd
 import polars as pl
 
-from src.scores.dataprep import gen_durations_raw, gen_scores_raw
+from src.scores.dataprep import gen_events_raw, gen_scores_raw
 from src.scores.score_computation import prepare_scores_data
 from src.utils.files import read_params
 from src.utils.TeeOutput import TeeOutput, print_params
@@ -54,9 +53,9 @@ def apply_duration_filter(df, filter_cond, filter_msg, verbose=0):
     return df
 
 
-def filter_durations(durations_raw, verbose=0) -> pl.DataFrame:
+def filter_events(events_raw, verbose=0) -> pl.DataFrame:
 
-    durations_filtered = durations_raw
+    events_filtered = events_raw
     if verbose > 0:
         print("Patients filtered:")
 
@@ -81,21 +80,21 @@ def filter_durations(durations_raw, verbose=0) -> pl.DataFrame:
 
     # Filtering
     for filter_msg, filter_cond in filters.items():
-        durations_filtered = apply_duration_filter(
-            durations_filtered, filter_cond, filter_msg, verbose=verbose
+        events_filtered = apply_duration_filter(
+            events_filtered, filter_cond, filter_msg, verbose=verbose
         )
 
     if verbose > 0:
-        val = durations_filtered["person_id"].n_unique()
+        val = events_filtered["person_id"].n_unique()
         print(f"-> Remaining patients:       {val:>7}")
 
-    return durations_filtered
+    return events_filtered
 
 
-def compute_durations_events(durations_raw) -> pl.DataFrame:
+def process_events(events_raw) -> pl.DataFrame:
 
-    durations = (
-        durations_raw.with_columns(
+    events = (
+        events_raw.with_columns(
             # Assign outcome: 1 for HCC, 2 for death, 3 for transplant, 0 for neither
             pl.when(pl.col("outcome") == 1)
             .then(pl.lit(1))
@@ -129,13 +128,6 @@ def compute_durations_events(durations_raw) -> pl.DataFrame:
             .otherwise(pl.datetime(2023, 12, 31))
             .alias("end_date")
         )
-        .with_columns(
-            # Compute the time between cirrhosis diagnosis and hcc_date
-            (pl.col("end_date") - pl.col("cirrhosis_date"))
-            .dt.total_days()
-            .alias("duration")
-        )
-        .with_columns((pl.col("duration") / 30).alias("duration (months)"))
         .select(
             "person_id",
             "cirrhosis_date",
@@ -144,12 +136,10 @@ def compute_durations_events(durations_raw) -> pl.DataFrame:
             "end_date",
             "outcome",
             "event",
-            "duration",
-            "duration (months)",
         )
     )
 
-    return durations
+    return events
 
 
 # %%
@@ -198,37 +188,37 @@ def main(params_file: str = "./params.yaml"):
     df_scores = prepare_scores_data(scores_raw, verbose=verbose_lvl)
 
     # %%
-    print("Processing durations and events...", flush=True)
-    durations_raw = gen_durations_raw(omopdata, verbose=verbose_lvl)
+    print("Processing events...", flush=True)
+    events_raw = gen_events_raw(omopdata, verbose=verbose_lvl)
     # Filtering
-    durations_filtered = filter_durations(durations_raw, verbose=verbose_lvl)
-    # Compute durations
-    durations = compute_durations_events(durations_filtered)
+    events_filtered = filter_events(events_raw, verbose=verbose_lvl)
+    # Compute events
+    events = process_events(events_filtered)
 
     # %%
     print("Restricting to patients with both events and measurements...")
-    final_ppl = set(df_scores["person_id"]).intersection(set(durations["person_id"]))
+    final_ppl = set(df_scores["person_id"]).intersection(set(events["person_id"]))
     df_scores = df_scores.filter(pl.col("person_id").is_in(final_ppl))
-    durations = durations.filter(pl.col("person_id").is_in(final_ppl))
+    events = events.filter(pl.col("person_id").is_in(final_ppl))
     if verbose_lvl > 0:
         print(f"-> {df_scores.shape[0]} remaining records")
         print(f"-> {df_scores['person_id'].n_unique()} unique patients")
 
     # %%
     print("Distribution of end dates:")
-    remaining = durations["person_id"].n_unique()
-    val = durations.filter(pl.col("event") == 1).n_unique()
+    remaining = events["person_id"].n_unique()
+    val = events.filter(pl.col("event") == 1).n_unique()
     print(f" Due to hcc:                 {val:>7} ({val/remaining*100:>4.1f}%)")
-    val = durations.filter(pl.col("event") == 2).n_unique()
+    val = events.filter(pl.col("event") == 2).n_unique()
     print(f" Due to death:               {val:>7} ({val/remaining*100:>4.1f}%)")
-    val = durations.filter(pl.col("event") == 3).n_unique()
+    val = events.filter(pl.col("event") == 3).n_unique()
     print(f" Due to transplant:          {val:>7} ({val/remaining*100:>4.1f}%)")
-    val = durations.filter(pl.col("event") == 0).n_unique()
+    val = events.filter(pl.col("event") == 0).n_unique()
     print(f" Censored:                   {val:>7} ({val/remaining*100:>4.1f}%)")
 
     # %%
     print("Saving data...", flush=True)
-    durations.write_parquet(save_dir / "durations_events.parquet")
+    events.write_parquet(save_dir / "events.parquet")
     df_scores.to_pandas().to_parquet(save_dir / "scores.parquet")
     # |-> Polars parquet gave issues when loading scores.parquet
 
