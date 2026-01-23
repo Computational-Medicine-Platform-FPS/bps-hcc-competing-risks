@@ -287,7 +287,7 @@ def retrieve_cirrhosis_dates(omopdata) -> pl.DataFrame:
         "K74.69",
     ]
     cirrhosis_dates = (
-        omopdata["condition_raw"]
+        pl.read_parquet("data/raw/CONDITION_OCCURRENCE.parquet")
         .filter(pl.col("condition_source_value").is_in(codes_cirrhosis))
         .select(["person_id", pl.col("condition_start_date").alias("cirrhosis_date")])
         .group_by("person_id")
