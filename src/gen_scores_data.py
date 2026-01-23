@@ -222,6 +222,15 @@ def main(params_file: str = "./params.yaml"):
     durations = compute_durations_events(durations_filtered, verbose=verbose_lvl)
 
     # %%
+    print("Restricting to patients with both events and measurements...")
+    final_ppl = set(df_scores["person_id"]).intersection(set(durations["person_id"]))
+    df_scores = df_scores.filter(pl.col("person_id").is_in(final_ppl))
+    durations = durations.filter(pl.col("person_id").is_in(final_ppl))
+    if verbose_lvl > 0:
+        print(f"-> {df_scores.shape[0]} remaining records")
+        print(f"-> {df_scores['person_id'].n_unique()} unique patients")
+
+    # %%
     print("Saving data...", flush=True)
     durations.write_parquet(save_dir / "durations_events.parquet")
     df_scores.to_pandas().to_parquet(save_dir / "scores.parquet")
