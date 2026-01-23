@@ -429,9 +429,9 @@ def gen_durations_raw(omopdata, verbose=0) -> pl.DataFrame:
         print(f"Initial patients:            {n_initial:>7}")
         val = durations_raw["hcc_date"].count()
         print(f" Patients with hcc:          {val:>7} ({val/n_initial*100:>4.1f}%)")
-        val = durations_raw["transplant_date"].count()
-        print(f" Patients with transplants:  {val:>7} ({val/n_initial*100:>4.1f}%)")
         val = durations_raw["death_date"].count()
         print(f" Patients deceased:          {val:>7} ({val/n_initial*100:>4.1f}%)")
+        val = durations_raw["transplant_date"].count()
+        print(f" Patients with transplants:  {val:>7} ({val/n_initial*100:>4.1f}%)")
 
     return durations_raw
