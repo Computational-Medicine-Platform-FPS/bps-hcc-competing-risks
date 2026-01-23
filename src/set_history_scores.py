@@ -13,7 +13,6 @@ import pathlib
 import shutil
 import sys
 
-import pandas as pd
 import polars as pl
 
 from src.utils.files import read_params
@@ -24,6 +23,7 @@ from src.utils.TeeOutput import TeeOutput, print_params
 # %%
 def main(params_file="./params.yaml"):
 
+    # %%
     # -- Parameters ---------------------------------------------------
     print("Reading params...", flush=True)
     params = read_params(params_file)
@@ -53,11 +53,13 @@ def main(params_file="./params.yaml"):
     output_dir = repo_data_folder / "scores_history/"
     os.makedirs(output_dir, exist_ok=True)
 
+    # %%
     # -- Start TeeOutput ----------------------------------------------
     original_stdout = sys.stdout
     tee = TeeOutput(output_dir / "output.log")
     sys.stdout = tee
 
+    # %%
     # -- Print params info --------------------------------------------
     print("Parameters used:", flush=True)
     for pname, pvalue in set_history_score_params.items():
@@ -67,63 +69,103 @@ def main(params_file="./params.yaml"):
     for table in ignored_tables:
         print(f" {table}")
 
+    # %%
     # -- load relevant tables -----------------------------------------
     print("Loading scores and events...", flush=True)
     scores = pl.read_parquet(input_dir_scores / "scores.parquet")
-    events = pl.read_parquet(input_dir_scores / "durations_events.parquet")
+    events = pl.read_parquet(input_dir_scores / "events.parquet")
 
     # Make sure the requested score is present
     set_score = set_history_score_params["score"]
     assert set_score in scores.columns, f"{set_score} not computed. Check for typos"
 
-    # -- Rebuild new outcome.parquet ----------------------------------
-    print("Rebuilding outcomes...", flush=True)
-    # We are going to use the measurement_date of the chosen score as the
-    # index_date
-    outcome = (
-        (
-            scores.select(["person_id", "measurement_date", set_score])
-            .drop_nulls()
-            .drop(set_score)
-            .rename({"measurement_date": "index_date"})
-        )
-        .join(
-            events.select("person_id", "outcome", "event"), on="person_id", how="left"
-        )
+    # %%
+    print(f"Limiting to {set_history_score_params['score']} records...", flush=True)
+    n_initial = events.shape[0]
+    print(f" {n_initial:>6} initial patients loaded")
+
+    # Restrict scores to only ppl with records
+    restricted_scores = (
+        scores.select(["person_id", "measurement_date", set_score])
         .drop_nulls()
+        .rename({"measurement_date": "index_date"})
     )
 
     date_to_pick = set_history_score_params.get("date_to_pick", "first")
     if date_to_pick == "first":
-        outcome = outcome.group_by("person_id").agg(
+        restricted_scores = restricted_scores.group_by("person_id").agg(
             pl.all().sort_by("index_date").first()
         )
     elif date_to_pick == "last":
-        outcome = outcome.group_by("person_id").agg(
+        restricted_scores = restricted_scores.group_by("person_id").agg(
             pl.all().sort_by("index_date").last()
         )
 
+    # Restrict events to patients with score records
+    restricted_events = events.filter(
+        pl.col("person_id").is_in(restricted_scores["person_id"].to_list())
+    )
+
+    print(
+        f" {n_initial-restricted_events.shape[0]:>6} patients without a",
+        f"{set_history_score_params['score']} record were removed",
+    )
+
+    # %%
+    # -- Rebuild new outcome.parquet ----------------------------------
+
+    # We are going to use the measurement_date of the chosen score as the
+    # index_date
+    outcome = (
+        restricted_scores.drop(set_score)
+        .join(
+            events.select("person_id", "outcome", "event", "end_date"),
+            on="person_id",
+            how="left",
+        )
+        .drop_nulls()
+    )
+
+    # %%
     # -- Filter hcc patients at index_point (start of the study) ------
     # If a patient has less than 6 months between the measurement (index_date)
     # and the hcc_date, he might have it already, so we remove them
-    n_initial = outcome.shape[0]
+    n_initial = restricted_events.shape[0]
     outcome = (
-        outcome.join(events.select("person_id", "hcc_date"), on="person_id", how="left")
+        outcome.join(
+            restricted_events.select("person_id", "hcc_date"),
+            on="person_id",
+            how="left",
+        )
         .filter(
             pl.col("hcc_date").is_null()
             | ((pl.col("hcc_date") - pl.col("index_date")).dt.total_days() >= 180)
         )
         .drop("hcc_date")
     )
-    print(
-        f" {n_initial-outcome.shape[0]} patients with less than 6 months",
-        "between mesurement date and hcc date were removed.",
+
+    # Restrict to patients still in outcome
+    restricted_events = events.filter(
+        pl.col("person_id").is_in(outcome["person_id"].to_list())
+    )
+    restricted_scores = events.filter(
+        pl.col("person_id").is_in(outcome["person_id"].to_list())
     )
 
-    # -- Save outcome -------------------------------------------------
-    print(" Rebuilt outcome saved", flush=True)
+    print(
+        f" {n_initial-restricted_events.shape[0]:>6} patients with less than 6 months",
+        f"between {set_history_score_params['score']} date and hcc date were removed.",
+    )
+
+    # %%
+    # -- Save -------------------------------------------------
+    restricted_events.write_parquet(output_dir / "events.parquet")
+    restricted_scores.write_parquet(output_dir / "scores.parquet")
     outcome.write_parquet(output_dir / "outcome.parquet")
 
+    print(f" {restricted_events.shape[0]:>6} patients remaining.", flush=True)
+
+    # %%
     # -- Restrict to history window -----------------------------------
     # Iterate over OMOP tables and erase any records outside the validation range
     print("Processing files...")
@@ -176,6 +218,7 @@ def main(params_file="./params.yaml"):
         # -- Save
         df.write_parquet(output_dir / f)
 
+    # %%
     # -- Restore original stdout and close file -----------------------
     print("Done!")
     sys.stdout = original_stdout
