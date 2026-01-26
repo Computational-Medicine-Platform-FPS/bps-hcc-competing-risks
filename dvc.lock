@@ -357,8 +357,8 @@ stages:
       nfiles: 8
     - path: src/set_history_scores.py
       hash: md5
-      md5: 69748c8f928cebcec2cfd33fb75c3bd7
-      size: 5239
+      md5: 427409d434504db8707116f7585fb49e
+      size: 5241
     params:
       params.yaml:
         general_params.repo_data_folder: ./data/
@@ -450,21 +450,19 @@ stages:
   compute_survival:
     cmd: pixi run python src/compute_survival.py
     deps:
-    - path: ./data//scores_history/
+    - path: ./data//scores_restricted/
       hash: md5
-      md5: 03267e0c400391d99a881a6d4716f8be.dir
-      size: 617792738
-      nfiles: 18
+      md5: ba3a3ad603751711d2afe56fbe64ef98.dir
+      size: 1985251
+      nfiles: 8
     - path: src/compute_survival.py
       hash: md5
-      md5: 411685de0010ac32323dde4f4928b125
-      size: 10620
+      md5: ff4d2b72da5874caf770fd76c372e97f
+      size: 10817
     params:
       params.yaml:
         general_params.repo_data_folder: ./data/
         survival_analysis_params:
-          estimator: AalenJohansen
-          event_col: event
           max_months: 60
       params_segmentation.yaml:
         score_segmentation:
@@ -526,9 +524,9 @@ stages:
     outs:
     - path: ./data//survival_analysis/
       hash: md5
-      md5: 8fb9cc81b27ce7df8adbbe2cf015759b.dir
-      size: 1021738
-      nfiles: 4
+      md5: aabf488bd1ea6d9bbc0ca97832a28c41.dir
+      size: 7087325
+      nfiles: 29
   gen_restricted_scores:
     cmd: pixi run python src/gen_restricted_scores.py
     deps:

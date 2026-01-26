@@ -129,8 +129,4 @@ set_history_score_params:
   score: ALBI_score
 
 survival_analysis_params:
-  # estimator: AalenJohansen
-  # estimator: NelsonAalen
-  estimator: AalenJohansen
-  event_col: event
   max_months: 60

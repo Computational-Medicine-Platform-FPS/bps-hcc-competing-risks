@@ -7,6 +7,7 @@ import argparse
 import os
 import pathlib
 import sys
+import warnings
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -51,15 +52,10 @@ def set_segmentation(scores, score_segmentation):
     return scores
 
 
-def process_survival_data(data_survival, events):
+def process_survival_data(data_survival):
     # Select the subset of data
     return (
-        data_survival.join(
-            events,
-            on="person_id",
-            how="left",
-        )
-        .with_columns(
+        data_survival.with_columns(
             (pl.col("end_date") - pl.col("index_date"))
             .dt.total_days()
             .alias("time_to_end_date")
@@ -265,14 +261,12 @@ def main(
 
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
-    input_dir = repo_data_folder / "scores_history/"
+    input_dir = repo_data_folder / "scores_restricted/"
     output_dir = repo_data_folder / "survival_analysis/"
     os.makedirs(output_dir, exist_ok=True)
 
     # %%
     print("Params used:", flush=True)
-    for pname, pvalue in params["set_history_score_params"].items():
-        print_params(pname, pvalue)
     for pname, pvalue in surv_params.items():
         print_params(pname, pvalue)
     for pname, pvalue in segmentation_params.items():
@@ -285,40 +279,51 @@ def main(
     sys.stdout = tee
 
     # %%
-    print("Loading data... ", flush=True, end="")
-    scores = pl.read_parquet(input_dir / "scores.parquet")
-    events = pl.read_parquet(input_dir / "events.parquet")
+    # -- load relevant tables -----------------------------------------
+    for set_score in segmentation_params["score_segmentation"]:
+        print(f"Loading {set_score} data", flush=True)
+        score_df = pl.read_parquet(input_dir / f"restricted_{set_score}.parquet")
 
-    # %%
-    print("Setting segmentation... ", flush=True)
-    score = params["set_history_score_params"]["score"]
-    segmentation = segmentation_params["score_segmentation"]
-    score_segmentation = {
-        key: value for key, value in segmentation.items() if key == score
-    }
-    data_survival = set_segmentation(scores, score_segmentation)
+        # %%
+        print(" Setting segmentation... ", flush=True)
+        segmentation = segmentation_params["score_segmentation"]
+        score_segmentation = {
+            key: value for key, value in segmentation.items() if key == set_score
+        }
+        data_survival = set_segmentation(score_df, score_segmentation)
 
-    data_survival = process_survival_data(data_survival, events)
+        data_survival = process_survival_data(data_survival)
 
-    # %%
-    print("Fitting the estimators... ", flush=True)
+        # %%
+        print(" Fitting the estimators... ", flush=True)
 
-    print(" Kaplan Meier... ", flush=True, end="")
-    fig = fit_Kaplan_Meier(data_survival, score_segmentation, surv_params["max_months"])
-    fig.savefig(output_dir / f"Kaplan_Meier_{score}.png", dpi=300)
-    print("Done!")
+        print("  Kaplan Meier... ", flush=True, end="")
+        fig = fit_Kaplan_Meier(
+            data_survival, score_segmentation, surv_params["max_months"]
+        )
+        fig.savefig(output_dir / f"Kaplan_Meier_{set_score}.png", dpi=300)
+        fig.savefig(output_dir / f"Kaplan_Meier_{set_score}.pdf", dpi=300)
+        print("Done!")
 
-    print(" Nelson Aalen... ", flush=True, end="")
-    fig = fit_Nelson_Aalen(data_survival, score_segmentation, surv_params["max_months"])
-    fig.savefig(output_dir / f"Nelson_Aalen_{score}.png", dpi=300)
-    print("Done!")
+        print("  Nelson Aalen... ", flush=True, end="")
+        fig = fit_Nelson_Aalen(
+            data_survival, score_segmentation, surv_params["max_months"]
+        )
+        fig.savefig(output_dir / f"Nelson_Aalen_{set_score}.png", dpi=300)
+        fig.savefig(output_dir / f"Nelson_Aalen_{set_score}.pdf", dpi=300)
+        print("Done!")
 
-    print(" Aalen Johansen... ", flush=True)
-    fig = fit_Aalen_Johansen(
-        data_survival, score_segmentation, surv_params["max_months"]
-    )
-    fig.savefig(output_dir / f"Aalen_Johansen_{score}.png", dpi=300)
-    print("Done!")
+        print("  Aalen Johansen... ", flush=True)
+        with warnings.catch_warnings():
+            warnings.filterwarnings(
+                "once", message=".*Tied event times were detected.*"
+            )
+            fig = fit_Aalen_Johansen(
+                data_survival, score_segmentation, surv_params["max_months"]
+            )
+        fig.savefig(output_dir / f"Aalen_Johansen_{set_score}.png", dpi=300)
+        fig.savefig(output_dir / f"Aalen_Johansen_{set_score}.pdf", dpi=300)
+        print("Done!")
 
     # %%
     # -- Restore original stdout and close file -----------------------
