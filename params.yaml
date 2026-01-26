@@ -40,7 +40,7 @@ outcome_generation_params:
 # -- set_history params --
 set_history_params:
   horizon: 180
-  history: 1095
+  history: 365
 
 # -- Feature generation params --
 featurize_params:
@@ -122,8 +122,7 @@ train_params:
     params:
 
 # -- Predict params --
-set_history_score_params:
-  score: ALBI_score
+restricted_score_params:
   date_to_pick: first
 
 survival_analysis_params:

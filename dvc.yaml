@@ -97,11 +97,22 @@ stages:
     - general_params.repo_data_folder
     outs:
     - ${general_params.repo_data_folder}/scores_raw/
+  gen_restricted_scores:
+    cmd: pixi run python src/gen_restricted_scores.py
+    deps:
+    - src/gen_restricted_scores.py
+    - src/scores/
+    - ${general_params.repo_data_folder}/scores_raw/
+    params:
+    - general_params.repo_data_folder
+    - params_segmentation.yaml:
+    outs:
+    - ${general_params.repo_data_folder}/scores_restricted/
   set_history_scores:
     cmd: pixi run python src/set_history_scores.py
     deps:
     - src/set_history_scores.py
-    - ${general_params.repo_data_folder}/scores_raw/
+    - ${general_params.repo_data_folder}/scores_restricted/
     params:
     - general_params.repo_data_folder
     - set_history_score_params
