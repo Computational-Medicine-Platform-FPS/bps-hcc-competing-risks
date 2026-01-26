@@ -90,7 +90,7 @@ def main(params_file: str = "./params.yaml"):
     print("Params used:", flush=True)
     for pname, pvalue in gen_params.items():
         print_params(pname, pvalue)
-    for pname, pvalue in params["set_history"].items():
+    for pname, pvalue in params["set_history_params"].items():
         print_params(pname, pvalue)
     for pname, pvalue in train_params.items():
         print_params(pname, pvalue)
