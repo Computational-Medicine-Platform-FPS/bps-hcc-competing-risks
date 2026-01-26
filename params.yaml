@@ -125,6 +125,9 @@ train_params:
 restricted_score_params:
   date_to_pick: first
 
+set_history_score_params:
+  score: ALBI_score
+
 survival_analysis_params:
   # estimator: AalenJohansen
   # estimator: NelsonAalen

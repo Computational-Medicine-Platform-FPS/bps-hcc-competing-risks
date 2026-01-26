@@ -108,6 +108,17 @@ stages:
     - params_segmentation.yaml:
     outs:
     - ${general_params.repo_data_folder}/scores_restricted/
+  compute_survival:
+    cmd: pixi run python src/compute_survival.py
+    deps:
+    - ${general_params.repo_data_folder}/scores_restricted/
+    - src/compute_survival.py
+    params:
+    - general_params.repo_data_folder
+    - survival_analysis_params
+    - params_segmentation.yaml:
+    outs:
+    - ${general_params.repo_data_folder}/survival_analysis/
   set_history_scores:
     cmd: pixi run python src/set_history_scores.py
     deps:
@@ -120,17 +131,6 @@ stages:
     - set_history_params.history
     outs:
     - ${general_params.repo_data_folder}/scores_history/
-  compute_survival:
-    cmd: pixi run python src/compute_survival.py
-    deps:
-    - ${general_params.repo_data_folder}/scores_history/
-    - src/compute_survival.py
-    params:
-    - general_params.repo_data_folder
-    - survival_analysis_params
-    - params_segmentation.yaml:
-    outs:
-    - ${general_params.repo_data_folder}/survival_analysis/
   featurize_scores:
     cmd: pixi run python src/featurize_scores.py
     deps:

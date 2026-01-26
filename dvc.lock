@@ -350,38 +350,37 @@ stages:
   set_history_scores:
     cmd: pixi run python src/set_history_scores.py
     deps:
-    - path: ./data//scores_raw/
+    - path: ./data//scores_restricted/
       hash: md5
-      md5: 46fdf52dc3960abe6e3d170f5f407b77.dir
-      size: 13252756
-      nfiles: 3
+      md5: ba3a3ad603751711d2afe56fbe64ef98.dir
+      size: 1985251
+      nfiles: 8
     - path: src/set_history_scores.py
       hash: md5
-      md5: d52fced522467d4938bc8e0e0ed0961b
-      size: 8058
+      md5: 69748c8f928cebcec2cfd33fb75c3bd7
+      size: 5239
     params:
       params.yaml:
         general_params.repo_data_folder: ./data/
         set_history_params.history: 365
         set_history_score_params:
           score: ALBI_score
-          date_to_pick: first
         set_population_params.static_type_concept_ids:
         - 32840
     outs:
     - path: ./data//scores_history/
       hash: md5
-      md5: 03267e0c400391d99a881a6d4716f8be.dir
-      size: 617792738
-      nfiles: 18
+      md5: 7538223d686ad68f1953939d6b53e757.dir
+      size: 618051112
+      nfiles: 16
   featurize_scores:
     cmd: pixi run python src/featurize_scores.py
     deps:
     - path: ./data//scores_history/
       hash: md5
-      md5: 03267e0c400391d99a881a6d4716f8be.dir
-      size: 617792738
-      nfiles: 18
+      md5: 7538223d686ad68f1953939d6b53e757.dir
+      size: 618051112
+      nfiles: 16
     - path: src/featurization/
       hash: md5
       md5: 4a772f9f44d5dcd12a95ee6ba666e11a.dir
@@ -445,8 +444,8 @@ stages:
     outs:
     - path: ./data//scores_features/
       hash: md5
-      md5: 05f774eb2579bfac642d13ed5ed7dfdb.dir
-      size: 2687449
+      md5: 15b34c297231ebd14410d675dae1e7a6.dir
+      size: 2716365
       nfiles: 10
   compute_survival:
     cmd: pixi run python src/compute_survival.py
