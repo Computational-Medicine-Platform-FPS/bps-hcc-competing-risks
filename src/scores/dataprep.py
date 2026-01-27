@@ -266,7 +266,7 @@ def gen_toronto_etiology(omopdata: dict):
     return toronto_etiology
 
 
-def retrieve_cirrhosis_dates(omopdata) -> pl.DataFrame:
+def retrieve_cirrhosis_dates() -> pl.DataFrame:
 
     codes_cirrhosis = [
         "K70.30",
@@ -393,7 +393,7 @@ def gen_events_raw(omopdata, verbose=0) -> pl.DataFrame:
     )
 
     # Retrieve the cirrhosis and transplant dates
-    cirrhosis_dates = retrieve_cirrhosis_dates(omopdata)
+    cirrhosis_dates = retrieve_cirrhosis_dates()
     transplant_dates = retrieve_transp_dates(omopdata)
 
     events_raw = (
