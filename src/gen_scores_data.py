@@ -143,12 +143,16 @@ def process_events(events_raw) -> pl.DataFrame:
 
 
 # %%
-def main(params_file: str = "./params.yaml"):
+def main(
+    params_file: str = "./params.yaml",
+    params_segment_file: str = "./params_segmentation.yaml",
+):
 
     # %%
     # -- Parameters ---------------------------------------------------
     print("Reading params...", flush=True)
     params = read_params(params_file)
+    segmentation_params = read_params(params_segment_file)
     gen_params = params["general_params"]
     verbose_lvl = 1
 
@@ -185,7 +189,7 @@ def main(params_file: str = "./params.yaml"):
     if verbose_lvl > 0:
         print(f"{scores_raw.shape[0]} raw measurements.")
 
-    df_scores = prepare_scores_data(scores_raw, verbose=verbose_lvl)
+    df_scores = prepare_scores_data(scores_raw, segmentation_params)
 
     # %%
     print("Processing events...", flush=True)
@@ -238,7 +242,13 @@ if __name__ == "__main__":
         help="Parameters file. See guide.",
         default="./params.yaml",
     )
+    parser.add_argument(
+        "--parameters_file_segmentation",
+        type=str,
+        help="Score segmentation parameters file",
+        default="./params_segmentation.yaml",
+    )
     args = parser.parse_args()
-    main(args.parameters_file)
+    main(args.parameters_file, args.parameters_file_segmentation)
 
     # %%

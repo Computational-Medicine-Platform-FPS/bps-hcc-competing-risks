@@ -4,10 +4,14 @@ Script with the fomulas in polars for the main scores
 
 import polars as pl
 
-from src.scores.score_A3B import calculate_a3b_score
+from src.scores.score_A3B import (
+    calculate_a3b_score,
+    calculate_a3b_score_3,
+    calculate_a3b_score_8,
+)
 
 
-def pivot_data(df_raw, req_measurements, verbose=0):
+def pivot_data(df_raw, req_measurements):
 
     # subset the table
     df = df_raw.select(
@@ -23,28 +27,27 @@ def pivot_data(df_raw, req_measurements, verbose=0):
         ]
     ).filter(pl.col("measurement_source_value").is_in(req_measurements))
 
-    if verbose > 0:
-        print(" Required measurements stats:")
-        stats = (
-            df.group_by(["measurement_source_value", "measurement_concept_shortname"])
-            .len()
-            .sort("len", descending=True)
-        ).rename({"len": "n_total"})
-        duplicate_counts = []
-        for meas in req_measurements:
-            tmp = df.filter(pl.col("measurement_source_value") == meas).select(
-                "person_id", "measurement_date"
-            )
-            n_dup = tmp.filter(tmp.is_duplicated()).n_unique()
-            duplicate_counts.append(
-                {"measurement_source_value": meas, "n_duplicates": n_dup}
-            )
-        # Create a dataframe from duplicate counts and join to stats
-        duplicates_df = pl.DataFrame(duplicate_counts)
-        stats = stats.join(duplicates_df, on="measurement_source_value", how="left")
+    print(" Required measurements stats:")
+    stats = (
+        df.group_by(["measurement_source_value", "measurement_concept_shortname"])
+        .len()
+        .sort("len", descending=True)
+    ).rename({"len": "n_total"})
+    duplicate_counts = []
+    for meas in req_measurements:
+        tmp = df.filter(pl.col("measurement_source_value") == meas).select(
+            "person_id", "measurement_date"
+        )
+        n_dup = tmp.filter(tmp.is_duplicated()).n_unique()
+        duplicate_counts.append(
+            {"measurement_source_value": meas, "n_duplicates": n_dup}
+        )
+    # Create a dataframe from duplicate counts and join to stats
+    duplicates_df = pl.DataFrame(duplicate_counts)
+    stats = stats.join(duplicates_df, on="measurement_source_value", how="left")
 
-        print(stats)
-        print(" Days with more than 1 entry were aggregated by the mean")
+    print(stats)
+    print(" Days with more than 1 entry were aggregated by the mean")
 
     # == Reformat it so we have a wide format
     # We aggregate by "mean", some days have more than 1 measurement.
@@ -257,7 +260,19 @@ def calculate_toronto_score(df: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def prepare_scores_data(df_raw, verbose=0) -> pl.DataFrame:
+scores_func_dict = {
+    "A3B_score_old": calculate_a3b_score,
+    "A3B_score_8": calculate_a3b_score_8,
+    "A3B_score_3": calculate_a3b_score_3,
+    "ALBI_score": calculate_albi_score,
+    "aMAP_risk_score": calculate_amap_score,
+    "APRI_score": calculate_apri_score,
+    "FIB4_score": calculate_fib4_score,
+    "toronto_score": calculate_toronto_score,
+}
+
+
+def prepare_scores_data(df_raw, segmentation_params) -> pl.DataFrame:
 
     # Define codes used in score computation
     req_measurements = [
@@ -271,20 +286,20 @@ def prepare_scores_data(df_raw, verbose=0) -> pl.DataFrame:
         "CLC00813",  # Alpha-1-fetoprotein.tumor marker [Mass/volume] in Serum or Plasma
     ]
 
-    df_scores = pivot_data(df_raw, req_measurements, verbose=verbose)
+    df_scores = pivot_data(df_raw, req_measurements)
 
-    if verbose > 0:
-        val = df_scores.shape[0]
-        print(f"-> Remaining days with records:    {val:>7}")
-        val = df_scores["person_id"].n_unique()
-        print(f"-> Remaining patients with recods: {val:>7}")
+    val = df_scores.shape[0]
+    print(f"-> Remaining days with records:    {val:>7}")
+    val = df_scores["person_id"].n_unique()
+    print(f"-> Remaining patients with recods: {val:>7}")
 
+    print("Computing scores...")
     # Compute the scores
-    df_scores = calculate_a3b_score(df_scores)
-    df_scores = calculate_albi_score(df_scores)
-    df_scores = calculate_amap_score(df_scores)
-    df_scores = calculate_apri_score(df_scores)
-    df_scores = calculate_fib4_score(df_scores)
-    df_scores = calculate_toronto_score(df_scores)
+    for score in segmentation_params["score_segmentation"]:
+        try:
+            df_scores = scores_func_dict[score](df_scores)
+            print(f" Computed {score}")
+        except KeyError:
+            print(f" No function found for {score}")
 
     return df_scores

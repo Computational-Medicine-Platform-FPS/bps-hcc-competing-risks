@@ -1,11 +1,25 @@
 # These are the segments used to classify the patient by each score
 score_segmentation:
-  A3B_score:
+  A3B_score_old:
     low_risk:
       - "-inf"
       - 2.41
     high_risk:
       - 2.41
+      - "inf"
+  A3B_score_8:
+    low_risk:
+      - "-inf"
+      - 3
+    high_risk:
+      - 3
+      - "inf"
+  A3B_score_3:
+    low_risk:
+      - "-inf"
+      - 3.21
+    high_risk:
+      - 3.21
       - "inf"
   aMAP_risk_score:
     low_risk:
