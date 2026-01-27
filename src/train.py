@@ -55,6 +55,7 @@ def main(params_file: str = "./params.yaml"):
 
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
+    input_dir = repo_data_folder / "population_clean/"
     save_dir = repo_data_folder / "train/"
     os.makedirs(save_dir, exist_ok=True)
 
@@ -99,7 +100,7 @@ def main(params_file: str = "./params.yaml"):
     # -- Read data ----------------------------------------------------
     print("Reading data...", flush=True)
     # Extract outcome
-    outcome_df = pd.read_parquet(repo_data_folder / "history/outcome.parquet")
+    outcome_df = pd.read_parquet(input_dir / "outcome.parquet")
     outcome_df = outcome_df.set_index("person_id")
     print(f" 0 outcome {outcome_df.shape}")
 
