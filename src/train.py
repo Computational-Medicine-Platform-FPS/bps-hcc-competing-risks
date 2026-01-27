@@ -65,7 +65,6 @@ def main(params_file: str = "./params.yaml"):
 
     # Configure scoring
     # TODO: move this to a specific script
-    matthews_score = make_scorer(matthews_corrcoef)
     scoring = {
         "neg_brier_score": "neg_brier_score",
         "roc_auc": "roc_auc",
