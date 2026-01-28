@@ -375,6 +375,30 @@ def retrieve_transp_dates(omopdata):
     return patients_trasplant
 
 
+def retrieve_shunt_patients(omopdata):
+
+    proc = omopdata["proc_raw"]
+
+    # Codes for shunt procedure
+    COD_SHUNT = [
+        "06183J4",  # Derivación de vena porta a vena hepática, con sustituto sintético, abordaje percutáneo
+        "06184J4",  # Derivación de vena porta a vena hepática, con sustituto sintético, abordaje endoscópico percutáneo
+        "06183DY",  # Derivación de vena porta a vena hepática, con sustituto sintético, abordaje percutáneo
+        "06184DY",  # Derivación de vena porta a vena hepática, con sustituto sintético, abordaje endoscópico percutáneo
+    ]
+    patients_shunt = (
+        (
+            proc.filter(pl.col("procedure_source_value").is_in(COD_SHUNT))
+            .select("person_id", "procedure_date")
+            .rename({"procedure_date": "shunt_date"})
+        )
+        .group_by("person_id")
+        .agg(pl.all().sort_by("shunt_date").first())
+    )
+
+    return patients_shunt
+
+
 def gen_events_raw(omopdata, verbose=0) -> pl.DataFrame:
 
     # These prepare each table to be exactly how it should
@@ -395,11 +419,13 @@ def gen_events_raw(omopdata, verbose=0) -> pl.DataFrame:
     # Retrieve the cirrhosis and transplant dates
     cirrhosis_dates = retrieve_cirrhosis_dates()
     transplant_dates = retrieve_transp_dates(omopdata)
+    shunt_patients = retrieve_shunt_patients(omopdata)
 
     events_raw = (
         person.join(outcome, on="person_id", how="left")
         .join(cirrhosis_dates, on="person_id", how="left")
         .join(transplant_dates, on="person_id", how="left")
+        .join(shunt_patients, on="person_id", how="left")
         .select(
             "person_id",
             "birth_datetime",
@@ -407,6 +433,7 @@ def gen_events_raw(omopdata, verbose=0) -> pl.DataFrame:
             "hcc_date",
             "death_date",
             "transplant_date",
+            "shunt_date",
             "outcome",
         )
         .unique()
@@ -431,5 +458,7 @@ def gen_events_raw(omopdata, verbose=0) -> pl.DataFrame:
         print(f" Patients deceased:          {val:>7} ({val/n_initial*100:>4.1f}%)")
         val = events_raw["transplant_date"].count()
         print(f" Patients with transplants:  {val:>7} ({val/n_initial*100:>4.1f}%)")
+        val = events_raw["shunt_date"].count()
+        print(f" Patients with shunt proc.:  {val:>7} ({val/n_initial*100:>4.1f}%)")
 
     return events_raw
