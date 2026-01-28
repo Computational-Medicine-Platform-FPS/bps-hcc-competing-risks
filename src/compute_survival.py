@@ -188,9 +188,9 @@ def fit_Nelson_Aalen(data_survival, score_segmentation, max_months):
         ax=ax,
         xticks=range(0, max_months + 1, 12),
     )
-    ax = compute_multivariate_log_rank_test(
-        data_survival, score, ax, max_months, pos_y="high"
-    )
+    # ax = compute_multivariate_log_rank_test(
+    #     data_survival, score, ax, max_months, pos_y="high"
+    # )
 
     plt.tight_layout()
 
@@ -235,9 +235,6 @@ def fit_Aalen_Johansen(data_survival, score_segmentation, max_months):
         *[naf for _, naf in fitters_dict.items()],
         ax=ax,
         xticks=range(0, max_months + 1, 12),
-    )
-    ax = compute_multivariate_log_rank_test(
-        data_survival, score, ax, max_months, pos_y="high"
     )
 
     plt.tight_layout()
