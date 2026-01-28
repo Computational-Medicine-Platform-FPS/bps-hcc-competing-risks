@@ -202,32 +202,25 @@ stages:
       nfiles: 6
     - path: src/preprocessors/
       hash: md5
-      md5: f4feadfd66de2aef41811f15569f0d35.dir
-      size: 16596
+      md5: ad8706019201dee3c80dc21429e3a97e.dir
+      size: 16649
       nfiles: 15
     - path: src/train.py
       hash: md5
-      md5: b11c1abfc0d8cc16dc27de6c7cb6f5b0
-      size: 12810
+      md5: ceb64be29962fa6c08638afea292b21b
+      size: 12902
     params:
       params.yaml:
         general_params.random_state: 42
         general_params.repo_data_folder: ./data/
         train_params:
           fpr_target: 0.1
-          n_repeats: 100
+          n_repeats: 1
           test_size: 0.2
           calib_size: 0.2
           features_to_use:
             sociodemo_age: sociodemo_age_prep
             sociodemo_cat: sociodemo_cat_prep
-            chronic_bps: num
-            condition_count_source_icd10: num
-            measurement: num_median
-            measurement_slope: num_median
-            drug_ingredient_count: num_median
-            visit_count: num_median
-            procedure_count_source_icd10: num
           feature_selection:
           model:
             name: ebm
@@ -235,8 +228,8 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: 7a932aae36ea7dd44c6753292468c0cb.dir
-      size: 17653380367
+      md5: b1c8ed3e8f197490239ab91ce0b9d858.dir
+      size: 3935085
       nfiles: 8
   predict:
     cmd: pixi run python src/predict.py
@@ -331,12 +324,12 @@ stages:
       nfiles: 16
     - path: src/gen_scores_data.py
       hash: md5
-      md5: 09be9ba61baf9257177eff8fdebc8d91
-      size: 8024
+      md5: cf6fb2c98f219c6113087c26822e31de
+      size: 8374
     - path: src/scores/
       hash: md5
-      md5: a7368cc33bf6b97254946ce480b42aad.dir
-      size: 58764
+      md5: 68a1f4002bb65b92b599ef3c1e858db7.dir
+      size: 63078
       nfiles: 12
     params:
       params.yaml:
@@ -344,17 +337,17 @@ stages:
     outs:
     - path: ./data//scores_raw/
       hash: md5
-      md5: 46fdf52dc3960abe6e3d170f5f407b77.dir
-      size: 13252756
+      md5: 29013605a4f2a6f58c9d7cef50dc69b4.dir
+      size: 15488855
       nfiles: 3
   set_history_scores:
     cmd: pixi run python src/set_history_scores.py
     deps:
     - path: ./data//scores_restricted/
       hash: md5
-      md5: ba3a3ad603751711d2afe56fbe64ef98.dir
-      size: 1985251
-      nfiles: 8
+      md5: c612287d43ece9a4aedb72c920fb4c0a.dir
+      size: 2587558
+      nfiles: 10
     - path: src/set_history_scores.py
       hash: md5
       md5: 427409d434504db8707116f7585fb49e
@@ -370,16 +363,16 @@ stages:
     outs:
     - path: ./data//scores_history/
       hash: md5
-      md5: 7538223d686ad68f1953939d6b53e757.dir
-      size: 618051112
+      md5: 17f0065364461cdfbca9987bc857910c.dir
+      size: 618051159
       nfiles: 16
   featurize_scores:
     cmd: pixi run python src/featurize_scores.py
     deps:
     - path: ./data//scores_history/
       hash: md5
-      md5: 7538223d686ad68f1953939d6b53e757.dir
-      size: 618051112
+      md5: 17f0065364461cdfbca9987bc857910c.dir
+      size: 618051159
       nfiles: 16
     - path: src/featurization/
       hash: md5
@@ -444,21 +437,21 @@ stages:
     outs:
     - path: ./data//scores_features/
       hash: md5
-      md5: 15b34c297231ebd14410d675dae1e7a6.dir
-      size: 2716365
+      md5: db1e61c1c27a5e4b387546aa5e0935af.dir
+      size: 2715979
       nfiles: 10
   compute_survival:
     cmd: pixi run python src/compute_survival.py
     deps:
     - path: ./data//scores_restricted/
       hash: md5
-      md5: ba3a3ad603751711d2afe56fbe64ef98.dir
-      size: 1985251
-      nfiles: 8
+      md5: c612287d43ece9a4aedb72c920fb4c0a.dir
+      size: 2587558
+      nfiles: 10
     - path: src/compute_survival.py
       hash: md5
-      md5: ff4d2b72da5874caf770fd76c372e97f
-      size: 10817
+      md5: 64ed43ed9c4d33901f3f1faa3529bcd6
+      size: 10928
     params:
       params.yaml:
         general_params.repo_data_folder: ./data/
@@ -466,12 +459,26 @@ stages:
           max_months: 60
       params_segmentation.yaml:
         score_segmentation:
-          A3B_score:
+          A3B_score_old:
             low_risk:
             - -inf
             - 2.41
             high_risk:
             - 2.41
+            - inf
+          A3B_score_8:
+            low_risk:
+            - -inf
+            - 3
+            high_risk:
+            - 3
+            - inf
+          A3B_score_3:
+            low_risk:
+            - -inf
+            - 3.21
+            high_risk:
+            - 3.21
             - inf
           aMAP_risk_score:
             low_risk:
@@ -524,16 +531,16 @@ stages:
     outs:
     - path: ./data//survival_analysis/
       hash: md5
-      md5: aabf488bd1ea6d9bbc0ca97832a28c41.dir
-      size: 7087325
-      nfiles: 29
+      md5: b512b08565ee93515b2d3bf64d517547.dir
+      size: 9685939
+      nfiles: 55
   gen_restricted_scores:
     cmd: pixi run python src/gen_restricted_scores.py
     deps:
     - path: ./data//scores_raw/
       hash: md5
-      md5: 46fdf52dc3960abe6e3d170f5f407b77.dir
-      size: 13252756
+      md5: 29013605a4f2a6f58c9d7cef50dc69b4.dir
+      size: 15488855
       nfiles: 3
     - path: src/gen_restricted_scores.py
       hash: md5
@@ -541,20 +548,34 @@ stages:
       size: 4970
     - path: src/scores/
       hash: md5
-      md5: a7368cc33bf6b97254946ce480b42aad.dir
-      size: 58764
+      md5: 68a1f4002bb65b92b599ef3c1e858db7.dir
+      size: 63078
       nfiles: 12
     params:
       params.yaml:
         general_params.repo_data_folder: ./data/
       params_segmentation.yaml:
         score_segmentation:
-          A3B_score:
+          A3B_score_old:
             low_risk:
             - -inf
             - 2.41
             high_risk:
             - 2.41
+            - inf
+          A3B_score_8:
+            low_risk:
+            - -inf
+            - 3
+            high_risk:
+            - 3
+            - inf
+          A3B_score_3:
+            low_risk:
+            - -inf
+            - 3.21
+            high_risk:
+            - 3.21
             - inf
           aMAP_risk_score:
             low_risk:
@@ -607,6 +628,6 @@ stages:
     outs:
     - path: ./data//scores_restricted/
       hash: md5
-      md5: ba3a3ad603751711d2afe56fbe64ef98.dir
-      size: 1985251
-      nfiles: 8
+      md5: c612287d43ece9a4aedb72c920fb4c0a.dir
+      size: 2587558
+      nfiles: 10
