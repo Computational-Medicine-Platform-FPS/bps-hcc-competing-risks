@@ -1,5 +1,10 @@
 """
 Code to compute scores from the literature in the pipeline.
+
+Exclusion criteria are (see filter_events):
+1. Patients with less that 18 years
+2. Patients with previous liver transplant
+3. Patients with procedure "desvío portosistémico intrahepático transyugular"
 """
 
 # %%
@@ -76,6 +81,7 @@ def filter_events(events_raw, verbose=0) -> pl.DataFrame:
             pl.col("transplant_date").is_null()
             | (pl.col("transplant_date") > pl.col("cirrhosis_date"))
         ),
+        "patients with a shunt procedure": (pl.col("shunt_date").is_null()),
     }
 
     # Filtering
@@ -101,21 +107,25 @@ def process_events(events_raw) -> pl.DataFrame:
             .when((pl.col("outcome") == 0) & (pl.col("death_date").is_not_null()))
             .then(pl.lit(2))
             .when((pl.col("outcome") == 0) & (pl.col("transplant_date").is_not_null()))
-            .then(pl.lit(2))
+            .then(pl.lit(3))
             .otherwise(pl.lit(0))
             .alias("event")
         )
         .with_columns(
+            # If patient has transplant before death, reassign transplant event
             pl.when(
-                pl.col("event").is_in([2, 3])
+                (pl.col("event") == 2)
+                & (pl.col("transplant_date").is_not_null())
+                & (pl.col("transplant_date") <= pl.col("death_date"))
+            )
+            .then(pl.lit(3))
+            # If patient has death before transplant, reassign death event
+            .when(
+                (pl.col("event") == 3)
+                & (pl.col("death_date").is_not_null())
                 & (pl.col("death_date") <= pl.col("transplant_date"))
             )
             .then(pl.lit(2))
-            .when(
-                pl.col("event").is_in([2, 3])
-                & (pl.col("death_date") > pl.col("transplant_date"))
-            )
-            .then(pl.lit(3))
             .otherwise(pl.col("event"))
             .alias("event")
         )
