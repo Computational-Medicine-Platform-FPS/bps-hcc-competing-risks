@@ -70,8 +70,10 @@ def test_get_date_cond_year_boundary_logic():
 
     condition = getfilter_between_start_end(df, "2020-01-01", "2021-12-31")
 
-    # Only ids 2 and 3 verify start_date and end_date
-    assert df.filter(condition)["person_id"].to_list() == [1, 2]
+    # Person 1 and person 2 are stricly inside
+    # Person 3 has end_date inside, but the start_date is outside. Discarded
+    # Person 4 has start_date inside, but the end_date is outside. Inside
+    assert df.filter(condition)["person_id"].to_list() == [1, 2, 4]
 
 
 def test_get_type_concept_cond_function():

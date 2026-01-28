@@ -76,10 +76,10 @@ def getfilter_between_start_end(
         ) from e
 
     # Retrieve the name of columns
-    start_date_col, end_date_col = get_date_columns(df)
+    start_date_col, _end_date_col = get_date_columns(df)
     # Define start and end condition to filter the dataframe
     filter_start = pl.col(start_date_col) >= start_date
-    filter_end = pl.col(end_date_col) <= end_date
+    filter_end = pl.col(start_date_col) <= end_date
     # Return the combined and condition
     return filter_start, filter_end
 

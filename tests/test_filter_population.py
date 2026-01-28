@@ -149,6 +149,6 @@ def test_edge_case_exact_boundaries():
 
     # Person 1 and person 2 are stricly inside
     # Person 3 has end_date inside, but the start_date is outside. Discarded
-    # Person 4 has start_date inside, but the end_date is outside. Discarded
-    expected_person_id = [1, 2]
+    # Person 4 has start_date inside, but the end_date is outside. Inside
+    expected_person_id = [1, 2, 4]
     assert sorted(result["person_id"].to_list()) == expected_person_id
