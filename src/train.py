@@ -9,6 +9,7 @@ import os
 import pathlib
 import sys
 import warnings
+from typing import Any, Dict, List, Tuple
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -41,6 +42,80 @@ from src.utils.metrics import (
 from src.utils.TeeOutput import TeeOutput, print_params
 
 warnings.filterwarnings("ignore", category=UserWarning)
+
+
+def combine_features(
+    gen_params: Dict[str, Any], train_params: Dict[str, Any]
+) -> Tuple[pd.DataFrame, List[Tuple[str, Any, List[str]]]]:
+    """
+    Combine features from multiple parquet files into a single DataFrame.
+
+    Parameters
+    ----------
+    gen_params : dict
+        General parameters containing 'repo_data_folder' key.
+    train_params : dict
+        Training parameters containing 'features_to_use' key mapping table names to preprocessors.
+
+    Returns
+    -------
+    tuple of (pd.DataFrame, list of tuples)
+        A tuple containing:
+        - df : pd.DataFrame
+            Combined features DataFrame with person_id as index
+        - transformers : list of tuples
+            List of (name, preprocessor, columns) tuples for each feature table
+    """
+    # Unpack params
+    repo_data_folder = gen_params["repo_data_folder"]
+    features_to_use = train_params["features_to_use"]
+
+    # Initialize the loop
+    df = None
+    transformers = []
+
+    for i, (table_file, table_preproc) in enumerate(features_to_use.items()):
+        if table_file is None:
+            raise ValueError("No files to use. Check features_to_use at params.yaml")
+        print(f" {i+1} {table_file}", end=" ", flush=True)
+
+        # Retrieve the file
+        file_path = repo_data_folder / f"features/{table_file}.parquet"
+
+        # Check if file exists
+        if not file_path.exists():
+            raise FileNotFoundError(f"Feature file not found: {file_path}")
+
+        tmp_file = pd.read_parquet(file_path).set_index("person_id")
+
+        # Make sure we have one row per patient
+        assert (
+            not tmp_file.index.has_duplicates
+        ), f"{table_file} has duplicated person_id values."
+
+        print(f"{tmp_file.shape}", flush=True)
+
+        if isinstance(df, pd.DataFrame):
+            df = pd.merge(df, tmp_file, left_index=True, right_index=True, how="outer")
+        else:
+            df = tmp_file
+
+        # Add the associated transformers to the list
+        if table_preproc not in preprocessors:
+            print(
+                f"Warning: Preprocessor '{table_preproc}' not found in preprocessors. "
+                f"Consider adding it to preprocessing.py or params.yaml."
+            )
+
+        # Add the associated transformers to the list
+        transformers.append(
+            (
+                f"{table_preproc}_{table_file}",
+                preprocessors[table_preproc],
+                tmp_file.columns.tolist(),
+            )
+        )
+    return df, transformers
 
 
 # %%
@@ -105,42 +180,7 @@ def main(params_file: str = "./params.yaml"):
     print(f" 0 outcome {outcome_df.shape}")
 
     # Combine features
-    df = None
-    transformers = []
-
-    features_to_use = train_params["features_to_use"]
-    for i, (table_file, table_preproc) in enumerate(features_to_use.items()):
-        if table_file is None:
-            raise ValueError("No files to use. Check features_to_use at params.yaml")
-        print(f" {i+1} {table_file}", end=" ", flush=True)
-        # Retrieve the file
-        file_path = repo_data_folder / f"features/{table_file}.parquet"
-        # break
-        tmp_file = pd.read_parquet(file_path).set_index("person_id")
-
-        # Make sure we have one row per patient
-        assert (
-            not tmp_file.index.has_duplicates
-        ), f"{table_file} has duplicated person_id values."
-
-        print(f"{tmp_file.shape}", flush=True)
-        if isinstance(df, pd.DataFrame):
-            df = pd.merge(df, tmp_file, left_index=True, right_index=True, how="outer")
-        else:
-            df = tmp_file
-
-        # TODO: Save this data
-        # TODO: Add a check here to see if the preprocessor is listed in preprocessing.py
-        # |-> It can be that is not defined in preprocessing.py or in params.yaml. Suggest it!
-
-        # Add the associated transformers to the list
-        transformers.append(
-            (
-                f"{table_preproc}_{table_file}",
-                preprocessors[table_preproc],
-                tmp_file.columns.tolist(),
-            )
-        )
+    df, transformers = combine_features(gen_params, train_params)
 
     print("Preparing training data...", flush=True)
 
