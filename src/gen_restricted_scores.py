@@ -99,7 +99,7 @@ def main(
         restricted_score_tmp = restricted_score_tmp.filter(
             pl.col("hcc_date").is_null()
             | ((pl.col("hcc_date") - pl.col("index_date")).dt.total_days() >= 180)
-        ).drop("hcc_date")
+        )
 
         print(
             f" {n_initial-restricted_score_tmp.shape[0]:>6} patients with less than 6 months",
