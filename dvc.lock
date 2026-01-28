@@ -324,12 +324,12 @@ stages:
       nfiles: 16
     - path: src/gen_scores_data.py
       hash: md5
-      md5: cf6fb2c98f219c6113087c26822e31de
-      size: 8374
+      md5: 0c530764ae7797471ece5e0c44ad3056
+      size: 8913
     - path: src/scores/
       hash: md5
-      md5: 68a1f4002bb65b92b599ef3c1e858db7.dir
-      size: 63078
+      md5: 62e3aad7980f57a9e0b7354fcc4b58f7.dir
+      size: 64756
       nfiles: 12
     params:
       params.yaml:
@@ -337,8 +337,8 @@ stages:
     outs:
     - path: ./data//scores_raw/
       hash: md5
-      md5: 29013605a4f2a6f58c9d7cef50dc69b4.dir
-      size: 15488855
+      md5: 3e3fe871f89f2de919c46fa368e576f5.dir
+      size: 15227882
       nfiles: 3
   set_history_scores:
     cmd: pixi run python src/set_history_scores.py
@@ -445,8 +445,8 @@ stages:
     deps:
     - path: ./data//scores_restricted/
       hash: md5
-      md5: c612287d43ece9a4aedb72c920fb4c0a.dir
-      size: 2587558
+      md5: d283a3c961ffc7dd0f933415ab93d921.dir
+      size: 2591722
       nfiles: 10
     - path: src/compute_survival.py
       hash: md5
@@ -531,25 +531,25 @@ stages:
     outs:
     - path: ./data//survival_analysis/
       hash: md5
-      md5: b512b08565ee93515b2d3bf64d517547.dir
-      size: 9685939
+      md5: d2d8bc8762adae778219c244f0c3fea1.dir
+      size: 9837228
       nfiles: 55
   gen_restricted_scores:
     cmd: pixi run python src/gen_restricted_scores.py
     deps:
     - path: ./data//scores_raw/
       hash: md5
-      md5: 29013605a4f2a6f58c9d7cef50dc69b4.dir
-      size: 15488855
+      md5: 3e3fe871f89f2de919c46fa368e576f5.dir
+      size: 15227882
       nfiles: 3
     - path: src/gen_restricted_scores.py
       hash: md5
-      md5: c25d85676fdbde7f9c48d7db2a8e57fc
-      size: 4970
+      md5: 8f92e304e729c929defe1d0f3f392c82
+      size: 4953
     - path: src/scores/
       hash: md5
-      md5: 68a1f4002bb65b92b599ef3c1e858db7.dir
-      size: 63078
+      md5: 62e3aad7980f57a9e0b7354fcc4b58f7.dir
+      size: 64756
       nfiles: 12
     params:
       params.yaml:
@@ -628,6 +628,6 @@ stages:
     outs:
     - path: ./data//scores_restricted/
       hash: md5
-      md5: c612287d43ece9a4aedb72c920fb4c0a.dir
-      size: 2587558
+      md5: 4002d4afad5408c6569e7c1081417942.dir
+      size: 2593611
       nfiles: 10
