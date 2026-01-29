@@ -67,7 +67,7 @@ def combine_features(
             List of (name, preprocessor, columns) tuples for each feature table
     """
     # Unpack params
-    repo_data_folder = gen_params["repo_data_folder"]
+    repo_data_folder = pathlib.Path(gen_params["repo_data_folder"])
     features_to_use = train_params["features_to_use"]
 
     # Initialize the loop
