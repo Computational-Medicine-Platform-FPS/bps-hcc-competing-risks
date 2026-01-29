@@ -157,6 +157,7 @@ def sample_sociodemo_cat(test_data_dir):
 
 
 # %%
+@pytest.mark.integration
 def test_full_processing(
     test_data_dir,
     sample_params_file,
