@@ -9,6 +9,7 @@ import os
 import pathlib
 import sys
 import warnings
+from typing import Any, Dict, List, Tuple
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -41,6 +42,277 @@ from src.utils.metrics import (
 from src.utils.TeeOutput import TeeOutput, print_params
 
 warnings.filterwarnings("ignore", category=UserWarning)
+
+
+def combine_features(
+    gen_params: Dict[str, Any], train_params: Dict[str, Any]
+) -> Tuple[pd.DataFrame, List[Tuple[str, Any, List[str]]]]:
+    """
+    Combine features from multiple parquet files into a single DataFrame.
+
+    Parameters
+    ----------
+    gen_params : dict
+        General parameters containing 'repo_data_folder' key.
+    train_params : dict
+        Training parameters containing 'features_to_use' key mapping table names to preprocessors.
+
+    Returns
+    -------
+    tuple of (pd.DataFrame, list of tuples)
+        A tuple containing:
+        - df : pd.DataFrame
+            Combined features DataFrame with person_id as index
+        - transformers : list of tuples
+            List of (name, preprocessor, columns) tuples for each feature table
+    """
+    # Unpack params
+    repo_data_folder = gen_params["repo_data_folder"]
+    features_to_use = train_params["features_to_use"]
+
+    # Initialize the loop
+    df = None
+    transformers = []
+
+    for i, (table_file, table_preproc) in enumerate(features_to_use.items()):
+        if table_file is None:
+            raise ValueError("No files to use. Check features_to_use at params.yaml")
+        print(f" {i+1} {table_file}", end=" ", flush=True)
+
+        # Retrieve the file
+        file_path = repo_data_folder / f"features/{table_file}.parquet"
+
+        # Check if file exists
+        if not file_path.exists():
+            raise FileNotFoundError(f"Feature file not found: {file_path}")
+
+        tmp_file = pd.read_parquet(file_path).set_index("person_id")
+
+        # Make sure we have one row per patient
+        assert (
+            not tmp_file.index.has_duplicates
+        ), f"{table_file} has duplicated person_id values."
+
+        print(f"{tmp_file.shape}", flush=True)
+
+        if isinstance(df, pd.DataFrame):
+            df = pd.merge(df, tmp_file, left_index=True, right_index=True, how="outer")
+        else:
+            df = tmp_file
+
+        # Add the associated transformers to the list
+        if table_preproc not in preprocessors:
+            print(
+                f"Warning: Preprocessor '{table_preproc}' not found in preprocessors. "
+                f"Consider adding it to preprocessing.py or params.yaml."
+            )
+
+        # Add the associated transformers to the list
+        transformers.append(
+            (
+                f"{table_preproc}_{table_file}",
+                preprocessors[table_preproc],
+                tmp_file.columns.tolist(),
+            )
+        )
+    return df, transformers
+
+
+def train_cv_folds(
+    clf: Pipeline,
+    X: pd.DataFrame,
+    y: pd.Series,
+    train_params: Dict[str, Any],
+    gen_params: Dict[str, Any],
+) -> Dict[str, Any]:
+    """
+    Train model using cross-validation strategy and return results.
+
+    Parameters
+    ----------
+    clf : Pipeline
+        The complete pipeline to train
+    X : pd.DataFrame
+        Feature matrix
+    y : pd.Series
+        Target variable
+    train_params : dict
+        Training parameters
+    gen_params : dict
+        General parameters
+
+    Returns
+    -------
+    dict
+        Cross-validation results
+    """
+    # Store results for each iteration
+    cv_results = {
+        "estimator": [],
+        "indices": {"train": [], "calib": [], "test": []},
+        "optimal_threshold": [],
+    }
+
+    random_state = gen_params["random_state"]
+
+    for fold_idx in tqdm(range(train_params["n_repeats"]), desc="Training..."):
+        # Split into train+calibration vs test
+        train_calib_idx, test_idx = train_test_split(
+            range(len(X)),
+            test_size=train_params["test_size"],
+            stratify=y,
+            random_state=random_state + fold_idx,
+        )
+        X_train_calib, X_test = X.iloc[train_calib_idx], X.iloc[test_idx]
+        y_train_calib, y_test = y.iloc[train_calib_idx], y.iloc[test_idx]
+
+        # Further split train_calib into train and calibration
+        train_idx, calib_idx = train_test_split(
+            range(len(X_train_calib)),
+            test_size=train_params["calib_size"],
+            stratify=y_train_calib,
+            random_state=random_state + fold_idx,
+        )
+        X_train, X_calib = X_train_calib.iloc[train_idx], X_train_calib.iloc[calib_idx]
+        y_train, y_calib = y_train_calib.iloc[train_idx], y_train_calib.iloc[calib_idx]
+
+        # Map indices back to original X
+        original_calib_idx = [train_calib_idx[i] for i in calib_idx]
+        original_train_idx = [train_calib_idx[i] for i in train_idx]
+
+        # Save indices
+        cv_results["indices"]["test"].append(np.array(test_idx))
+        cv_results["indices"]["calib"].append(np.array(original_calib_idx))
+        cv_results["indices"]["train"].append(np.array(original_train_idx))
+
+        # Train and save fitted pipeline
+        clf_tmp = clone(clf)
+        clf_tmp.fit(X_train, y_train)
+        cv_results["estimator"].append(clf_tmp)
+
+        # Find threshold on calibration set
+        y_calib_proba = clf_tmp.predict_proba(X_calib)[:, 1]
+        optimal_threshold = find_threshold_for_fpr(
+            y_calib,
+            y_calib_proba,
+            fpr_target=train_params["fpr_target"],
+        )
+        cv_results["optimal_threshold"].append(optimal_threshold)
+
+        # Compute fold metrics
+        splits_dict = {
+            "train": (X_train, y_train),
+            "calib": (X_calib, y_calib),
+            "test": (X_test, y_test),
+        }
+        metrics_fold = {}
+        for split, (X_split, y_split) in splits_dict.items():
+            # Compute confusion matrix
+            y_proba = clf_tmp.predict_proba(X_split)[:, 1]
+            y_pred = (y_proba >= optimal_threshold).astype(int)
+            cm_split = confusion_matrix(y_split, y_pred)
+            metrics_split = calculate_confusion_matrix_metrics(cm_split)
+            # Save metrics from confusion matrix
+            metrics_fold.update(
+                {f"{split}_{key}": value for key, value in metrics_split.items()}
+            )
+            # Add the area under the curves
+            split_roc_auc = roc_auc_score(y_split, y_proba)
+            split_pr_auc = average_precision_score(y_split, y_proba)
+            metrics_fold.update(
+                {f"{split}_AUROC": split_roc_auc, f"{split}_AVG_PREC": split_pr_auc}
+            )
+
+        # Save fold metrics
+        for key, value in metrics_fold.items():
+            if key not in cv_results:
+                cv_results[key] = [value]
+            else:
+                cv_results[key].append(value)
+
+    return cv_results
+
+
+def compute_final_metrics(cv_results: Dict[str, Any]) -> None:
+    """
+    Compute and print final metrics from cross-validation results.
+
+    Parameters
+    ----------
+    cv_results : dict
+        Cross-validation results
+    """
+    print("Computing relevant metrics...", flush=True)
+    for key, value in cv_results.items():
+        if key.startswith("test"):
+            value = np.array(value)
+            print(
+                f" {key:<25}",
+                f"{value.mean():>6.3f}  +/- {value.std():>6.3f}  ",
+                f"({value.max():>6.3f}, {value.min():>6.3f})",
+            )
+
+
+def save_results(
+    clf: Pipeline,
+    cv_results: Dict[str, Any],
+    save_dir: pathlib.Path,
+    X: pd.DataFrame,
+    y: pd.Series,
+) -> None:
+    """
+    Save training results and model.
+
+    Parameters
+    ----------
+    df : dataframe
+        Feature and outcome table
+    clf : Pipeline
+        Trained model
+    cv_results : dict
+        Cross-validation results
+    save_dir : pathlib.Path
+        Directory to save results
+    X : pd.DataFrame
+        Feature matrix
+    y : pd.Series
+        Target variable
+    """
+    # Save train data
+    X.to_parquet(save_dir / "X.parquet")
+    y.to_parquet(save_dir / "y.parquet")
+
+    # Create and save the figure with the aucs
+    plt.style.use("seaborn-v0_8-whitegrid")
+    axes = plot_cv_aucs(cv_results, X, y)
+    fig = axes[0, 0].get_figure()
+    plt.close()
+
+    # Save figure
+    fig.savefig(save_dir / "aucs.png")
+
+    # Save cv_results
+    with open(save_dir / "cv_results.pkl", "wb") as f:
+        dump(cv_results, f, protocol=5)
+
+    # Save model
+    with open(save_dir / "best_model.pkl", "wb") as f:
+        dump(clf, f, protocol=5)
+
+    # Save the log for dvc
+    with Live(dir=save_dir, report="md") as live:
+        # Log the model
+        live.log_artifact(
+            str(save_dir / "best_model.pkl"),
+            type="model",
+        )
+        # Log the aucs image
+        live.log_image("aucs.png", fig)
+        # Log the metrics
+        for key, value in cv_results.items():
+            if key.startswith("test"):
+                value = np.array(value)
+                live.log_metric(f"avg_{key}", value.mean(), plot=False)
 
 
 # %%
@@ -105,48 +377,13 @@ def main(params_file: str = "./params.yaml"):
     print(f" 0 outcome {outcome_df.shape}")
 
     # Combine features
-    df = None
-    transformers = []
-
-    features_to_use = train_params["features_to_use"]
-    for i, (table_file, table_preproc) in enumerate(features_to_use.items()):
-        if table_file is None:
-            raise ValueError("No files to use. Check features_to_use at params.yaml")
-        print(f" {i+1} {table_file}", end=" ", flush=True)
-        # Retrieve the file
-        file_path = repo_data_folder / input_dir_features / f"{table_file}.parquet"
-        # break
-        tmp_file = pd.read_parquet(file_path).set_index("person_id")
-
-        # Make sure we have one row per patient
-        assert (
-            not tmp_file.index.has_duplicates
-        ), f"{table_file} has duplicated person_id values."
-
-        print(f"{tmp_file.shape}", flush=True)
-        if isinstance(df, pd.DataFrame):
-            df = pd.merge(df, tmp_file, left_index=True, right_index=True, how="outer")
-        else:
-            df = tmp_file
-
-        # TODO: Save this data
-        # TODO: Add a check here to see if the preprocessor is listed in preprocessing.py
-        # |-> It can be that is not defined in preprocessing.py or in params.yaml. Suggest it!
-
-        # Add the associated transformers to the list
-        transformers.append(
-            (
-                f"{table_preproc}_{table_file}",
-                preprocessors[table_preproc],
-                tmp_file.columns.tolist(),
-            )
-        )
+    feature_df, transformers = combine_features(gen_params, train_params)
 
     print("Preparing training data...", flush=True)
 
     # Join to ensure alignment X-y
-    X = pd.merge(
-        df,
+    df = pd.merge(
+        feature_df,
         outcome_df,
         left_index=True,
         right_index=True,
@@ -154,9 +391,9 @@ def main(params_file: str = "./params.yaml"):
     )
 
     # Retrieve the outcome
-    y = X["outcome"]
+    y = df["outcome"]
     # Remove columns from outcome
-    X = X.loc[:, list(set(X.columns).difference(set(outcome_df.columns)))]
+    X = df.loc[:, list(set(df.columns).difference(set(outcome_df.columns)))]
     # Retrieve the out
     print(" train data shape:", X.shape, flush=True)
     print(f" class balance: {outcome_df['outcome'].mean():.3f}", flush=True)
@@ -216,97 +453,8 @@ def main(params_file: str = "./params.yaml"):
 
     # %%
     # -- Train with cross_validate strategy ---------------------------
-    # Store results for each iteration
-    # Metrics are stored dinamically depending on computation
-    cv_results = {
-        # "fit_time": [], # TODO
-        # "score_time": [], # TODO
-        "estimator": [],
-        "indices": {"train": [], "calib": [], "test": []},
-        "optimal_threshold": [],
-    }
-
-    for fold_idx in tqdm(
-        range(train_params["n_repeats"]), desc="Training..."
-    ):  # Split into train+calibration vs test
-        train_calib_idx, test_idx = train_test_split(
-            range(len(X)),
-            test_size=train_params["test_size"],
-            stratify=y,
-            random_state=random_state + fold_idx,
-        )
-        X_train_calib, X_test = X.iloc[train_calib_idx], X.iloc[test_idx]
-        y_train_calib, y_test = y.iloc[train_calib_idx], y.iloc[test_idx]
-
-        # Further split train_calib into train and calibration
-        # Use stratified split to maintain class balance
-        train_idx, calib_idx = train_test_split(
-            range(len(X_train_calib)),
-            test_size=train_params["calib_size"],
-            stratify=y_train_calib,
-            random_state=random_state + fold_idx,
-        )
-        X_train, X_calib = X_train_calib.iloc[train_idx], X_train_calib.iloc[calib_idx]
-        y_train, y_calib = y_train_calib.iloc[train_idx], y_train_calib.iloc[calib_idx]
-
-        # Map calib and train indices back to original X
-        original_calib_idx = [train_calib_idx[i] for i in calib_idx]
-        original_train_idx = [train_calib_idx[i] for i in train_idx]
-
-        # Save indices
-        cv_results["indices"]["test"].append(np.array(test_idx))
-        cv_results["indices"]["calib"].append(np.array(original_calib_idx))
-        cv_results["indices"]["train"].append(np.array(original_train_idx))
-
-        # Construct a new unfitted estimator
-        clf_tmp = clone(clf)
-        # Train on training set
-        clf_tmp.fit(X_train, y_train)
-        # Save fitted pipeline
-        cv_results["estimator"].append(clf_tmp)
-
-        # Find threshold on calibration set
-        y_calib_proba = clf_tmp.predict_proba(X_calib)[:, 1]
-        optimal_threshold = find_threshold_for_fpr(
-            y_calib,
-            y_calib_proba,
-            fpr_target=train_params["fpr_target"],
-        )
-
-        # Save optimal_threshold
-        cv_results["optimal_threshold"].append(optimal_threshold)
-
-        # Compute fold metrics
-        splits_dict = {
-            "train": (X_train, y_train),
-            "calib": (X_calib, y_calib),
-            "test": (X_test, y_test),
-        }
-        metrics_fold = {}
-        for split, (X_split, y_split) in splits_dict.items():
-            # Compute confusion matrix
-            y_proba = clf_tmp.predict_proba(X_split)[:, 1]
-            y_pred = (y_proba >= optimal_threshold).astype(int)
-            cm_split = confusion_matrix(y_split, y_pred)
-            metrics_split = calculate_confusion_matrix_metrics(cm_split)
-            # Save metrics from confusion matrix
-            metrics_fold.update(
-                {f"{split}_{key}": value for key, value in metrics_split.items()}
-            )
-            # Add the area under the curves
-            split_roc_auc = roc_auc_score(y_split, y_proba)
-            split_pr_auc = average_precision_score(y_split, y_proba)
-            metrics_fold.update(
-                {f"{split}_AUROC": split_roc_auc, f"{split}_AVG_PREC": split_pr_auc}
-            )
-
-        # Save fold metrics
-        for key, value in metrics_fold.items():
-            # First appearance, add as a list
-            if key not in cv_results:
-                cv_results[key] = [value]
-            else:
-                cv_results[key].append(value)
+    print("Training model...", flush=True)
+    cv_results = train_cv_folds(clf, X, y, train_params, gen_params)
 
     # Refit to all data
     clf = clone(clf)
@@ -314,50 +462,12 @@ def main(params_file: str = "./params.yaml"):
 
     # %%
     # -- Metrics ------------------------------------------------------
-    print("Computing relevant metrics...", flush=True)
-    for key, value in cv_results.items():
-        if key.startswith("test"):
-            value = np.array(value)
-            print(
-                f" {key:<25}",
-                f"{value.mean():>6.3f}  +/- {value.std():>6.3f}  ",
-                f"({value.max():>6.3f}, {value.min():>6.3f})",
-            )
-
-    # Create and save the figure with the aucs
-    plt.style.use("seaborn-v0_8-whitegrid")
-    axes = plot_cv_aucs(cv_results, X, y)
-    fig = axes[0, 0].get_figure()
-    plt.close()
+    compute_final_metrics(cv_results)
 
     # %%
     # -- Save ---------------------------------------------------------
     print(f"Saving to {save_dir}", flush=True)
-    # Save train data
-    df.to_parquet(save_dir / "data.parquet")
-    # Save figure
-    fig.savefig(save_dir / "aucs.png")
-    # Save cv_results
-    with open(save_dir / "cv_results.pkl", "wb") as f:
-        dump(cv_results, f, protocol=5)
-    # Save model
-    with open(save_dir / "best_model.pkl", "wb") as f:
-        dump(clf, f, protocol=5)
-
-    # Save the log for dvc
-    with Live(dir=save_dir, report="md", save_dvc_exp=False) as live:
-        # Log the model
-        live.log_artifact(
-            str(save_dir / "best_model.pkl"),
-            type="model",
-        )
-        # Log the aucs image
-        live.log_image("aucs.png", fig)
-        # Log the metrics
-        for key, value in cv_results.items():
-            if key.startswith("test"):
-                value = np.array(value)
-                live.log_metric(f"avg_{key}", value.mean(), plot=False)
+    save_results(clf, cv_results, save_dir, X, y)
 
     # %%
     # -- Restore original stdout and close file -----------------------
