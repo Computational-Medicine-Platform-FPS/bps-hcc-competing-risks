@@ -105,6 +105,7 @@ stages:
     - ${general_params.repo_data_folder}/scores_raw/
     params:
     - general_params.repo_data_folder
+    - restricted_score_params
     - params_segmentation.yaml:
     outs:
     - ${general_params.repo_data_folder}/scores_restricted/
