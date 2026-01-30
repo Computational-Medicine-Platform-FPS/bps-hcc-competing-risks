@@ -18,6 +18,41 @@ from src.utils.files import read_params
 from src.utils.TeeOutput import TeeOutput, print_params
 
 
+def process_survival_data(data_survival):
+    """
+    Process survival data by computing time intervals and deduplicating.
+
+    Calculates time from index to end date, converts to months, filters
+    positive durations, and keeps the first record per person.
+
+    Parameters
+    ----------
+    data_survival : pl.DataFrame
+        Input DataFrame with columns 'person_id', 'index_date', and 'end_date'.
+
+    Returns
+    -------
+    pl.DataFrame
+        Processed DataFrame with added columns 'days_to_end_date' (days) and
+        'months_to_end_date (months)', filtered for positive durations, with
+        one row per person_id (earliest index_date).
+    """
+
+    return (
+        data_survival.drop_nulls(subset=["index_date", "end_date"])
+        .with_columns(
+            (pl.col("end_date") - pl.col("index_date"))
+            .dt.total_days()
+            .alias("days_to_end_date")
+        )
+        .with_columns((pl.col("time_to_end_date") / 30).alias("months_to_end_date"))
+        .filter(pl.col("months_to_end_date") > 0)
+        # Get the only the first row per person (first index_date)
+        .group_by("person_id")
+        .agg(pl.all().sort_by("index_date").first())
+    )
+
+
 # %%
 def main(
     params_file="./params.yaml", params_segment_file: str = "./params_segmentation.yaml"
@@ -90,6 +125,10 @@ def main(
             f" {n_initial-restricted_score_tmp.shape[0]:>6} patients without",
             f"{set_score} records were removed",
         )
+
+        # %%
+        # Add durations columns
+        restricted_score_tmp = process_survival_data(restricted_score_tmp)
 
         # %%
         # -- Filter hcc patients at index_point (start of the study) ------

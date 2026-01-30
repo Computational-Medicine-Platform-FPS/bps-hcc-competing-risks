@@ -70,27 +70,6 @@ def set_segmentation(scores, score_segmentation):
     return scores
 
 
-def process_survival_data(data_survival):
-    # Select the subset of data
-    return (
-        data_survival.with_columns(
-            (pl.col("end_date") - pl.col("index_date"))
-            .dt.total_days()
-            .alias("time_to_end_date")
-        )
-        .with_columns(
-            (pl.col("time_to_end_date") / 30).alias("time_to_end_date (months)")
-        )
-        .filter(pl.col("time_to_end_date (months)") > 0)
-        .sort("person_id", "index_date")
-        .group_by(
-            ["person_id"],
-            maintain_order=True,
-        )
-        .first()
-    )
-
-
 def compute_multivariate_log_rank_test(
     data_survival, score, ax, max_months, pos_y="high"
 ):
@@ -306,8 +285,6 @@ def main(
             key: value for key, value in segmentation.items() if key == set_score
         }
         data_survival = set_segmentation(score_df, score_segmentation)
-
-        data_survival = process_survival_data(data_survival)
 
         # %%
         print(" Fitting the estimators... ", flush=True)
