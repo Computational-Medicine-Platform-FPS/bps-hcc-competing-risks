@@ -45,7 +45,7 @@ def process_survival_data(data_survival):
             .dt.total_days()
             .alias("days_to_end_date")
         )
-        .with_columns((pl.col("time_to_end_date") / 30).alias("months_to_end_date"))
+        .with_columns((pl.col("days_to_end_date") / 30).alias("months_to_end_date"))
         .filter(pl.col("months_to_end_date") > 0)
         # Get the only the first row per person (first index_date)
         .group_by("person_id")
@@ -143,6 +143,12 @@ def main(
         print(
             f" {n_initial-restricted_score_tmp.shape[0]:>6} patients with less than 6 months",
             f"between {set_score} date and hcc date were removed.",
+        )
+
+        # Now we create a new column, months_since_landmark, to account for the fact
+        # that no hcc happens until 6 months since the measurement, because we removed them.
+        restricted_score_tmp = restricted_score_tmp.with_columns(
+            (pl.col("months_to_end_date") - 6).alias("months_since_landmark")
         )
 
         # %%
