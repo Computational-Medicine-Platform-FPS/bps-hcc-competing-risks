@@ -46,7 +46,7 @@ stages:
     deps:
     - path: ./data//clean/
       hash: md5
-      md5: ace3c60cf8be10a2ba75a2f35f334d2b.dir
+      md5: 0c4ac6672748981acdc4a087ece129a2.dir
       size: 981590780
       nfiles: 15
     - path: src/cohort_generation/
@@ -78,8 +78,8 @@ stages:
     outs:
     - path: ./data//population/
       hash: md5
-      md5: ab52439900991c6434338beccc41c1c7.dir
-      size: 858584040
+      md5: 9856d6949b084c1e0acb9bd5f9eba7e7.dir
+      size: 860357298
       nfiles: 16
   set_history:
     cmd: pixi run python src/set_history.py
@@ -283,7 +283,7 @@ stages:
     outs:
     - path: ./data//clean/
       hash: md5
-      md5: ace3c60cf8be10a2ba75a2f35f334d2b.dir
+      md5: 0c4ac6672748981acdc4a087ece129a2.dir
       size: 981590780
       nfiles: 15
   clean_population:
@@ -291,8 +291,8 @@ stages:
     deps:
     - path: ./data//population/
       hash: md5
-      md5: ab52439900991c6434338beccc41c1c7.dir
-      size: 858584040
+      md5: 9856d6949b084c1e0acb9bd5f9eba7e7.dir
+      size: 860357298
       nfiles: 16
     - path: src/clean_population.py
       hash: md5
@@ -311,16 +311,16 @@ stages:
     outs:
     - path: ./data//population_clean/
       hash: md5
-      md5: ca7e309a35a086759fa6444ce9cab615.dir
-      size: 808509741
+      md5: 1264a383168a6c450f398f0c181b8527.dir
+      size: 807951665
       nfiles: 16
   gen_scores_data:
     cmd: pixi run python src/gen_scores_data.py
     deps:
     - path: ./data//population_clean/
       hash: md5
-      md5: ca7e309a35a086759fa6444ce9cab615.dir
-      size: 808509741
+      md5: 1264a383168a6c450f398f0c181b8527.dir
+      size: 807951665
       nfiles: 16
     - path: src/gen_scores_data.py
       hash: md5
@@ -328,8 +328,8 @@ stages:
       size: 8913
     - path: src/scores/
       hash: md5
-      md5: 62e3aad7980f57a9e0b7354fcc4b58f7.dir
-      size: 64756
+      md5: 0591bcbb648c1ce33a90d78ee7acd874.dir
+      size: 64755
       nfiles: 12
     params:
       params.yaml:
@@ -337,8 +337,8 @@ stages:
     outs:
     - path: ./data//scores_raw/
       hash: md5
-      md5: 3e3fe871f89f2de919c46fa368e576f5.dir
-      size: 15227882
+      md5: 6cae68d1b6fb723968fe4ef945fe65fb.dir
+      size: 15122352
       nfiles: 3
   set_history_scores:
     cmd: pixi run python src/set_history_scores.py
@@ -445,18 +445,19 @@ stages:
     deps:
     - path: ./data//scores_restricted/
       hash: md5
-      md5: d283a3c961ffc7dd0f933415ab93d921.dir
-      size: 2591722
+      md5: 5c5745c3a3da2890e780ff546f6ab7cd.dir
+      size: 3313303
       nfiles: 10
     - path: src/compute_survival.py
       hash: md5
-      md5: 64ed43ed9c4d33901f3f1faa3529bcd6
-      size: 10928
+      md5: 8025cbd5d80a045946596f1a8588c0f1
+      size: 11190
     params:
       params.yaml:
         general_params.repo_data_folder: ./data/
         survival_analysis_params:
-          max_months: 60
+          duration_col: months_since_index_date
+          max_duration: 60
       params_segmentation.yaml:
         score_segmentation:
           A3B_score_old:
@@ -531,29 +532,32 @@ stages:
     outs:
     - path: ./data//survival_analysis/
       hash: md5
-      md5: d2d8bc8762adae778219c244f0c3fea1.dir
-      size: 9837228
+      md5: d9f835d142a1f0374a3169661538792f.dir
+      size: 10262438
       nfiles: 55
   gen_restricted_scores:
     cmd: pixi run python src/gen_restricted_scores.py
     deps:
     - path: ./data//scores_raw/
       hash: md5
-      md5: 3e3fe871f89f2de919c46fa368e576f5.dir
-      size: 15227882
+      md5: 6cae68d1b6fb723968fe4ef945fe65fb.dir
+      size: 15122352
       nfiles: 3
     - path: src/gen_restricted_scores.py
       hash: md5
-      md5: 8f92e304e729c929defe1d0f3f392c82
-      size: 4953
+      md5: 6cfaa4dbcb63fdb048f3623b485892e0
+      size: 7075
     - path: src/scores/
       hash: md5
-      md5: 62e3aad7980f57a9e0b7354fcc4b58f7.dir
-      size: 64756
+      md5: 0591bcbb648c1ce33a90d78ee7acd874.dir
+      size: 64755
       nfiles: 12
     params:
       params.yaml:
         general_params.repo_data_folder: ./data/
+        restricted_score_params:
+          date_to_pick: first
+          remove_patients_6_month_index_to_hcc: false
       params_segmentation.yaml:
         score_segmentation:
           A3B_score_old:
@@ -628,6 +632,6 @@ stages:
     outs:
     - path: ./data//scores_restricted/
       hash: md5
-      md5: 4002d4afad5408c6569e7c1081417942.dir
-      size: 2593611
+      md5: 5c5745c3a3da2890e780ff546f6ab7cd.dir
+      size: 3313303
       nfiles: 10
