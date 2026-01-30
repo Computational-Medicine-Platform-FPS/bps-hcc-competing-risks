@@ -33,7 +33,7 @@ def process_survival_data(data_survival):
     Returns
     -------
     pl.DataFrame
-        Processed DataFrame with added columns 'days_to_end_date' (days) and
+        Processed DataFrame with added columns 'days_since_index' (days) and
         'months_to_end_date (months)', filtered for positive durations, with
         one row per person_id (earliest index_date).
     """
@@ -43,10 +43,12 @@ def process_survival_data(data_survival):
         .with_columns(
             (pl.col("end_date") - pl.col("index_date"))
             .dt.total_days()
-            .alias("days_to_end_date")
+            .alias("days_since_index_date")
         )
-        .with_columns((pl.col("days_to_end_date") / 30).alias("months_to_end_date"))
-        .filter(pl.col("months_to_end_date") > 0)
+        .with_columns(
+            (pl.col("days_since_index_date") / 30).alias("months_since_index_date")
+        )
+        .filter(pl.col("months_since_index_date") > 0)
         # Get the only the first row per person (first index_date)
         .group_by("person_id")
         .agg(pl.all().sort_by("index_date").first())
@@ -148,7 +150,7 @@ def main(
         # Now we create a new column, months_since_landmark, to account for the fact
         # that no hcc happens until 6 months since the measurement, because we removed them.
         restricted_score_tmp = restricted_score_tmp.with_columns(
-            (pl.col("months_to_end_date") - 6).alias("months_since_landmark")
+            (pl.col("months_since_index_date") - 6).alias("months_since_landmark")
         )
 
         # %%
