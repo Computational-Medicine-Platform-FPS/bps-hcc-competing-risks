@@ -144,15 +144,21 @@ def main(
                 | ((pl.col("hcc_date") - pl.col("index_date")).dt.total_days() >= 180)
             )
 
-            # Now we create a new column, months_since_landmark, to account for the fact
-            # that no hcc happens until 6 months since the measurement, because we removed them.
-            restricted_score_tmp = restricted_score_tmp.with_columns(
-                (pl.col("months_since_index_date") - 6).alias("months_since_landmark")
-            )
-
             print(
                 f" {n_initial-restricted_score_tmp.shape[0]:>6} patients with less than 6 months",
                 f"between {set_score} date and hcc date were removed.",
+            )
+
+            # Now we create a new column, months_since_landmark, to account for the fact
+            # that no hcc happens until 6 months since the measurement, because we removed them.
+            n_initial = restricted_score_tmp.shape[0]
+            restricted_score_tmp = restricted_score_tmp.with_columns(
+                (pl.col("months_since_index_date") - 6).alias("months_since_landmark")
+            ).filter(pl.col("months_since_landmark") > 0)
+
+            print(
+                f" {n_initial-restricted_score_tmp.shape[0]:>6} patients were also removed",
+                "due to negative months_since_landmark.",
             )
 
         # %%
