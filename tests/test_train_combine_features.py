@@ -1,5 +1,5 @@
 # tests/test_combine_features.py
-from pathlib import Path
+import pathlib
 from typing import Any, Dict, List, Tuple
 from unittest.mock import Mock, patch
 
@@ -8,94 +8,80 @@ import pytest
 
 # Import the function to test
 from src.train import combine_features
+from src.utils.files import read_params
 
 
-def test_combine_features_single_table():
+def test_combine_features_single_table(test_data_dir, sample_sociodemo_age):
     """Test combining features from a single table."""
     # Mock data
-    gen_params = {"repo_data_folder": Path("/mock/path")}
-    train_params = {"features_to_use": {"table1": "preproc1"}}
+    gen_params = {"repo_data_folder": f"{test_data_dir}/"}
+    train_params = {"features_to_use": {"sociodemo_age": "sociodemo_age_prep"}}
 
-    # Mock parquet file
-    mock_df = pd.DataFrame(
-        {"person_id": [1, 2, 3], "feature1": [10, 20, 30], "feature2": [100, 200, 300]}
-    ).set_index("person_id")
+    df, transformers = combine_features(gen_params, train_params)
 
-    with patch("src.train.pd.read_parquet", return_value=mock_df):
-        with patch("src.train.preprocessors", {"preproc1": Mock()}):
-            df, transformers = combine_features(gen_params, train_params)
-
-            # Check result - Verify that the returned value is a DataFrame
-            assert isinstance(df, pd.DataFrame)
-            # Check result - Verify that the DataFrame has person_id as index
-            assert df.index.name == "person_id"
-            # Check result - Verify that we have 3 rows (one per person)
-            assert len(df) == 3
-            # Check result - Verify that feature1 column exists in the DataFrame
-            assert "feature1" in df.columns
-            # Check result - Verify that feature2 column exists in the DataFrame
-            assert "feature2" in df.columns
-            # Check result - Verify that we have exactly 1 transformer entry
-            assert len(transformers) == 1
+    # Check result - Verify that the returned value is a DataFrame
+    assert isinstance(df, pd.DataFrame)
+    # Check result - Verify that the DataFrame has person_id as index
+    assert df.index.name == "person_id"
+    # Check result - Verify that we have 50 rows
+    assert len(df) == 50
+    # Check result - Verify that features column exists in the DataFrame
+    assert "age_at_index_days" in df.columns
+    # Check result - Verify that we have exactly 2 transformer entry
+    assert len(transformers) == 1
 
 
-def test_combine_features_multiple_tables():
+def test_combine_features_multiple_tables(
+    test_data_dir, sample_sociodemo_age, sample_sociodemo_cat
+):
     """Test combining features from multiple tables."""
-    gen_params = {"repo_data_folder": Path("/mock/path")}
-    train_params = {"features_to_use": {"table1": "preproc1", "table2": "preproc2"}}
+    # Mock data
+    gen_params = {"repo_data_folder": f"{test_data_dir}/"}
+    train_params = {
+        "features_to_use": {
+            "sociodemo_age": "sociodemo_age_prep",
+            "sociodemo_cat": "sociodemo_cat_prep",
+        }
+    }
 
-    # Mock data for first table
-    mock_df1 = pd.DataFrame(
-        {"person_id": [1, 2, 3], "feature1": [10, 20, 30]}
-    ).set_index("person_id")
+    df, transformers = combine_features(gen_params, train_params)
 
-    # Mock data for second table
-    mock_df2 = pd.DataFrame(
-        {"person_id": [1, 2, 3], "feature2": [100, 200, 300]}
-    ).set_index("person_id")
-
-    with patch("src.train.pd.read_parquet") as mock_read_parquet:
-        mock_read_parquet.side_effect = [mock_df1, mock_df2]
-        with patch("src.train.preprocessors", {"preproc1": Mock(), "preproc2": Mock()}):
-            df, transformers = combine_features(gen_params, train_params)
-
-            # Check result - Verify that the returned value is a DataFrame
-            assert isinstance(df, pd.DataFrame)
-            # Check result - Verify that we have 3 rows (one per person)
-            assert len(df) == 3
-            # Check result - Verify that feature1 column exists in the DataFrame
-            assert "feature1" in df.columns
-            # Check result - Verify that feature2 column exists in the DataFrame
-            assert "feature2" in df.columns
-            # Check result - Verify that we have exactly 2 transformer entries
-            assert len(transformers) == 2
+    # Check result - Verify that the returned value is a DataFrame
+    assert isinstance(df, pd.DataFrame)
+    # Check result - Verify that the DataFrame has person_id as index
+    assert df.index.name == "person_id"
+    # Check result - Verify that we have 50 rows
+    assert len(df) == 50
+    # Check result - Verify that features column exists in the DataFrame
+    assert "age_at_index_days" in df.columns
+    assert "gender_concept_id" in df.columns
+    assert "location_source_value" in df.columns
+    # Check result - Verify that we have exactly 2 transformer entry
+    assert len(transformers) == 2
 
 
 def test_combine_features_duplicate_person_id():
     """Test that function raises error for duplicate person_id values."""
-    gen_params = {"repo_data_folder": Path("/mock/path")}
+    gen_params = {"repo_data_folder": pathlib.Path("/mock/path")}
     train_params = {"features_to_use": {"table1": "preproc1"}}
 
     # Mock data with duplicates
-    mock_df = pd.DataFrame(
-        {"person_id": [1, 1, 2], "feature1": [10, 20, 30]}
-    ).set_index("person_id")
+    mock_df = pd.DataFrame({"person_id": [1, 1, 2], "feature1": [10, 20, 30]})
 
     with patch("src.train.pd.read_parquet", return_value=mock_df):
-        with patch("src.train.preprocessors", {"preproc1": Mock()}):
-            # Check result - Verify that AssertionError is raised for duplicate person_id
-            with pytest.raises(
-                AssertionError, match="table1 has duplicated person_id values."
-            ):
+        # Mock the Path.exists method to return True
+        with patch.object(pathlib.Path, "exists", return_value=True):
+            with pytest.raises(AssertionError, match="has duplicated person_id values"):
                 combine_features(gen_params, train_params)
 
 
 def test_combine_features_file_not_found():
     """Test that function raises FileNotFoundError for missing files."""
-    gen_params = {"repo_data_folder": Path("/mock/path")}
+    gen_params = {"repo_data_folder": pathlib.Path("/mock/path")}
     train_params = {"features_to_use": {"table1": "preproc1"}}
 
-    with patch("src.train.Path.exists", return_value=False):
+    # Mock the Path.exists method to return True
+    with patch.object(pathlib.Path, "exists", return_value=True):
         # Check result - Verify that FileNotFoundError is raised for missing file
         with pytest.raises(FileNotFoundError, match="Feature file not found"):
             combine_features(gen_params, train_params)
