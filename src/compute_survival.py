@@ -25,6 +25,25 @@ from src.utils.TeeOutput import TeeOutput, print_params
 
 
 def set_segmentation(scores, score_segmentation):
+    """
+    Add segment group columns to a DataFrame based on score ranges.
+
+    Parameters
+    ----------
+    scores : pl.DataFrame
+        Input DataFrame containing score columns.
+    score_segmentation : dict
+        Nested dictionary mapping score names to segment definitions.
+        Format: {score_name: {segment_name: (low_lim, high_lim), ...}, ...}
+        Ranges are half-open intervals [low_lim, high_lim).
+
+    Returns
+    -------
+    pl.DataFrame
+        DataFrame with added columns named '{score}_group' containing
+        segment names for each score.
+    """
+
     for score, segments in score_segmentation.items():
         when_then_expr = None
 
