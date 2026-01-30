@@ -47,6 +47,9 @@ def set_segmentation(scores, score_segmentation):
     for score, segments in score_segmentation.items():
         when_then_expr = None
 
+        if score not in scores.columns:
+            raise ValueError(f"Score column '{score}' not found in DataFrame")
+
         for segment_name, (low_lim, high_lim) in segments.items():
             # Define the segment condition
             condition = (float(low_lim) <= pl.col(score)) & (
