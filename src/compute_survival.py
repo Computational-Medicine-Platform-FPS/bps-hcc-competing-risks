@@ -74,16 +74,16 @@ def set_segmentation(scores, score_segmentation):
 
 
 def compute_multivariate_log_rank_test(
-    data_survival, score, ax, max_months, pos_y="high"
+    data_survival, score, ax, duration_col, max_duration, pos_y="high"
 ):
 
     df = data_survival.to_pandas()
     # Perform statistic test by segment
-    for time_lim in list(range(max_months, 12 - 1, -12)):
+    for time_lim in list(range(max_duration, 12 - 1, -12)):
         results = multivariate_logrank_test(
-            df["time_to_end_date (months)"],
+            df[duration_col],
             df[f"{score}_group"],
-            df["event"],
+            df["outcome"],
             alpha=0.95,
             t_0=time_lim,
         )
@@ -103,7 +103,10 @@ def compute_multivariate_log_rank_test(
     return ax
 
 
-def fit_Kaplan_Meier(data_survival, score_segmentation, max_months):
+def fit_Kaplan_Meier(data_survival, score_segmentation, surv_params):
+
+    duration_col = surv_params["duration_col"]
+    max_duration = surv_params["max_duration"]
 
     score, groups = next(iter(score_segmentation.items()))
 
@@ -119,7 +122,7 @@ def fit_Kaplan_Meier(data_survival, score_segmentation, max_months):
     for group in groups:
         data_group = data_survival.filter(pl.col(f"{score}_group") == group)
         fitter = KaplanMeierFitter().fit(
-            data_group.get_column("time_to_end_date (months)"),
+            data_group.get_column(duration_col),
             data_group.get_column("outcome"),
             label=group,
         )
@@ -128,9 +131,9 @@ def fit_Kaplan_Meier(data_survival, score_segmentation, max_months):
 
     # Make the plot nicer
     ax.set_title(f"{score} - Survival function")
-    ax.set_xlabel("Months since first measurement")
-    ax.set_xticks(range(0, max_months + 1, 12))
-    ax.set_xlim([0, max_months + 6])
+    ax.set_xlabel(duration_col.capitalize().replace("_", " "))
+    ax.set_xticks(range(0, max_duration + 1, 12))
+    ax.set_xlim([0, max_duration + 6])
     ax.set_ylabel("Survival probability")
     ax.set_yticks(np.arange(0.0, 1.1, 0.02))
     ax.set_ylim([0.74, 1.0])
@@ -139,10 +142,10 @@ def fit_Kaplan_Meier(data_survival, score_segmentation, max_months):
     add_at_risk_counts(
         *[kmf for _, kmf in fitters_dict.items()],
         ax=ax,
-        xticks=range(0, max_months + 1, 12),
+        xticks=range(0, max_duration + 1, 12),
     )
     ax = compute_multivariate_log_rank_test(
-        data_survival, score, ax, max_months, pos_y="low"
+        data_survival, score, ax, duration_col, max_duration, pos_y="low"
     )
 
     plt.tight_layout()
@@ -150,7 +153,10 @@ def fit_Kaplan_Meier(data_survival, score_segmentation, max_months):
     return fig
 
 
-def fit_Nelson_Aalen(data_survival, score_segmentation, max_months):
+def fit_Nelson_Aalen(data_survival, score_segmentation, surv_params):
+
+    duration_col = surv_params["duration_col"]
+    max_duration = surv_params["max_duration"]
 
     score, groups = next(iter(score_segmentation.items()))
 
@@ -166,7 +172,7 @@ def fit_Nelson_Aalen(data_survival, score_segmentation, max_months):
     for group in groups:
         data_group = data_survival.filter(pl.col(f"{score}_group") == group)
         fitter = NelsonAalenFitter().fit(
-            data_group.get_column("time_to_end_date (months)"),
+            data_group.get_column(duration_col),
             data_group.get_column("outcome"),
             label=group,
         )
@@ -175,9 +181,9 @@ def fit_Nelson_Aalen(data_survival, score_segmentation, max_months):
 
     # Make the plot nicer
     ax.set_title(f"{score} - Cumulative hazard")
-    ax.set_xlabel("Months since first measurement")
-    ax.set_xticks(range(0, max_months + 1, 12))
-    ax.set_xlim([0, max_months + 6])
+    ax.set_xlabel(duration_col.capitalize().replace("_", " "))
+    ax.set_xticks(range(0, max_duration + 1, 12))
+    ax.set_xlim([0, max_duration + 6])
     ax.set_ylabel("Cumulative incidence")
     ax.set_yticks(np.arange(0.0, 0.19, 0.01))
     ax.set_ylim([0.0, 0.18])
@@ -186,7 +192,7 @@ def fit_Nelson_Aalen(data_survival, score_segmentation, max_months):
     add_at_risk_counts(
         *[naf for _, naf in fitters_dict.items()],
         ax=ax,
-        xticks=range(0, max_months + 1, 12),
+        xticks=range(0, max_duration + 1, 12),
     )
     # ax = compute_multivariate_log_rank_test(
     #     data_survival, score, ax, max_months, pos_y="high"
@@ -197,7 +203,10 @@ def fit_Nelson_Aalen(data_survival, score_segmentation, max_months):
     return fig
 
 
-def fit_Aalen_Johansen(data_survival, score_segmentation, max_months):
+def fit_Aalen_Johansen(data_survival, score_segmentation, surv_params):
+
+    duration_col = surv_params["duration_col"]
+    max_duration = surv_params["max_duration"]
 
     score, groups = next(iter(score_segmentation.items()))
 
@@ -213,7 +222,7 @@ def fit_Aalen_Johansen(data_survival, score_segmentation, max_months):
     for group in groups:
         data_group = data_survival.filter(pl.col(f"{score}_group") == group)
         fitter = AalenJohansenFitter(calculate_variance=True).fit(
-            data_group.get_column("time_to_end_date (months)"),
+            data_group.get_column(duration_col),
             data_group.get_column("event"),
             event_of_interest=1,
             label=group,
@@ -223,9 +232,9 @@ def fit_Aalen_Johansen(data_survival, score_segmentation, max_months):
 
     # Make the plot nicer
     ax.set_title(f"{score} - Competing risks cumulative incidence function")
-    ax.set_xlabel("Months since first measurement")
-    ax.set_xticks(range(0, max_months + 1, 12))
-    ax.set_xlim([0, max_months + 6])
+    ax.set_xlabel(duration_col.capitalize().replace("_", " "))
+    ax.set_xticks(range(0, max_duration + 1, 12))
+    ax.set_xlim([0, max_duration + 6])
     ax.set_ylabel("Cumulative density")
     ax.set_yticks(np.arange(0.0, 0.19, 0.01))
     ax.set_ylim([0.0, 0.18])
@@ -234,7 +243,7 @@ def fit_Aalen_Johansen(data_survival, score_segmentation, max_months):
     add_at_risk_counts(
         *[naf for _, naf in fitters_dict.items()],
         ax=ax,
-        xticks=range(0, max_months + 1, 12),
+        xticks=range(0, max_duration + 1, 12),
     )
 
     plt.tight_layout()
@@ -293,17 +302,13 @@ def main(
         print(" Fitting the estimators... ", flush=True)
 
         print("  Kaplan Meier... ", flush=True, end="")
-        fig = fit_Kaplan_Meier(
-            data_survival, score_segmentation, surv_params["max_months"]
-        )
+        fig = fit_Kaplan_Meier(data_survival, score_segmentation, surv_params)
         fig.savefig(output_dir / f"Kaplan_Meier_{set_score}.png", dpi=300)
         fig.savefig(output_dir / f"Kaplan_Meier_{set_score}.pdf", dpi=300)
         print("Done!")
 
         print("  Nelson Aalen... ", flush=True, end="")
-        fig = fit_Nelson_Aalen(
-            data_survival, score_segmentation, surv_params["max_months"]
-        )
+        fig = fit_Nelson_Aalen(data_survival, score_segmentation, surv_params)
         fig.savefig(output_dir / f"Nelson_Aalen_{set_score}.png", dpi=300)
         fig.savefig(output_dir / f"Nelson_Aalen_{set_score}.pdf", dpi=300)
         print("Done!")
@@ -313,9 +318,7 @@ def main(
             warnings.filterwarnings(
                 "once", message=".*Tied event times were detected.*"
             )
-            fig = fit_Aalen_Johansen(
-                data_survival, score_segmentation, surv_params["max_months"]
-            )
+            fig = fit_Aalen_Johansen(data_survival, score_segmentation, surv_params)
         fig.savefig(output_dir / f"Aalen_Johansen_{set_score}.png", dpi=300)
         fig.savefig(output_dir / f"Aalen_Johansen_{set_score}.pdf", dpi=300)
         print("Done!")
