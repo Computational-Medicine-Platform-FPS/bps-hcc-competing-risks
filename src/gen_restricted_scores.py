@@ -134,27 +134,29 @@ def main(
 
         # %%
         # -- Filter hcc patients at index_point (start of the study) ------
-        # If a patient has less than 6 months between the measurement (index_date)
-        # and the hcc_date, he might have it already, so we remove them
-        n_initial = restricted_score_tmp.shape[0]
-        restricted_score_tmp = restricted_score_tmp.filter(
-            pl.col("hcc_date").is_null()
-            | ((pl.col("hcc_date") - pl.col("index_date")).dt.total_days() >= 180)
-        )
+        if restricted_score_params["remove_patients_6_month_index_to_hcc"]:
 
-        print(
-            f" {n_initial-restricted_score_tmp.shape[0]:>6} patients with less than 6 months",
-            f"between {set_score} date and hcc date were removed.",
-        )
+            # If a patient has less than 6 months between the measurement (index_date)
+            # and the hcc_date, he might have it already, so we remove them
+            n_initial = restricted_score_tmp.shape[0]
+            restricted_score_tmp = restricted_score_tmp.filter(
+                pl.col("hcc_date").is_null()
+                | ((pl.col("hcc_date") - pl.col("index_date")).dt.total_days() >= 180)
+            )
 
-        # Now we create a new column, months_since_landmark, to account for the fact
-        # that no hcc happens until 6 months since the measurement, because we removed them.
-        restricted_score_tmp = restricted_score_tmp.with_columns(
-            (pl.col("months_since_index_date") - 6).alias("months_since_landmark")
-        )
+            # Now we create a new column, months_since_landmark, to account for the fact
+            # that no hcc happens until 6 months since the measurement, because we removed them.
+            restricted_score_tmp = restricted_score_tmp.with_columns(
+                (pl.col("months_since_index_date") - 6).alias("months_since_landmark")
+            )
+
+            print(
+                f" {n_initial-restricted_score_tmp.shape[0]:>6} patients with less than 6 months",
+                f"between {set_score} date and hcc date were removed.",
+            )
 
         # %%
-        # -- Save -------------------------------------------------
+        # -- Save -----------------------------------------------------
         restricted_score_tmp.write_parquet(
             output_dir / f"restricted_{set_score}.parquet"
         )
