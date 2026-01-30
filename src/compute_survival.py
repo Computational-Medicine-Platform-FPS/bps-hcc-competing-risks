@@ -25,7 +25,6 @@ from src.utils.TeeOutput import TeeOutput, print_params
 
 
 def set_segmentation(scores, score_segmentation):
-
     for score, segments in score_segmentation.items():
         when_then_expr = None
 
@@ -127,7 +126,7 @@ def fit_Kaplan_Meier(data_survival, score_segmentation, max_months):
         fitters_dict[group] = fitter
 
     # Make the plot nicer
-    ax.set_title(f"{score} - Kaplan Meier estimator")
+    ax.set_title(f"{score} - Survival function")
     ax.set_xlabel("Months since first measurement")
     ax.set_xticks(range(0, max_months + 1, 12))
     ax.set_xlim([0, max_months + 6])
@@ -174,7 +173,7 @@ def fit_Nelson_Aalen(data_survival, score_segmentation, max_months):
         fitters_dict[group] = fitter
 
     # Make the plot nicer
-    ax.set_title(f"{score} - Nelson Aalen estimator")
+    ax.set_title(f"{score} - Cumulative hazard")
     ax.set_xlabel("Months since first measurement")
     ax.set_xticks(range(0, max_months + 1, 12))
     ax.set_xlim([0, max_months + 6])
@@ -222,7 +221,7 @@ def fit_Aalen_Johansen(data_survival, score_segmentation, max_months):
         fitters_dict[group] = fitter
 
     # Make the plot nicer
-    ax.set_title(f"{score} - Aalen Johansen estimator")
+    ax.set_title(f"{score} - Competing risks cumulative incidence function")
     ax.set_xlabel("Months since first measurement")
     ax.set_xticks(range(0, max_months + 1, 12))
     ax.set_xlim([0, max_months + 6])
