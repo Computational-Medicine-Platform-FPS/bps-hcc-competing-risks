@@ -42,7 +42,7 @@ score_segmentation:
     low_risk:
       - "-inf"
       - 120
-    int_rish:
+    int_risk:
       - 120
       - 240
     high_risk:
