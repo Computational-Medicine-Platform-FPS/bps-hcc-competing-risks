@@ -74,6 +74,11 @@ def combine_features(
     df = None
     transformers = []
 
+    if len(features_to_use) == 0:
+        raise ValueError(
+            "No features_to_use provided. Check features_to_use at params.yaml"
+        )
+
     for i, (table_file, table_preproc) in enumerate(features_to_use.items()):
         if table_file is None:
             raise ValueError("No files to use. Check features_to_use at params.yaml")
@@ -279,8 +284,8 @@ def save_results(
         Target variable
     """
     # Save train data
-    X.to_parquet(save_dir / "X.parquet")
-    y.to_parquet(save_dir / "y.parquet")
+    pd.DataFrame(X).to_parquet(save_dir / "X.parquet")
+    pd.DataFrame(y).to_parquet(save_dir / "y.parquet")
 
     # Create and save the figure with the aucs
     plt.style.use("seaborn-v0_8-whitegrid")
