@@ -87,6 +87,17 @@ stages:
     - train_params
     outs:
     - ${general_params.repo_data_folder}/train/
+  predict_risk:
+    cmd: pixi run python src/predict_risk.py
+    deps:
+    - src/predict_risk.py
+    - src/survival/
+    - ${general_params.repo_data_folder}/train/
+    params:
+    - general_params.repo_data_folder
+    - predict_risk_params
+    outs:
+    - ${general_params.repo_data_folder}/predict_risk/
   gen_scores_data:
     cmd: pixi run python src/gen_scores_data.py
     deps:
