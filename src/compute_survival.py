@@ -115,6 +115,9 @@ def fit_Kaplan_Meier(data_survival, score_segmentation, surv_params):
         height = 6
     elif len(groups) == 3:
         height = 6.7
+    else:
+        height = 6.4
+
     fig, ax = plt.subplots(1, 1, figsize=(8, height))
 
     # Start the fitting and plotting
@@ -165,6 +168,9 @@ def fit_Nelson_Aalen(data_survival, score_segmentation, surv_params):
         height = 6
     elif len(groups) == 3:
         height = 6.7
+    else:
+        height = 6.4
+
     fig, ax = plt.subplots(1, 1, figsize=(8, height))
 
     # Start the fitting and plotting
@@ -215,6 +221,9 @@ def fit_Aalen_Johansen(data_survival, score_segmentation, surv_params):
         height = 6
     elif len(groups) == 3:
         height = 6.7
+    else:
+        height = 6.4
+
     fig, ax = plt.subplots(1, 1, figsize=(8, height))
 
     # Start the fitting and plotting
