@@ -91,6 +91,8 @@ featurize_params:
         output_name: procedure_count_source_icd10
         n_char: 3
         prefix: proc_
+
+# -- Train params --
 train_params:
   fpr_target: 0.1
   n_repeats: 100
@@ -121,11 +123,12 @@ train_params:
     name: ebm
     params:
 
-# -- Predict params --
+# -- Score generation params --
 restricted_score_params:
   date_to_pick: first
   remove_patients_6_month_index_to_hcc: False
 
+# -- Survival Analysis params --
 survival_analysis_params:
   duration_col: months_since_index_date # days_since_index_date, months_since_index_date, months_since_landmark
   max_duration: 60
