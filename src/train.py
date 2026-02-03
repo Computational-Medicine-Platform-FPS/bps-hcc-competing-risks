@@ -411,22 +411,21 @@ def main(params_file: str = "./params.yaml"):
     preprocessor = ColumnTransformer(transformers=transformers)
 
     # Apply feature selection, if any
+    feature_selection = "passthrough"
     if train_params.get("feature_selection", False):
 
         selector_name = list(train_params["feature_selection"].keys())[0]
 
         if selector_name == "SelectKBest":
             selector_params = train_params["feature_selection"][selector_name]
-            final_preprocessor = Pipeline(
+            feature_selection = Pipeline(
                 steps=[("SelectKBest", SelectKBest(**selector_params))]
             )
         elif selector_name == "SelectPercentile":
             selector_params = train_params["feature_selection"][selector_name]
-            final_preprocessor = Pipeline(
+            feature_selection = Pipeline(
                 steps=[("SelectPercentile", SelectPercentile(**selector_params))]
             )
-    else:
-        final_preprocessor = "passthrough"
 
     # Load model and params
     model = models[train_params["model"]["name"]]
@@ -447,7 +446,7 @@ def main(params_file: str = "./params.yaml"):
     clf = Pipeline(
         steps=[
             ("preprocessor", preprocessor),
-            ("final_preprocessor", final_preprocessor),
+            ("feature_selection", feature_selection),
             (
                 "classifier",
                 model(random_state=rng, **model_params),
@@ -460,6 +459,7 @@ def main(params_file: str = "./params.yaml"):
     # -- Train with cross_validate strategy ---------------------------
     print("Training model...", flush=True)
     cv_results = train_cv_folds(clf, X, y, train_params, gen_params)
+    print(" Done!...", flush=True)
 
     # Refit to all data
     clf = clone(clf)
@@ -467,7 +467,9 @@ def main(params_file: str = "./params.yaml"):
 
     # %%
     # -- Metrics ------------------------------------------------------
+    print("Computing metrics... ", flush=True, end="")
     compute_final_metrics(cv_results)
+    print("Done!", flush=True)
 
     # %%
     # -- Save ---------------------------------------------------------
