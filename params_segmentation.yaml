@@ -65,7 +65,10 @@ score_segmentation:
   Alpha-1-fetoprotein:
     low_risk:
       - "-inf"
-      - 4
+      - 5
+    int_risk:
+      - 5
+      - 10
     high_risk:
-      - 4
+      - 10
       - "inf"
