@@ -33,12 +33,15 @@ def test_full_processing(
     # Create output
     main(sample_params_file)
     outcome = pd.read_parquet(test_data_dir / "population_clean" / "outcome.parquet")
-    data_table = pd.read_parquet(test_data_dir / "train" / "data.parquet")
+    y = pd.read_parquet(test_data_dir / "train" / "y.parquet")
+    X = pd.read_parquet(test_data_dir / "train" / "X.parquet")
     cv_results = joblib.load(test_data_dir / "train" / "cv_results.pkl")
 
     # General verifications
-    assert data_table is not None
-    assert len(data_table) > 0
+    assert y is not None
+    assert len(y) > 0
+    assert X is not None
+    assert len(X) > 0
     assert cv_results is not None
 
     # Check the estimator
@@ -52,18 +55,6 @@ def test_full_processing(
     )
 
     # == Test the population ==
-    # -- Retrieve the data after training --
-    # Build full train data
-    full_data = pd.merge(
-        data_table,
-        outcome[["outcome"]],
-        left_index=True,
-        right_index=True,
-        how="inner",
-    )
-    y = full_data.reset_index().loc[:, ["outcome"]]
-    X = full_data.reset_index().drop(["person_id", "outcome"], axis=1)
-
     # Define split number
     idx_split = 0
 
