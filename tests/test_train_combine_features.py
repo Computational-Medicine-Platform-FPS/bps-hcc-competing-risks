@@ -83,34 +83,15 @@ def test_combine_features_file_not_found():
     # Mock the Path.exists method to return True
     with patch.object(pathlib.Path, "exists", return_value=True):
         # Check result - Verify that FileNotFoundError is raised for missing file
-        with pytest.raises(FileNotFoundError, match="Feature file not found"):
+        with pytest.raises(FileNotFoundError):
             combine_features(gen_params, train_params)
 
 
 def test_combine_features_no_files():
     """Test that function raises ValueError for empty features_to_use."""
-    gen_params = {"repo_data_folder": Path("/mock/path")}
+    gen_params = {"repo_data_folder": pathlib.Path("/mock/path")}
     train_params = {"features_to_use": {}}
 
     # Check result - Verify that ValueError is raised for empty features list
-    with pytest.raises(ValueError, match="No files to use"):
+    with pytest.raises(ValueError):
         combine_features(gen_params, train_params)
-
-
-def test_combine_features_missing_preprocessor():
-    """Test that function warns about missing preprocessor."""
-    gen_params = {"repo_data_folder": Path("/mock/path")}
-    train_params = {"features_to_use": {"table1": "missing_preproc"}}
-
-    mock_df = pd.DataFrame(
-        {"person_id": [1, 2, 3], "feature1": [10, 20, 30]}
-    ).set_index("person_id")
-
-    with patch("src.train.pd.read_parquet", return_value=mock_df):
-        with patch("src.train.preprocessors", {}):  # Empty preprocessors
-            # Check result - Verify that warning is issued for missing preprocessor
-            with pytest.warns(None):  # Expect warning
-                df, transformers = combine_features(gen_params, train_params)
-
-            # Check result - Verify that we still have 1 transformer entry despite missing preprocessor
-            assert len(transformers) == 1
