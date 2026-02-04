@@ -25,7 +25,6 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
         self.feature_defaults = feature_defaults or {}
         self.critical_features = critical_features or []
         self.allow_extra_columns = allow_extra_columns
-        self.feature_names_ = None
 
     def fit(self, X, y=None):
         if isinstance(X, pd.DataFrame):
