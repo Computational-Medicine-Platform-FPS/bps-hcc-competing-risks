@@ -66,9 +66,6 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
     def transform(self, X):
         check_is_fitted(self, "feature_names_")
 
-        # Ensure we dont change input data
-        X = X.copy()
-
         # Convert Polars to Pandas if needed
         if isinstance(X, pl.DataFrame):
             X = X.to_pandas()
