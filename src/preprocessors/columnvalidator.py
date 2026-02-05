@@ -17,16 +17,36 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
     def __init__(
         self,
         default_fill_value=0,
-        feature_defaults=None,
-        critical_features=None,
+        feature_defaults=None,  # Changed from {} to None
+        critical_features=None,  # Changed from [] to None
         allow_extra_columns=True,
     ):
+        # CRITICAL: Store parameters EXACTLY as received without modification.
+        # sklearn.base.clone() checks that constructor parameters are stored
+        # as-is. If you modify them (e.g., convert None to {}), cloning fails
+        # with "Cannot clone object... does not set or modifies parameter".
         self.default_fill_value = default_fill_value
-        self.feature_defaults = feature_defaults or {}
-        self.critical_features = critical_features or []
+        self.feature_defaults = feature_defaults
+        self.critical_features = critical_features
         self.allow_extra_columns = allow_extra_columns
 
     def fit(self, X, y=None):
+        # Handle None defaults HERE in fit(), not in __init__.
+        # This ensures __init__ parameters remain unmodified for cloning.
+        # Use internal attributes (with underscore prefix) for actual work.
+        _feature_defaults = (
+            self.feature_defaults if self.feature_defaults is not None else {}
+        )
+        _critical_features = (
+            self.critical_features if self.critical_features is not None else []
+        )
+
+        # Store as instance variables for use in transform()
+        # We use underscore prefix to distinguish from the constructor parameters
+        self._feature_defaults = _feature_defaults
+        self._critical_features = _critical_features
+
+        # Extract and store feature names from training data
         if isinstance(X, pd.DataFrame):
             self.feature_names_ = X.columns.tolist()
         elif isinstance(X, pl.DataFrame):
@@ -46,6 +66,9 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
     def transform(self, X):
         check_is_fitted(self, "feature_names_")
 
+        # Ensure we dont change input data
+        X = X.copy()
+
         # Convert Polars to Pandas if needed
         if isinstance(X, pl.DataFrame):
             X = X.to_pandas()
@@ -56,9 +79,9 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
         missing_cols = set(self.feature_names_) - set(X.columns)
         extra_cols = set(X.columns) - set(self.feature_names_)
 
-        # Check critical features
-        if self.critical_features:
-            critical_missing = missing_cols & set(self.critical_features)
+        # Check critical features using internal attribute from fit()
+        if self._critical_features:
+            critical_missing = missing_cols & set(self._critical_features)
             if critical_missing:
                 raise ValueError(f"Critical features missing: {critical_missing}")
 
@@ -68,9 +91,9 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
         elif extra_cols:
             warnings.warn(f"ℹ️  Extra columns ignored: {extra_cols}", UserWarning)
 
-        # Add missing columns
+        # Add missing columns using internal attribute from fit()
         for col in missing_cols:
-            fill_value = self.feature_defaults.get(col, self.default_fill_value)
+            fill_value = self._feature_defaults.get(col, self.default_fill_value)
             warnings.warn(
                 f"⚠️  Column '{col}' missing. Imputing with {fill_value}", UserWarning
             )
