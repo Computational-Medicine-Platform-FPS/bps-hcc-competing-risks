@@ -33,7 +33,7 @@ sociodemo_cat = Pipeline(
                 critical_features=["gender_concept_id"],
             ),
         ),
-        ("encoder", OneHotEncoder()),
+        ("encoder", OneHotEncoder(handle_unknown="ignore")),
         (
             "nan_0",
             SimpleImputer(missing_values=np.nan, strategy="constant", fill_value=0),
