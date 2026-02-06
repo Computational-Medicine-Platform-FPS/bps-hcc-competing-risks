@@ -115,6 +115,10 @@ def fit_Kaplan_Meier(data_survival, score_segmentation, surv_params):
     fitters_dict = {}
     for group in groups:
         data_group = data_survival.filter(pl.col(f"{score}_group") == group)
+
+        # Make sure there is someone in the group
+        assert data_group.shape[0] != 0, f"Group {group} is empty. Check segmentation"
+
         fitter = KaplanMeierFitter().fit(
             data_group.get_column(duration_col),
             data_group.get_column("outcome"),
@@ -168,6 +172,10 @@ def fit_Nelson_Aalen(data_survival, score_segmentation, surv_params):
     fitters_dict = {}
     for group in groups:
         data_group = data_survival.filter(pl.col(f"{score}_group") == group)
+
+        # Make sure there is someone in the group
+        assert data_group.shape[0] != 0, f"Group {group} is empty. Check segmentation"
+
         fitter = NelsonAalenFitter().fit(
             data_group.get_column(duration_col),
             data_group.get_column("outcome"),
@@ -221,6 +229,10 @@ def fit_Aalen_Johansen(data_survival, score_segmentation, surv_params):
     fitters_dict = {}
     for group in groups:
         data_group = data_survival.filter(pl.col(f"{score}_group") == group)
+
+        # Make sure there is someone in the group
+        assert data_group.shape[0] != 0, f"Group {group} is empty. Check segmentation"
+
         fitter = AalenJohansenFitter(calculate_variance=True).fit(
             data_group.get_column(duration_col),
             data_group.get_column("event"),
