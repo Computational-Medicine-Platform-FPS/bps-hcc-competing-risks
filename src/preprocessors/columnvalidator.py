@@ -89,15 +89,25 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
             warnings.warn(f"ℹ️  Extra columns ignored: {extra_cols}", UserWarning)
 
         # Add missing columns using internal attribute from fit()
-        for col in missing_cols:
-            fill_value = self._feature_defaults.get(col, self.default_fill_value)
-            warnings.warn(
-                f"⚠️  Column '{col}' missing. Imputing with {fill_value}", UserWarning
-            )
-            X[col] = fill_value
+        if missing_cols:
 
-        # Return columns in training order
-        return X[self.feature_names_]
+            # Prepare all missing columns
+            missing_data = {
+                col: self._feature_defaults.get(col, self.default_fill_value)
+                for col in missing_cols
+            }
+
+            # Warn about missing columns
+            for col in missing_cols:
+                fill_value = missing_data[col]
+                warnings.warn(
+                    f"⚠️  Column '{col}' missing. Imputing with {fill_value}",
+                    UserWarning,
+                )
+
+            # Add all missing columns at once to avoid fragmentation
+            missing_df = pd.DataFrame(missing_data, index=X.index)
+            X = pd.concat([X, missing_df], axis=1)
 
     def get_feature_names_out(self, input_features=None):
         check_is_fitted(self, "feature_names_")
