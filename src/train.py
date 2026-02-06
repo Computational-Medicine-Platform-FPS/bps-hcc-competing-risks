@@ -45,15 +45,15 @@ warnings.filterwarnings("ignore", category=UserWarning)
 
 
 def combine_features(
-    gen_params: Dict[str, Any], train_params: Dict[str, Any]
+    input_dir_features: str, train_params: Dict[str, Any]
 ) -> Tuple[pd.DataFrame, List[Tuple[str, Any, List[str]]]]:
     """
     Combine features from multiple parquet files into a single DataFrame.
 
     Parameters
     ----------
-    gen_params : dict
-        General parameters containing 'repo_data_folder' key.
+    input_dir_features : str
+        Path to features directory.
     train_params : dict
         Training parameters containing 'features_to_use' key mapping table names to preprocessors.
 
@@ -67,8 +67,10 @@ def combine_features(
             List of (name, preprocessor, columns) tuples for each feature table
     """
     # Unpack params
-    repo_data_folder = pathlib.Path(gen_params["repo_data_folder"])
     features_to_use = train_params["features_to_use"]
+
+    # Make sure input_dir_features is a path
+    input_dir_features = pathlib.Path(input_dir_features)
 
     # Initialize the loop
     df = None
@@ -85,7 +87,7 @@ def combine_features(
         print(f" {i+1} {table_file}", end=" ", flush=True)
 
         # Retrieve the file
-        file_path = repo_data_folder / f"features/{table_file}.parquet"
+        file_path = input_dir_features / f"{table_file}.parquet"
 
         # Check if file exists
         if not file_path.exists():
@@ -382,7 +384,7 @@ def main(params_file: str = "./params.yaml"):
     print(f" 0 outcome {outcome_df.shape}")
 
     # Combine features
-    feature_df, transformers = combine_features(gen_params, train_params)
+    feature_df, transformers = combine_features(input_dir_features, train_params)
 
     print("Preparing training data...", flush=True)
 
