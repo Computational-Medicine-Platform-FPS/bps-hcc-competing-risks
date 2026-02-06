@@ -114,12 +114,18 @@ def main(params_file: str = "./params.yaml"):
     if train_params["model"]["name"] == "ebm":
         # To obtain the scores that the ebm gives, we need to use
         # .predict_with_uncertainty()
-        # The preprocessor does not have this method, so we transform
+        # The preprocessors does not have this method, so we transform
         # first and then use the model.
         # (!) There is a final preprocessor that right now is passthrough,
         # We ignore it.
-        X_test_0 = model_split[0].transform(X_test)
-        y_pred_scores = model_split[-1].predict_with_uncertainty(X_test_0)
+        X_test_step = X_test
+        for i in range(len(model_split) - 1):
+            try:
+                X_test_step = model_split[i].transform(X_test_step)
+            except AttributeError:  # This means is a 'passthrough'
+                pass
+        # Now predict
+        y_pred_scores = model_split[-1].predict_with_uncertainty(X_test_step)
         y_pred_scores = pd.DataFrame(y_pred_scores)
         # Rename columns
         y_pred_scores.columns = ["ebm_score_mean", "ebm_score_unc"]
