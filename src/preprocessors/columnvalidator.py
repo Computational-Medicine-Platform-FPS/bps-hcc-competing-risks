@@ -109,6 +109,8 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
             missing_df = pd.DataFrame(missing_data, index=X.index)
             X = pd.concat([X, missing_df], axis=1)
 
+        return X
+
     def get_feature_names_out(self, input_features=None):
         check_is_fitted(self, "feature_names_")
         return np.array(self.feature_names_)
