@@ -143,17 +143,28 @@ stages:
     - set_history_params.history
     outs:
     - ${general_params.repo_data_folder}/scores_history/
-  featurize_scores:
-    cmd: pixi run python src/featurize_scores.py
+  scores_featurize:
+    cmd: pixi run python src/scores_featurize.py
     deps:
     - ${general_params.repo_data_folder}/scores_history/
-    - src/featurize_scores.py
+    - src/scores_featurize.py
     - src/featurization/
     params:
     - general_params.repo_data_folder
     - featurize_params
     outs:
     - ${general_params.repo_data_folder}/scores_features/
+  scores_predict_risk:
+    cmd: pixi run python src/scores_predict_risk.py
+    deps:
+    - ${general_params.repo_data_folder}/scores_features/
+    - src/scores_predict_risk.py
+    params:
+    - general_params.repo_data_folder
+    - set_history_score_params
+    - predictor_segmentation
+    outs:
+    - ${general_params.repo_data_folder}/scores_predict_risk/
 
 artifacts:
   best_model:
