@@ -56,6 +56,10 @@ def main(params_file: str = "./params.yaml"):
         # Prepare function
         func_name = list(func_details.keys())[0]
         func_params = func_details[func_name].copy()
+
+        # Add the modified input_dir to params
+        func_params["input_dir"] = "data/history/"
+
         print(f"- Applying '{func_name}' with params:\n  {func_params}", flush=True)
         func = featurizers[func_name]
         # Make sure we have the output name and get it
