@@ -32,6 +32,7 @@ from sklearn.pipeline import Pipeline
 from tqdm import tqdm
 
 from src.models.models import models
+from src.preprocessors.columnvalidator import ColumnValidator
 from src.preprocessors.preprocessors import preprocessors
 from src.utils.files import read_params
 from src.utils.metrics import (
@@ -409,6 +410,12 @@ def main(params_file: str = "./params.yaml"):
     # -- Configure pipeline -------------------------------------------
     print("Defining pipeline:", flush=True)
 
+    # Define an initial ColumnValidator
+    cv = ColumnValidator(
+        default_fill_value=np.nan,
+        critical_features=["age_at_index_days", "gender_concept_id"],
+    )
+
     # Define preprocessor and pipeline
     preprocessor = ColumnTransformer(transformers=transformers)
 
@@ -447,6 +454,7 @@ def main(params_file: str = "./params.yaml"):
     # Define the pipeline
     clf = Pipeline(
         steps=[
+            ("validator", cv),
             ("preprocessor", preprocessor),
             ("feature_selection", feature_selection),
             (
