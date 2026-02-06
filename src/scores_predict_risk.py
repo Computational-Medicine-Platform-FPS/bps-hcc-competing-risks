@@ -114,7 +114,9 @@ def main(params_file: str = "./params.yaml"):
     y_pred_proba.columns = ["Prob_0", "Prob_1"]
 
     # concat the initial X_test so we have the person_id
-    pred_risk = pd.concat([X_test[["person_id"]], y_pred, y_pred_proba], axis=1)
+    pred_risk = pd.concat(
+        [X_test.reset_index()[["person_id"]], y_pred, y_pred_proba], axis=1
+    )
 
     model_name = train_params["model"].get("name", None)
     if model_name == "ebm":
@@ -124,8 +126,14 @@ def main(params_file: str = "./params.yaml"):
         # first and then use the model.
         # (!) There is a final preprocessor that right now is passthrough,
         # We ignore it.
-        X_test_0 = model_split[0].transform(X_test)
-        y_pred_scores = model_split[-1].predict_with_uncertainty(X_test_0)
+        X_test_step = X_test
+        for i in range(len(model_split) - 1):
+            try:
+                X_test_step = model_split[i].transform(X_test_step)
+            except AttributeError:  # This means is a 'passthrough'
+                pass
+        # Now predict
+        y_pred_scores = model_split[-1].predict_with_uncertainty(X_test_step)
         y_pred_scores = pd.DataFrame(y_pred_scores)
         # Rename columns
         y_pred_scores.columns = ["ebm_score_mean", "ebm_score_unc"]
@@ -152,7 +160,7 @@ def main(params_file: str = "./params.yaml"):
 
     print(f" Saving to {output_dir}", flush=True)
     # Save train data
-    data_survival.to_parquet(output_dir / "data.parquet")
+    data_survival.write_parquet(output_dir / "data.parquet")
 
     # %%
     print(" Fitting the estimators... ", flush=True)
