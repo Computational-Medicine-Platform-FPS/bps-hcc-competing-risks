@@ -237,6 +237,11 @@ def main(params):
             outcome_controls, visit_table_outcome, negative_outcome["date_seed"]
         )
 
+    elif negative_outcome.get("method", False) == "random_from_cases":
+        outcome_controls = cohort_controls.get_random_date_from_cases(
+            outcome_cases, outcome_controls, negative_outcome["date_seed"]
+        )
+
     elif negative_outcome.get("method", False) == "fixed_date":
 
         assert "fixed_date" in negative_outcome.keys(), (
