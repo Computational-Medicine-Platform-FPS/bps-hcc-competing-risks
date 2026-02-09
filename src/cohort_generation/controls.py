@@ -49,6 +49,23 @@ def get_random_visit(
     return outcome_controls
 
 
+def get_random_date_from_cases(outcome_cases, outcome_controls, date_seed):
+    # 1. Prepare cases with a year column for stratification
+    cases_with_year = outcome_cases.with_columns(year=pl.col("index_date").dt.year())
+
+    # 2. Sample 'index_date' values from cases into controls
+    random_index_dates = cases_with_year.select("index_date").sample(
+        n=len(outcome_controls), with_replacement=True, seed=date_seed
+    )
+
+    # 3. Attach to controls
+    outcome_controls = outcome_controls.with_columns(
+        index_date=random_index_dates.get_column("index_date")
+    )
+
+    return outcome_controls.select(["person_id", "index_date", "outcome"])
+
+
 def fixed_date(
     outcome_controls: pl.DataFrame,
     fixed_date: str,
