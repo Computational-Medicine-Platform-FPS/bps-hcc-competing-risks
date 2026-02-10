@@ -49,21 +49,54 @@ def get_random_visit(
     return outcome_controls
 
 
-def get_random_date_from_cases(outcome_cases, outcome_controls, date_seed):
-    # 1. Prepare cases with a year column for stratification
-    cases_with_year = outcome_cases.with_columns(year=pl.col("index_date").dt.year())
+def get_random_date_from_cases(
+    outcome_cases: pl.DataFrame,
+    outcome_controls: pl.DataFrame,
+    deaths: pl.DataFrame,
+    date_seed: int,
+) -> pl.DataFrame:
+    """
+    Assign random index dates to controls from the pool of case dates.
 
-    # 2. Sample 'index_date' values from cases into controls
-    random_index_dates = cases_with_year.select("index_date").sample(
-        n=len(outcome_controls), with_replacement=True, seed=date_seed
+    For each control, randomly selects a date from cases' index dates that occurs
+    before the control's death date (or any date if no death date exists).
+
+    Parameters
+    ----------
+    outcome_cases : pl.DataFrame
+        DataFrame containing cases with 'index_date' column
+    outcome_controls : pl.DataFrame
+        DataFrame containing controls with 'person_id' and 'outcome' columns
+    deaths : pl.DataFrame
+        DataFrame with 'person_id' and 'death_date' columns
+    date_seed : int
+        Random seed for reproducible date selection
+
+    Returns
+    -------
+    pl.DataFrame
+        Controls with randomly assigned index dates (person_id, index_date, outcome)
+    """
+    # Create the pool of dates from cases
+    date_pool = outcome_cases.get_column("index_date").unique().to_frame()
+
+    outcome_controls = (
+        # Join with deaths to get the deaths dates
+        outcome_controls.join(deaths, on="person_id", how="left")
+        # Cross join with date_pool to have all possible combinations death_date vs index_date
+        .join(date_pool, how="cross")
+        # Retrieve only valid dates
+        .filter(
+            (pl.col("index_date") < pl.col("death_date"))
+            | pl.col("death_date").is_null()
+        )
+        # Retrieve a random index_date for each person
+        .group_by("person_id", "outcome")
+        .agg(pl.col("index_date").shuffle(seed=date_seed).first())
+        .select("person_id", "index_date", "outcome")
     )
 
-    # 3. Attach to controls
-    outcome_controls = outcome_controls.with_columns(
-        index_date=random_index_dates.get_column("index_date")
-    )
-
-    return outcome_controls.select(["person_id", "index_date", "outcome"])
+    return outcome_controls
 
 
 def fixed_date(

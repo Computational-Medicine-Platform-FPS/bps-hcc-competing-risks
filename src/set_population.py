@@ -238,8 +238,9 @@ def main(params):
         )
 
     elif negative_outcome.get("method", False) == "random_from_cases":
+        deaths = pl.read_parquet(input_dir / "DEATH.parquet")
         outcome_controls = cohort_controls.get_random_date_from_cases(
-            outcome_cases, outcome_controls, negative_outcome["date_seed"]
+            outcome_cases, outcome_controls, deaths, negative_outcome["date_seed"]
         )
 
     elif negative_outcome.get("method", False) == "fixed_date":
