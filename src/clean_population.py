@@ -29,8 +29,7 @@ def get_patients_with_previous_tumors():
 
     Filters patients who had any cancer diagnosis (malignant, in situ, or
     uncertain behavior) before their first hepatocellular carcinoma (HCC)
-    diagnosis. Excludes other C22.x liver cancers but includes all other
-    cancer types (C00-C97, D00-D09, D37-D48) based on ICD-10 codes.
+    diagnosis.
 
     Returns
     -------
@@ -73,13 +72,14 @@ def get_patients_with_previous_tumors():
         cond.filter(pl.col("cancer_code").is_not_null())
         # Sort them to keep only the first diagnosis
         .sort(["person_id", "condition_start_datetime"])
-        # .unique(subset=["person_id"], keep="first")
+        .unique(subset=["person_id"], keep="first")
         .rename(
             {
                 "condition_start_datetime": "cancer_start",
                 "condition_source_value": "cancer_code_full",
             }
-        ).select(
+        )
+        .select(
             [
                 "person_id",
                 "cancer_start",
