@@ -73,12 +73,8 @@ featurize_params:
           - min
         clc_deleted:
           - "0"
-        included_concept_id:
-          - 3039783
     - measurement_slope:
         output_name: measurement_slope
-        included_concept_id:
-          - 3039783
     - count_active_ingredient:
         output_name: drug_ingredient_count
         included_type_concepts:
