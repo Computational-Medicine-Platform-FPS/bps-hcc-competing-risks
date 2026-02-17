@@ -1,3 +1,29 @@
+"""
+Standalone script to analyze how the model behaves when train and predict are
+done on different years.
+
+More clearly, the goal is to evaluate what happens with a model if:
+- trains with year_1 (eg 2019)
+    - predicts for year_2, year_3 and so on (eg 2020, 2021, ..)
+- trains with year_1 and year_2 (eg 2019-2020)
+    - predicts for year_3 and so on (eg 2021, ...)
+
+
+To do this, we need to first create the population with as many years as
+possible. This will fill the clean_population stage with all necessary data.
+
+With that, we can now:
+1. Train stage:
+    1. Select the index_dates of the training years.
+    2. Generate the features for the training years.
+    3. Train using only the training years.
+2. Test stage:
+    1. Select the index_dates of the test years.
+    2. Generate new features for the test years.
+    3. Predict for each subsequent test year.
+3. Evaluate results
+"""
+
 # %%
 import os
 import pathlib
@@ -45,6 +71,16 @@ with dvc.api.open("data/train/X.parquet", rev=rev, mode="rb") as f:
 with dvc.api.open("data/history/outcome.parquet", rev=rev, mode="rb") as f:
     outcome = pd.read_parquet(f)
     outcome = outcome.rename({"outcome": "y_true"}, axis=1).set_index("person_id")
+
+# %%
+# -- featurize --
+# Now we have to refeaturize for the rest of the years
+
+# Retrieve the model start_date and end_date
+
+# Generate a new list of start_date and end_dates
+
+# Refeaturize for those
 
 
 # %%
