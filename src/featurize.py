@@ -13,6 +13,61 @@ from utils.files import read_params
 from utils.TeeOutput import TeeOutput, print_params
 
 
+def generate_features(input_dir: str | pathlib.Path, feat_params: dict) -> dict:
+    """
+    Generate features by applying a set of featurizer functions to an input directory.
+
+    Parameters
+    ----------
+    input_dir : str or Path
+        Path to the directory containing the input data.
+    feat_params : dict
+        Configuration dictionary with an ``apply_func`` key whose value is a list
+        of single-key dicts mapping a featurizer name to its keyword arguments.
+        Each entry must include an ``output_name`` key that determines the key
+        under which the result is stored::
+
+            {
+                "apply_func": [
+                    {"my_featurizer": {"output_name": "feat_a", "window": 5}},
+                    ...
+                ]
+            }
+
+    Returns
+    -------
+    dict
+        Mapping of ``output_name`` to the corresponding featurizer output.
+
+    Raises
+    ------
+    AssertionError
+        If any featurizer entry is missing the ``output_name`` key.
+    """
+    features = {}
+    input_dir = pathlib.Path(input_dir)  # normalize to Path regardless of input type
+    print("Generating features...", flush=True)
+    for func_details in feat_params["apply_func"]:
+        # Prepare function
+        func_name = list(func_details.keys())[0]
+        func_params = func_details[func_name].copy()
+
+        # Add the input_dir to params
+        func_params["input_dir"] = input_dir
+
+        print(f"- Applying '{func_name}' with params:\n  {func_params}", flush=True)
+        func = featurizers[func_name]
+        # Make sure we have the output name and get it
+        assert func_params.get(
+            "output_name", False
+        ), " (!) No output_name for this function"
+        output_name = func_params.pop("output_name")
+        # Apply and save
+        features[output_name] = func(**func_params)
+
+    return features
+
+
 def main(params_file: str = "./params.yaml"):
 
     # -- Parameters ---------------------------------------------------
@@ -22,6 +77,7 @@ def main(params_file: str = "./params.yaml"):
 
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
+    input_dir = repo_data_folder / "history/"
     save_dir = repo_data_folder / "features/"
     os.makedirs(save_dir, exist_ok=True)
 
@@ -50,25 +106,7 @@ def main(params_file: str = "./params.yaml"):
         print_params(pname, pvalue)
 
     # -- Apply functions ----------------------------------------------
-    features = {}
-    print("Generating features...", flush=True)
-    for func_details in feat_params["apply_func"]:
-        # Prepare function
-        func_name = list(func_details.keys())[0]
-        func_params = func_details[func_name].copy()
-
-        # Add the modified input_dir to params
-        func_params["input_dir"] = "data/history/"
-
-        print(f"- Applying '{func_name}' with params:\n  {func_params}", flush=True)
-        func = featurizers[func_name]
-        # Make sure we have the output name and get it
-        assert func_params.get(
-            "output_name", False
-        ), " (!) No output_name for this function"
-        output_name = func_params.pop("output_name")
-        # Apply and save
-        features[output_name] = func(**func_params)
+    features = generate_features(input_dir, feat_params)
 
     # -- Checks -------------------------------------------------------
     for period, df in features.items():
