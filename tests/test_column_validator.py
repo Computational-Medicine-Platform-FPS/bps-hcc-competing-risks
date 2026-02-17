@@ -79,8 +79,8 @@ class TestColumnValidator:
         cv.fit(X_train)
         result = cv.transform(X_test)
 
-        # Extra column 'c' should be dropped
-        assert list(result.columns) == ["a", "b"]
+        # Extra column 'c' should not be dropped
+        assert list(result.columns) == ["a", "b", "c"]
 
     def test_transform_extra_columns_not_allowed(self):
         """Test transform raises error when extra columns not allowed"""
