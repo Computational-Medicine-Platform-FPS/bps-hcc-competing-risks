@@ -71,7 +71,7 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
             X = X.to_pandas()
 
         if not isinstance(X, pd.DataFrame):
-            return X
+            raise TypeError(f"Expected a pandas or polars DataFrame, got {type(X)}")
 
         missing_cols = set(self.feature_names_) - set(X.columns)
         extra_cols = set(X.columns) - set(self.feature_names_)
