@@ -56,7 +56,6 @@ print(os.getcwd())
 
 # %%
 # -- Load Data --
-rev = "kempt-coho"
 rev = "livid-vine"
 
 with dvc.api.open("params.yaml", rev=rev, mode="rb") as f:
@@ -70,22 +69,27 @@ with dvc.api.open("data/train/best_model.pkl", rev=rev, mode="rb") as f:
     best_model = joblib.load(f)
 
 with dvc.api.open("data/train/y.parquet", rev=rev, mode="rb") as f:
-    y = pd.read_parquet(f)
+    y = pl.read_parquet(f)
 with dvc.api.open("data/train/X.parquet", rev=rev, mode="rb") as f:
-    X = pd.read_parquet(f)
+    X = pl.read_parquet(f)
 with dvc.api.open("data/history/outcome.parquet", rev=rev, mode="rb") as f:
-    outcome = pd.read_parquet(f)
-    outcome = outcome.rename({"outcome": "y_true"}, axis=1).set_index("person_id")
+    outcome = pl.read_parquet(f)
+    outcome = outcome.rename({"outcome": "y_true"})
 
 # %%
-# -- featurize --
-# Now we have to refeaturize for the rest of the years
+# -- Train stage --
+train_years = [2019]
 
-# Retrieve the model start_date and end_date
+# %%
+# 1. Select the index_dates of the training years.
+train_patients = (
+    outcome.filter(pl.col("index_date").dt.year().is_in(train_years))
+    .get_column("person_id")
+    .to_list()
+)
 
-# Generate a new list of start_date and end_dates
-
-# Refeaturize for those
+# %%
+# 2. Generate the features for the training years.
 
 
 # %%
