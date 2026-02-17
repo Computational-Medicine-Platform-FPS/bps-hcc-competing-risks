@@ -36,6 +36,7 @@ import numpy as np
 import pandas as pd
 import polars as pl
 import seaborn as sns
+import yaml
 from dotenv import find_dotenv
 from sklearn.metrics import (
     average_precision_score,
@@ -46,6 +47,7 @@ from sklearn.metrics import (
 )
 from tqdm import tqdm
 
+from src.utils.files import read_params
 from src.utils.metrics import calculate_confusion_matrix_metrics
 
 # %%
@@ -56,6 +58,9 @@ print(os.getcwd())
 # -- Load Data --
 rev = "kempt-coho"
 rev = "livid-vine"
+
+with dvc.api.open("params.yaml", rev=rev, mode="rb") as f:
+    params = yaml.safe_load(f)
 
 with dvc.api.open("data/train/cv_results.pkl", rev=rev, mode="rb") as f:
     cv_results = joblib.load(f)
