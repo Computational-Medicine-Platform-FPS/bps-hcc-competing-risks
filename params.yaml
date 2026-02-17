@@ -24,7 +24,7 @@ initial_clean_params:
 # -- set_population params --
 set_population_params:
   start_date: "2019-01-01"
-  end_date: "2023-12-31"
+  end_date: "2019-12-31"
   static_type_concept_ids:
     - 32840
 outcome_generation_params:
@@ -91,7 +91,7 @@ featurize_params:
 # -- Train params --
 train_params:
   fpr_target: 0.1
-  n_repeats: 20
+  n_repeats: 1
   test_size: 0.2
   calib_size: 0.2
   features_to_use: # Define the features file to use and which preprocessor to apply
