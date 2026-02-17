@@ -1,4 +1,5 @@
 # tests/test_combine_features.py
+import os
 import pathlib
 from typing import Any, Dict, List, Tuple
 from unittest.mock import Mock, patch
@@ -17,7 +18,12 @@ def test_combine_features_single_table(test_data_dir, sample_sociodemo_age):
     gen_params = {"repo_data_folder": f"{test_data_dir}/"}
     train_params = {"features_to_use": {"sociodemo_age": "sociodemo_age_prep"}}
 
-    df, transformers = combine_features(gen_params, train_params)
+    repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
+    input_dir_features = repo_data_folder / "features/"
+
+    # Mock the Path.exists method to return True
+    with patch.object(pathlib.Path, "exists", return_value=True):
+        df, transformers = combine_features(input_dir_features, train_params)
 
     # Check result - Verify that the returned value is a DataFrame
     assert isinstance(df, pd.DataFrame)
@@ -44,7 +50,10 @@ def test_combine_features_multiple_tables(
         }
     }
 
-    df, transformers = combine_features(gen_params, train_params)
+    repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
+    input_dir_features = repo_data_folder / "features/"
+
+    df, transformers = combine_features(input_dir_features, train_params)
 
     # Check result - Verify that the returned value is a DataFrame
     assert isinstance(df, pd.DataFrame)
@@ -65,6 +74,9 @@ def test_combine_features_duplicate_person_id():
     gen_params = {"repo_data_folder": pathlib.Path("/mock/path")}
     train_params = {"features_to_use": {"table1": "preproc1"}}
 
+    repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
+    input_dir_features = repo_data_folder / "features/"
+
     # Mock data with duplicates
     mock_df = pd.DataFrame({"person_id": [1, 1, 2], "feature1": [10, 20, 30]})
 
@@ -72,7 +84,7 @@ def test_combine_features_duplicate_person_id():
         # Mock the Path.exists method to return True
         with patch.object(pathlib.Path, "exists", return_value=True):
             with pytest.raises(AssertionError, match="has duplicated person_id values"):
-                combine_features(gen_params, train_params)
+                combine_features(input_dir_features, train_params)
 
 
 def test_combine_features_file_not_found():
@@ -80,11 +92,14 @@ def test_combine_features_file_not_found():
     gen_params = {"repo_data_folder": pathlib.Path("/mock/path")}
     train_params = {"features_to_use": {"table1": "preproc1"}}
 
+    repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
+    input_dir_features = repo_data_folder / "features/"
+
     # Mock the Path.exists method to return True
     with patch.object(pathlib.Path, "exists", return_value=True):
         # Check result - Verify that FileNotFoundError is raised for missing file
         with pytest.raises(FileNotFoundError):
-            combine_features(gen_params, train_params)
+            combine_features(input_dir_features, train_params)
 
 
 def test_combine_features_no_files():
@@ -92,6 +107,9 @@ def test_combine_features_no_files():
     gen_params = {"repo_data_folder": pathlib.Path("/mock/path")}
     train_params = {"features_to_use": {}}
 
+    repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
+    input_dir_features = repo_data_folder / "features/"
+
     # Check result - Verify that ValueError is raised for empty features list
     with pytest.raises(ValueError):
-        combine_features(gen_params, train_params)
+        combine_features(input_dir_features, train_params)
