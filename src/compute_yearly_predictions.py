@@ -151,5 +151,7 @@ for f in file_list:
 # 3. Generate the features for the training years.
 print("Generating training features...")
 features = generate_features(input_dir, feat_params)
-for period, df in features.items():
-    print(f" {period} data shape:", df.shape)
+
+for output_name, df in features.items():
+    print(f" {output_name} data shape:", df.shape)
+    df.to_parquet(output_dir / f"{output_name}.parquet")
