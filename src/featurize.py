@@ -8,9 +8,9 @@ import os
 import pathlib
 import sys
 
-from featurization.featurization import featurizers
-from utils.files import read_params
-from utils.TeeOutput import TeeOutput, print_params
+from src.featurization import featurizers
+from src.utils.files import read_params
+from src.utils.TeeOutput import TeeOutput, print_params
 
 
 def generate_features(input_dir: str | pathlib.Path, feat_params: dict) -> dict:
