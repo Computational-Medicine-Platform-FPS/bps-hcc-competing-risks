@@ -109,8 +109,8 @@ def main(params_file: str = "./params.yaml"):
     features = generate_features(input_dir, feat_params)
 
     # -- Checks -------------------------------------------------------
-    for period, df in features.items():
-        print(f" {period} data shape:", df.shape)
+    for output_name, df in features.items():
+        print(f" {output_name} data shape:", df.shape)
 
     # -- Saving -------------------------------------------------------
     print(f"Saving to {save_dir}", flush=True)
