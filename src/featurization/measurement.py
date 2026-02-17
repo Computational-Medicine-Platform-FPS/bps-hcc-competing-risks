@@ -178,6 +178,3 @@ def measurement_slope(
     )
 
     return result.to_pandas()
-
-
-result = measurement_slope()
