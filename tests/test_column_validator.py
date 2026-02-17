@@ -141,16 +141,17 @@ class TestColumnValidator:
         assert isinstance(result, pd.DataFrame)
         assert list(result.columns) == ["a", "b"]
 
-    def test_transform_numpy_array_passthrough(self):
-        """Test transform passes through numpy arrays unchanged"""
+    def test_transform_numpy_array_raises(self):
+        """Test transform raises for numpy arrays"""
         cv = ColumnValidator()
         X_train = np.array([[1, 2], [3, 4]])
         X_test = np.array([[5, 6], [7, 8]])
 
         cv.fit(X_train)
-        result = cv.transform(X_test)
 
-        np.testing.assert_array_equal(result, X_test)
+        # Should raise error since numpy arrays do not transform
+        with pytest.raises(TypeError):
+            cv.transform(X_test)
 
     def test_get_feature_names_out(self):
         """Test get_feature_names_out returns correct names"""
