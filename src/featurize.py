@@ -46,7 +46,6 @@ def generate_features(input_dir: str | pathlib.Path, feat_params: dict) -> dict:
     """
     features = {}
     input_dir = pathlib.Path(input_dir)  # normalize to Path regardless of input type
-    print("Generating features...", flush=True)
     for func_details in feat_params["apply_func"]:
         # Prepare function
         func_name = list(func_details.keys())[0]
@@ -106,6 +105,7 @@ def main(params_file: str = "./params.yaml"):
         print_params(pname, pvalue)
 
     # -- Apply functions ----------------------------------------------
+    print("Generating features...", flush=True)
     features = generate_features(input_dir, feat_params)
 
     # -- Checks -------------------------------------------------------
