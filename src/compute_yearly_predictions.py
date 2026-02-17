@@ -33,6 +33,11 @@ rev = "livid-vine"
 
 with dvc.api.open("data/train/cv_results.pkl", rev=rev, mode="rb") as f:
     cv_results = joblib.load(f)
+
+# Load the model trained on all data
+with dvc.api.open("data/train/best_model.pkl", rev=rev, mode="rb") as f:
+    best_model = joblib.load(f)
+
 with dvc.api.open("data/train/y.parquet", rev=rev, mode="rb") as f:
     y = pd.read_parquet(f)
 with dvc.api.open("data/train/X.parquet", rev=rev, mode="rb") as f:
