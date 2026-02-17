@@ -149,4 +149,7 @@ for f in file_list:
 
 # %%
 # 3. Generate the features for the training years.
+print("Generating training features...")
 features = generate_features(input_dir, feat_params)
+for period, df in features.items():
+    print(f" {period} data shape:", df.shape)
