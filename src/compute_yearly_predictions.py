@@ -29,6 +29,7 @@ With that, we can now:
 # %%
 import os
 import pathlib
+import shutil
 import warnings
 
 import dvc.api
@@ -40,6 +41,8 @@ import polars as pl
 import seaborn as sns
 import yaml
 from dotenv import find_dotenv
+from sklearn.compose import ColumnTransformer
+from sklearn.feature_selection import SelectKBest, SelectPercentile
 from sklearn.metrics import (
     average_precision_score,
     confusion_matrix,
@@ -47,9 +50,14 @@ from sklearn.metrics import (
     roc_auc_score,
     roc_curve,
 )
+from sklearn.pipeline import Pipeline
 from tqdm import tqdm
 
 from src.featurize import generate_features
+from src.models.models import models
+from src.preprocessors.columnvalidator import ColumnValidator
+from src.preprocessors.preprocessors import preprocessors
+from src.train import combine_features
 from src.utils.files import read_params
 from src.utils.metrics import calculate_confusion_matrix_metrics
 from src.utils.tables import get_date_columns, getfilter_type_concept
@@ -66,6 +74,7 @@ with dvc.api.open("params.yaml", rev=rev, mode="rb") as f:
     params = yaml.safe_load(f)
     gen_params = params["general_params"]
     feat_params = params["featurize_params"]
+    train_params = params["train_params"]
 
 with dvc.api.open("data/train/cv_results.pkl", rev=rev, mode="rb") as f:
     cv_results = joblib.load(f)
@@ -89,7 +98,11 @@ train_years = [2019]
 repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
 input_dir = repo_data_folder / "population_clean/"
 output_dir = repo_data_folder / "yearly_predictions/"
-os.makedirs(output_dir, exist_ok=True)
+# Create the output dirs
+train_history = output_dir / "train/history/"
+train_features = output_dir / "train/features/"
+os.makedirs(train_history, exist_ok=True)
+os.makedirs(train_features, exist_ok=True)
 
 # %%
 # 1. Select the index_dates of the training years.
@@ -124,10 +137,17 @@ ignored_tables = [
     "outcome",
     "LOCATION",
 ]
-file_list = [f for f in file_list if not f.split(".")[0] in ignored_tables]
 
 for f in file_list:
     table_name = f.split(".")[0]
+
+    # -- Do not process if we should not filter dates on this table
+    if table_name in ignored_tables:
+        shutil.copyfile(
+            input_dir / f,
+            train_history / f,
+        )
+        continue
 
     # Read the file
     print(f" Processing {table_name}")
@@ -145,13 +165,104 @@ for f in file_list:
     print(f"  {df.height:>7} records left after filtering by records in training years")
 
     # Save
-    df.write_parquet(output_dir / f)
+    df.write_parquet(train_history / f)
+
 
 # %%
 # 3. Generate the features for the training years.
 print("Generating training features...")
-features = generate_features(input_dir, feat_params)
+features = generate_features(train_history, feat_params)
 
 for output_name, df in features.items():
     print(f" {output_name} data shape:", df.shape)
-    df.to_parquet(output_dir / f"{output_name}.parquet")
+    df.to_parquet(train_features / f"{output_name}.parquet")
+
+# %%
+# 4. Train using only the training years.
+print("Training...")
+# Extract outcome
+outcome_df = pd.read_parquet(train_history / "outcome.parquet")
+outcome_df = outcome_df.set_index("person_id")
+print(f" 0 outcome {outcome_df.shape}")
+
+# Combine features
+feature_df, transformers = combine_features(train_features, train_params)
+
+print("Preparing training data...", flush=True)
+
+# Join to ensure alignment X-y
+df = pd.merge(
+    feature_df,
+    outcome_df,
+    left_index=True,
+    right_index=True,
+    how="right",
+)
+
+# Retrieve the outcome
+y_train = df["outcome"]
+# Remove columns from outcome
+X_train = df.loc[:, list(set(df.columns).difference(set(outcome_df.columns)))]
+
+print(" train data shape:", X_train.shape, flush=True)
+print(f" class balance: {outcome_df['outcome'].mean():.3f}", flush=True)
+
+# -- Configure pipeline
+print("Defining pipeline:", flush=True)
+
+# Define an initial ColumnValidator
+cv = ColumnValidator(
+    default_fill_value=np.nan,
+    critical_features=["age_at_index_days", "gender_concept_id"],
+)
+
+# Define preprocessor and pipeline
+preprocessor = ColumnTransformer(transformers=transformers)
+
+# Apply feature selection, if any
+feature_selection = "passthrough"
+if train_params.get("feature_selection", False):
+
+    selector_name = list(train_params["feature_selection"].keys())[0]
+
+    if selector_name == "SelectKBest":
+        selector_params = train_params["feature_selection"][selector_name]
+        feature_selection = Pipeline(
+            steps=[("SelectKBest", SelectKBest(**selector_params))]
+        )
+    elif selector_name == "SelectPercentile":
+        selector_params = train_params["feature_selection"][selector_name]
+        feature_selection = Pipeline(
+            steps=[("SelectPercentile", SelectPercentile(**selector_params))]
+        )
+
+# Load model and params
+model = models[train_params["model"]["name"]]
+model_params = train_params["model"].get("params") or {}
+
+# # Use scoring dict to retrieve a valid input for the model
+# if model_params is None:
+#     model_params = {}
+# elif model_params.get("scoring", None):
+#     model_params["scoring"] = scoring[model_params["scoring"]]
+
+# -- Specific Model adaptations --
+# Adapt random_state to model
+if train_params["model"]["name"] in ["ebm"]:
+    rng = gen_params["random_state"]
+
+# Define the pipeline
+clf = Pipeline(
+    steps=[
+        ("validator", cv),
+        ("preprocessor", preprocessor),
+        ("feature_selection", feature_selection),
+        (
+            "classifier",
+            model(random_state=rng, **model_params),
+        ),
+    ]
+)
+print(clf)
+
+clf.fit(X_train, y_train)
