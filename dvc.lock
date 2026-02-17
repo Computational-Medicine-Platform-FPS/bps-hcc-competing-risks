@@ -70,7 +70,7 @@ stages:
     outs:
     - path: ./data//clean/
       hash: md5
-      md5: 92cc34cefd023a1ee9a53391fa3997c0.dir
+      md5: 337dcd554b775dedf147f0646612f6c7.dir
       size: 981590780
       nfiles: 15
   set_population:
@@ -78,14 +78,14 @@ stages:
     deps:
     - path: ./data//clean/
       hash: md5
-      md5: 92cc34cefd023a1ee9a53391fa3997c0.dir
+      md5: 337dcd554b775dedf147f0646612f6c7.dir
       size: 981590780
       nfiles: 15
     - path: src/cohort_generation/
       hash: md5
-      md5: 3f20683de883e674ba76f8efb57e716d.dir
-      size: 18075
-      nfiles: 7
+      md5: 3f18045688d9a320e929e02dcee37885.dir
+      size: 14663
+      nfiles: 6
     - path: src/set_population.py
       hash: md5
       md5: 067ea2b1d07bc47031951fef9df6f9ee
@@ -104,22 +104,22 @@ stages:
             date_seed: 42
         set_population_params:
           start_date: '2019-01-01'
-          end_date: '2020-12-31'
+          end_date: '2019-12-31'
           static_type_concept_ids:
           - 32840
     outs:
     - path: ./data//population/
       hash: md5
-      md5: 26541837c96dd65b6f7d4e7562db628d.dir
-      size: 683131908
+      md5: dc8de6966c5d62bc885762d42851d464.dir
+      size: 633499276
       nfiles: 16
   clean_population:
     cmd: pixi run python src/clean_population.py
     deps:
     - path: ./data//population/
       hash: md5
-      md5: 26541837c96dd65b6f7d4e7562db628d.dir
-      size: 683131908
+      md5: dc8de6966c5d62bc885762d42851d464.dir
+      size: 633499276
       nfiles: 16
     - path: src/clean_population.py
       hash: md5
@@ -138,16 +138,16 @@ stages:
     outs:
     - path: ./data//population_clean/
       hash: md5
-      md5: 7775cbce2b4afdf9c79e03a1de47ed54.dir
-      size: 667365231
+      md5: 9ab8cc64ba651a9ecf4b3475efbd51f6.dir
+      size: 625997950
       nfiles: 16
   set_history:
     cmd: pixi run python src/set_history.py
     deps:
     - path: ./data//population_clean/
       hash: md5
-      md5: 7775cbce2b4afdf9c79e03a1de47ed54.dir
-      size: 667365231
+      md5: 9ab8cc64ba651a9ecf4b3475efbd51f6.dir
+      size: 625997950
       nfiles: 16
     - path: src/set_history.py
       hash: md5
@@ -164,21 +164,21 @@ stages:
     outs:
     - path: ./data//history/
       hash: md5
-      md5: bcc6ff4e824a5500b3339e86494e43e1.dir
-      size: 616737436
+      md5: edaecad047b48bf4ef97c2c9342a3752.dir
+      size: 607274651
       nfiles: 16
   featurize:
     cmd: pixi run python src/featurize.py
     deps:
     - path: ./data//history/
       hash: md5
-      md5: bcc6ff4e824a5500b3339e86494e43e1.dir
-      size: 616737436
+      md5: edaecad047b48bf4ef97c2c9342a3752.dir
+      size: 607274651
       nfiles: 16
     - path: src/featurization/
       hash: md5
-      md5: 4a772f9f44d5dcd12a95ee6ba666e11a.dir
-      size: 75819
+      md5: 34015eada38c69ba9cbbcfa4118fed6c.dir
+      size: 77990
       nfiles: 22
     - path: src/featurize.py
       hash: md5
@@ -216,12 +216,8 @@ stages:
               - min
               clc_deleted:
               - '0'
-              included_concept_id:
-              - 3039783
           - measurement_slope:
               output_name: measurement_slope
-              included_concept_id:
-              - 3039783
           - count_active_ingredient:
               output_name: drug_ingredient_count
               included_type_concepts:
@@ -239,32 +235,32 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: 5eb8f32f1ef6f70d42a0d6318498e9e0.dir
-      size: 2617001
+      md5: 65b1565575dcf7152c6ac2d5dba8af2f.dir
+      size: 6794267
       nfiles: 10
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: 5eb8f32f1ef6f70d42a0d6318498e9e0.dir
-      size: 2617001
+      md5: 65b1565575dcf7152c6ac2d5dba8af2f.dir
+      size: 6794267
       nfiles: 10
     - path: ./data//history/
       hash: md5
-      md5: bcc6ff4e824a5500b3339e86494e43e1.dir
-      size: 616737436
+      md5: edaecad047b48bf4ef97c2c9342a3752.dir
+      size: 607274651
       nfiles: 16
     - path: src/models/
       hash: md5
-      md5: a24f69281ec103bfb48dc3b64233c146.dir
-      size: 2426
+      md5: e38ac7b23e2daf41665bf4651f53148e.dir
+      size: 2660
       nfiles: 6
     - path: src/preprocessors/
       hash: md5
-      md5: 0aed215f48f73deb5c089c5f1abb086e.dir
-      size: 25443
-      nfiles: 17
+      md5: a8db375eaf750ecda31250b3715b3fcb.dir
+      size: 25879
+      nfiles: 16
     - path: src/train.py
       hash: md5
       md5: c59d37013afd9ec9f02075742dae10f0
@@ -275,7 +271,7 @@ stages:
         general_params.repo_data_folder: ./data/
         train_params:
           fpr_target: 0.1
-          n_repeats: 20
+          n_repeats: 1
           test_size: 0.2
           calib_size: 0.2
           features_to_use:
@@ -295,16 +291,16 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: 0a2ffa7323e4923c2ca972df7b1342cd.dir
-      size: 2435920995
+      md5: 85432a009357b119b693d80ef7e701c4.dir
+      size: 2990094120
       nfiles: 9
   predict_risk:
     cmd: pixi run python src/predict_risk.py
     deps:
     - path: ./data//train/
       hash: md5
-      md5: 0a2ffa7323e4923c2ca972df7b1342cd.dir
-      size: 2435920995
+      md5: 85432a009357b119b693d80ef7e701c4.dir
+      size: 2990094120
       nfiles: 9
     - path: src/predict_risk.py
       hash: md5
@@ -312,8 +308,8 @@ stages:
       size: 9358
     - path: src/survival/
       hash: md5
-      md5: 95189c617055f3f127122b7cb076092e.dir
-      size: 14152
+      md5: 92b686b44dc4743d40818a9db8c52e5f.dir
+      size: 14365
       nfiles: 4
     params:
       params.yaml:
@@ -324,16 +320,16 @@ stages:
     outs:
     - path: ./data//predict_risk/
       hash: md5
-      md5: aacd9aa8c173f5c2e616d9bbd4326cd2.dir
-      size: 1174781
+      md5: 998d18ebdc48666a2ea979b418c501c1.dir
+      size: 1099420
       nfiles: 10
   gen_scores_data:
     cmd: pixi run python src/gen_scores_data.py
     deps:
     - path: ./data//population_clean/
       hash: md5
-      md5: 7775cbce2b4afdf9c79e03a1de47ed54.dir
-      size: 667365231
+      md5: 9ab8cc64ba651a9ecf4b3475efbd51f6.dir
+      size: 625997950
       nfiles: 16
     - path: src/gen_scores_data.py
       hash: md5
@@ -341,8 +337,8 @@ stages:
       size: 8913
     - path: src/scores/
       hash: md5
-      md5: 6ad9315bc51e150506ffc6948ba024d4.dir
-      size: 64755
+      md5: b28aa0b6880f5b12eecb600c57a4fbe5.dir
+      size: 65218
       nfiles: 12
     params:
       params.yaml:
@@ -350,16 +346,16 @@ stages:
     outs:
     - path: ./data//scores_raw/
       hash: md5
-      md5: 81d617d7954e1ed51cc527c73a49b6cc.dir
-      size: 5333507
+      md5: 0ef3f3e2b92d566a3ca15c22f297828e.dir
+      size: 2804925
       nfiles: 3
   gen_restricted_scores:
     cmd: pixi run python src/gen_restricted_scores.py
     deps:
     - path: ./data//scores_raw/
       hash: md5
-      md5: 81d617d7954e1ed51cc527c73a49b6cc.dir
-      size: 5333507
+      md5: 0ef3f3e2b92d566a3ca15c22f297828e.dir
+      size: 2804925
       nfiles: 3
     - path: src/gen_restricted_scores.py
       hash: md5
@@ -367,8 +363,8 @@ stages:
       size: 7075
     - path: src/scores/
       hash: md5
-      md5: 6ad9315bc51e150506ffc6948ba024d4.dir
-      size: 64755
+      md5: b28aa0b6880f5b12eecb600c57a4fbe5.dir
+      size: 65218
       nfiles: 12
     params:
       params.yaml:
@@ -453,16 +449,16 @@ stages:
     outs:
     - path: ./data//scores_restricted/
       hash: md5
-      md5: 1a7f375b22c15d701a32d40388e94070.dir
-      size: 1979624
+      md5: 7f69092ad056ad700f0a838adf0df029.dir
+      size: 1368373
       nfiles: 10
   compute_survival:
     cmd: pixi run python src/compute_survival.py
     deps:
     - path: ./data//scores_restricted/
       hash: md5
-      md5: 1a7f375b22c15d701a32d40388e94070.dir
-      size: 1979624
+      md5: 7f69092ad056ad700f0a838adf0df029.dir
+      size: 1368373
       nfiles: 10
     - path: src/compute_survival.py
       hash: md5
@@ -551,16 +547,16 @@ stages:
     outs:
     - path: ./data//survival_analysis/
       hash: md5
-      md5: 402427aa5266a26a6ea65dcbbc543279.dir
-      size: 7815785
+      md5: 544a21766390cbd891fc5c497146e61b.dir
+      size: 6618095
       nfiles: 55
   set_history_scores:
     cmd: pixi run python src/set_history_scores.py
     deps:
     - path: ./data//scores_restricted/
       hash: md5
-      md5: 1a7f375b22c15d701a32d40388e94070.dir
-      size: 1979624
+      md5: 7f69092ad056ad700f0a838adf0df029.dir
+      size: 1368373
       nfiles: 10
     - path: src/set_history_scores.py
       hash: md5
@@ -577,21 +573,21 @@ stages:
     outs:
     - path: ./data//scores_history/
       hash: md5
-      md5: 21323bac5a851a213dfda302f9491739.dir
-      size: 599916770
+      md5: 258d5bab806de56dc47282be3cffbb09.dir
+      size: 596038649
       nfiles: 16
   scores_featurize:
     cmd: pixi run python src/scores_featurize.py
     deps:
     - path: ./data//scores_history/
       hash: md5
-      md5: 21323bac5a851a213dfda302f9491739.dir
-      size: 599916770
+      md5: 258d5bab806de56dc47282be3cffbb09.dir
+      size: 596038649
       nfiles: 16
     - path: src/featurization/
       hash: md5
-      md5: 4a772f9f44d5dcd12a95ee6ba666e11a.dir
-      size: 75819
+      md5: 34015eada38c69ba9cbbcfa4118fed6c.dir
+      size: 77990
       nfiles: 22
     - path: src/scores_featurize.py
       hash: md5
@@ -629,12 +625,8 @@ stages:
               - min
               clc_deleted:
               - '0'
-              included_concept_id:
-              - 3039783
           - measurement_slope:
               output_name: measurement_slope
-              included_concept_id:
-              - 3039783
           - count_active_ingredient:
               output_name: drug_ingredient_count
               included_type_concepts:
@@ -651,16 +643,16 @@ stages:
     outs:
     - path: ./data//scores_features/
       hash: md5
-      md5: fdc294fb28be8714400aa9ceb5cc45d9.dir
-      size: 2223311
+      md5: 2a5318129082fb300cc0971e2518ced8.dir
+      size: 4644131
       nfiles: 10
   scores_predict_risk:
     cmd: pixi run python src/scores_predict_risk.py
     deps:
     - path: ./data//scores_features/
       hash: md5
-      md5: fdc294fb28be8714400aa9ceb5cc45d9.dir
-      size: 2223311
+      md5: 2a5318129082fb300cc0971e2518ced8.dir
+      size: 4644131
       nfiles: 10
     - path: src/scores_predict_risk.py
       hash: md5
@@ -689,6 +681,6 @@ stages:
     outs:
     - path: ./data//scores_predict_risk/
       hash: md5
-      md5: 5e31350325bf10617054e104e4974fa0.dir
-      size: 1677454
+      md5: 515d5e5448e3c88f48712812312aaf7d.dir
+      size: 1492875
       nfiles: 14
