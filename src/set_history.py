@@ -146,7 +146,7 @@ def main(params):
     file_list = [f for f in file_list if f.endswith(".parquet")]
     file_list.remove("outcome.parquet")
 
-    for f in os.listdir(input_dir):
+    for f in file_list:
         table_name = f.split(".")[0]
 
         # -- Do not process if we should not filter dates on this table
