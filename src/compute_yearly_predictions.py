@@ -101,10 +101,12 @@ repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
 input_dir = repo_data_folder / "population_clean/"
 output_dir = repo_data_folder / "yearly_predictions/"
 # Create the output dirs
-train_history = output_dir / "train/history/"
-train_features = output_dir / "train/features/"
-os.makedirs(train_history, exist_ok=True)
-os.makedirs(train_features, exist_ok=True)
+train_history_dir = output_dir / "train/history/"
+train_features_dir = output_dir / "train/features/"
+train_train_dir = output_dir / "train/train/"
+os.makedirs(train_history_dir, exist_ok=True)
+os.makedirs(train_features_dir, exist_ok=True)
+os.makedirs(train_train_dir, exist_ok=True)
 
 # %%
 # 1. Select the index_dates of the training years.
@@ -147,7 +149,7 @@ for f in file_list:
     if table_name in ignored_tables:
         shutil.copyfile(
             input_dir / f,
-            train_history / f,
+            train_history_dir / f,
         )
         continue
 
@@ -167,28 +169,28 @@ for f in file_list:
     print(f"  {df.height:>7} records left after filtering by records in training years")
 
     # Save
-    df.write_parquet(train_history / f)
+    df.write_parquet(train_history_dir / f)
 
 
 # %%
 # 3. Generate the features for the training years.
 print("Generating training features...")
-features = generate_features(train_history, feat_params)
+features = generate_features(train_history_dir, feat_params)
 
 for output_name, df in features.items():
     print(f" {output_name} data shape:", df.shape)
-    df.to_parquet(train_features / f"{output_name}.parquet")
+    df.to_parquet(train_features_dir / f"{output_name}.parquet")
 
 # %%
 # 4. Train using only the training years.
 print("Training...")
 # Extract outcome
-outcome_df = pd.read_parquet(train_history / "outcome.parquet")
+outcome_df = pd.read_parquet(train_history_dir / "outcome.parquet")
 outcome_df = outcome_df.set_index("person_id")
 print(f" 0 outcome {outcome_df.shape}")
 
 # Combine features
-feature_df, transformers = combine_features(train_features, train_params)
+feature_df, transformers = combine_features(train_features_dir, train_params)
 
 print("Preparing training data...", flush=True)
 
@@ -269,6 +271,12 @@ print(clf)
 
 clf.fit(X_train, y_train)
 
-# Save model
-with open(output_dir / f"model_{train_stage_name}.pkl", "wb") as f:
+# Save data and model
+with open(train_train_dir / f"model_{train_stage_name}.pkl", "wb") as f:
     dump(clf, f, protocol=5)
+# Save train data
+pd.DataFrame(X_train).to_parquet(train_train_dir / "X_train.parquet")
+pd.DataFrame(y_train).to_parquet(train_train_dir / "y_train.parquet")
+
+# %%
+#
