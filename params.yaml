@@ -24,7 +24,7 @@ initial_clean_params:
 # -- set_population params --
 set_population_params:
   start_date: "2019-01-01"
-  end_date: "2019-12-31"
+  end_date: "2024-12-31"
   static_type_concept_ids:
     - 32840
 outcome_generation_params:
@@ -97,13 +97,13 @@ train_params:
   features_to_use: # Define the features file to use and which preprocessor to apply
     sociodemo_age: sociodemo_age_prep
     sociodemo_cat: sociodemo_cat_prep
-    chronic_bps: count_num
-    condition_count_source_icd10: count_num
-    measurement: num_median
-    measurement_slope: num_median
-    drug_ingredient_count: count_num
-    visit_count: count_num
-    procedure_count_source_icd10: count_num
+    # chronic_bps: count_num
+    # condition_count_source_icd10: count_num
+    # measurement: num_median
+    # measurement_slope: num_median
+    # drug_ingredient_count: count_num
+    # visit_count: count_num
+    # procedure_count_source_icd10: count_num
   feature_selection:
     # SelectKBest:
     #   k: 1000
@@ -140,17 +140,17 @@ set_history_score_params:
 
 # -- Segmentation of predictor --
 predictor_segmentation:
-  Prob_1:
-    low_risk:
-      - 0
-      - 0.0005
-    high_risk:
-      - 0.0005
-      - 1.0
+  # Prob_1:
+  #   low_risk:
+  #     - 0
+  #     - 0.0005
+  #   high_risk:
+  #     - 0.0005
+  #     - 1.0
   ebm_score_mean:
     low_risk:
       - -100
-      - -7
+      - 0
     high_risk:
-      - -7
+      - 0
       - 100
