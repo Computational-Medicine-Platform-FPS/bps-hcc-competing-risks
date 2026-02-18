@@ -22,7 +22,7 @@ With that, we can now:
     1. Select the index_dates of the test years.
     2. Restrict to test history window.
     3. Generate new features for the test years.
-    3. Predict for each subsequent test year.
+    4. Predict for each subsequent test year.
 3. Evaluate results
 """
 
@@ -279,4 +279,24 @@ pd.DataFrame(X_train).to_parquet(train_train_dir / "X_train.parquet")
 pd.DataFrame(y_train).to_parquet(train_train_dir / "y_train.parquet")
 
 # %%
-#
+# -- Test stage -------------------------------------------------------
+
+# Create the output dirs
+train_history_dir = output_dir / "train/history/"
+train_features_dir = output_dir / "train/features/"
+train_train_dir = output_dir / "train/train/"
+os.makedirs(train_history_dir, exist_ok=True)
+os.makedirs(train_features_dir, exist_ok=True)
+os.makedirs(train_train_dir, exist_ok=True)
+
+# %%
+# 1. Select the index_dates of the test years.
+
+# %%
+# 2. Restrict to test history window.
+
+# %%
+# 3. Generate new features for the test years.
+
+# %%
+# 3. Predict for each subsequent test year.
