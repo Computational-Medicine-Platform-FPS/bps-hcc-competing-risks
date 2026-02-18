@@ -41,6 +41,7 @@ import polars as pl
 import seaborn as sns
 import yaml
 from dotenv import find_dotenv
+from joblib import dump
 from sklearn.compose import ColumnTransformer
 from sklearn.feature_selection import SelectKBest, SelectPercentile
 from sklearn.metrics import (
@@ -93,7 +94,8 @@ with dvc.api.open("data/history/outcome.parquet", rev=rev, mode="rb") as f:
 
 # %%
 # -- Train stage ------------------------------------------------------
-train_years = [2019]
+train_stages = {"2019": [2019]}
+train_stage_name, train_years = list(train_stages.items())[0]
 
 repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
 input_dir = repo_data_folder / "population_clean/"
@@ -266,3 +268,7 @@ clf = Pipeline(
 print(clf)
 
 clf.fit(X_train, y_train)
+
+# Save model
+with open(output_dir / f"model_{train_stage_name}.pkl", "wb") as f:
+    dump(clf, f, protocol=5)
