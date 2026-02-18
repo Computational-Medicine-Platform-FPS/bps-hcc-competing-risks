@@ -184,8 +184,6 @@ def main(params_file: str = "./params.yaml"):
     print(" Fitting the estimators... ", flush=True)
 
     # First we need to adapt pred_risk to what the fitters expect
-
-    print("  Kaplan Meier... ", flush=True, end="")
     surv_params = {
         "duration_col": "months_to_index",
         "max_duration": predict_risk_params["max_duration"],
