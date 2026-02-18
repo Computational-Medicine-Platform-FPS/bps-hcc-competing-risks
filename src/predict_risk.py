@@ -177,21 +177,7 @@ def main(params_file: str = "./params.yaml"):
 
     # %%
     print(" Apply segmentation...", flush=True)
-    segmentation = {
-        # "outcome_pred": {"low_risk": (0.0, 0.5), "high_risk": (0.5, 1.1)},
-        # "Prob_0": {
-        #     "low_risk": (0, 0.9),
-        #     "high_risk": (0.9, 1.0),
-        # },
-        "Prob_1": {
-            "low_risk": (0, 0.09),
-            "high_risk": (0.09, 1.0),
-        },
-        "ebm_score_mean": {
-            "low_risk": (-100, -2),
-            "high_risk": (-2, 100),
-        },
-    }
+    segmentation = params["predictor_segmentation"]
     data_survival = set_segmentation(data_survival, segmentation)
 
     # %%
@@ -215,6 +201,7 @@ def main(params_file: str = "./params.yaml"):
 
         fig.savefig(output_dir / f"Kaplan_Meier_{set_score}.png", dpi=300)
         fig.savefig(output_dir / f"Kaplan_Meier_{set_score}.pdf", dpi=300)
+        print("Done!")
 
         print("  Nelson Aalen... ", flush=True, end="")
         fig = fit_Nelson_Aalen(data_survival, score_segmentation, surv_params)
