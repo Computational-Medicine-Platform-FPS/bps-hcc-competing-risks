@@ -58,7 +58,12 @@ from src.featurize import generate_features
 from src.models.models import models
 from src.preprocessors.columnvalidator import ColumnValidator
 from src.preprocessors.preprocessors import preprocessors
-from src.train import combine_features
+from src.train import (
+    combine_features,
+    load_outcome,
+    log_data_summary,
+    prepare_training_data,
+)
 from src.utils.files import read_params
 from src.utils.metrics import calculate_confusion_matrix_metrics
 from src.utils.tables import get_date_columns, getfilter_type_concept
@@ -99,9 +104,9 @@ with dvc.api.open("data/history/outcome.parquet", rev=rev, mode="rb") as f:
 train_stages = {
     "2019_2019": ([2019], [2020]),
     "2019_2020": ([2019, 2020], [2021]),
-    "2019_2021": ([2019, 2020, 2021], [2022]),
-    "2019_2022": ([2019, 2020, 2021, 2022], [2023]),
-    "2019_2023": ([2019, 2020, 2021, 2022, 2023], [2024]),
+    # "2019_2021": ([2019, 2020, 2021], [2022]),
+    # "2019_2022": ([2019, 2020, 2021, 2022], [2023]),
+    # "2019_2023": ([2019, 2020, 2021, 2022, 2023], [2024]),
 }
 
 train_stages_results = {}
@@ -198,32 +203,14 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
     # -----------------------------------------------------------------
     # 4. Train using only the training years.
     print("Training...")
-    # Extract outcome
-    outcome_df = pd.read_parquet(train_history_dir / "outcome.parquet")
-    outcome_df = outcome_df.set_index("person_id")
-    print(f" 0 outcome {outcome_df.shape}")
-
-    # Combine features
+    # Extract outcome and features
+    outcome_df = load_outcome(train_history_dir)
     feature_df, transformers = combine_features(train_features_dir, train_params)
 
     print("Preparing training data...", flush=True)
+    X_train, y_train = prepare_training_data(feature_df, outcome_df)
 
-    # Join to ensure alignment X-y
-    df = pd.merge(
-        feature_df,
-        outcome_df,
-        left_index=True,
-        right_index=True,
-        how="right",
-    )
-
-    # Retrieve the outcome
-    y_train = df["outcome"]
-    # Remove columns from outcome
-    X_train = df.loc[:, list(set(df.columns).difference(set(outcome_df.columns)))]
-
-    print(" train data shape:", X_train.shape, flush=True)
-    print(f" class balance: {outcome_df['outcome'].mean():.3f}", flush=True)
+    log_data_summary(outcome_df, X_train)
 
     # -- Configure pipeline
     print("Defining pipeline:", flush=True)
@@ -377,32 +364,15 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
     # -----------------------------------------------------------------
     # 4. Predict for test year.
     print("Preparing test data...")
-    # Extract outcome
-    outcome_df = pd.read_parquet(test_history_dir / "outcome.parquet")
-    outcome_df = outcome_df.set_index("person_id")
-    print(f" 0 outcome {outcome_df.shape}")
 
-    # Combine features
+    # Extract outcome and features
+    outcome_df = load_outcome(test_history_dir)
     feature_df, transformers = combine_features(test_features_dir, train_params)
 
     print("Preparing training data...", flush=True)
+    X_test, y_test = prepare_training_data(feature_df, outcome_df)
 
-    # Join to ensure alignment X-y
-    df = pd.merge(
-        feature_df,
-        outcome_df,
-        left_index=True,
-        right_index=True,
-        how="right",
-    )
-
-    # Retrieve the outcome
-    y_test = df["outcome"]
-    # Remove columns from outcome
-    X_test = df.loc[:, list(set(df.columns).difference(set(outcome_df.columns)))]
-
-    print(" train data shape:", X_train.shape, flush=True)
-    print(f" class balance: {outcome_df['outcome'].mean():.3f}", flush=True)
+    log_data_summary(outcome_df, X_test)
 
     y_proba = clf.predict_proba(X_test)[:, 1]
 
@@ -414,3 +384,6 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
 
     # Save
     train_stages_results[train_stage_name] = {"roc_auc": roc_auc, "pr_auc": pr_auc}
+
+# %%
+train_stages_results

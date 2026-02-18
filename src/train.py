@@ -45,6 +45,40 @@ from src.utils.TeeOutput import TeeOutput, print_params
 warnings.filterwarnings("ignore", category=UserWarning)
 
 
+def load_outcome(input_dir_outcome: pathlib.Path) -> pd.DataFrame:
+    """Load and index outcome data by person_id."""
+    outcome_df = pd.read_parquet(input_dir_outcome / "outcome.parquet")
+    return outcome_df.set_index("person_id")
+
+
+def prepare_training_data(
+    feature_df: pd.DataFrame,
+    outcome_df: pd.DataFrame,
+) -> tuple[pd.DataFrame, pd.Series]:
+    """
+    Align features with outcomes and split into X and y.
+    Uses a right join to keep all outcome rows, even if features are missing.
+    """
+    df = pd.merge(
+        feature_df,
+        outcome_df,
+        left_index=True,
+        right_index=True,
+        how="right",
+    )
+
+    y = df["outcome"]
+    X = df.drop(columns=outcome_df.columns)
+    return X, y
+
+
+def log_data_summary(outcome_df: pd.DataFrame, X: pd.DataFrame) -> None:
+    """Print a summary of the loaded data."""
+    print(f"  Outcome shape:  {outcome_df.shape}")
+    print(f"  Features shape: {X.shape}")
+    print(f"  Class balance:  {outcome_df['outcome'].mean():.3f}")
+
+
 def combine_features(
     input_dir_features: str, train_params: Dict[str, Any]
 ) -> Tuple[pd.DataFrame, List[Tuple[str, Any, List[str]]]]:
@@ -379,32 +413,13 @@ def main(params_file: str = "./params.yaml"):
     # %%
     # -- Read data ----------------------------------------------------
     print("Reading data...", flush=True)
-    # Extract outcome
-    outcome_df = pd.read_parquet(input_dir_outcome / "outcome.parquet")
-    outcome_df = outcome_df.set_index("person_id")
-    print(f" 0 outcome {outcome_df.shape}")
-
-    # Combine features
+    outcome_df = load_outcome(input_dir_outcome)
     feature_df, transformers = combine_features(input_dir_features, train_params)
 
     print("Preparing training data...", flush=True)
+    X, y = prepare_training_data(feature_df, outcome_df)
 
-    # Join to ensure alignment X-y
-    df = pd.merge(
-        feature_df,
-        outcome_df,
-        left_index=True,
-        right_index=True,
-        how="right",
-    )
-
-    # Retrieve the outcome
-    y = df["outcome"]
-    # Remove columns from outcome
-    X = df.loc[:, list(set(df.columns).difference(set(outcome_df.columns)))]
-    # Retrieve the out
-    print(" train data shape:", X.shape, flush=True)
-    print(f" class balance: {outcome_df['outcome'].mean():.3f}", flush=True)
+    log_data_summary(outcome_df, X)
 
     # %%
     # -- Configure pipeline -------------------------------------------
