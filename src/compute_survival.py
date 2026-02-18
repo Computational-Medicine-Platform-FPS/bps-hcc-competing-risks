@@ -92,7 +92,7 @@ def main(
         fig.savefig(output_dir / f"Nelson_Aalen_{set_score}.pdf", dpi=300)
         print("Done!")
 
-        print("  Aalen Johansen... ", flush=True)
+        print("  Aalen Johansen... ", flush=True, end="")
         with warnings.catch_warnings():
             warnings.filterwarnings(
                 "once", message=".*Tied event times were detected.*"
