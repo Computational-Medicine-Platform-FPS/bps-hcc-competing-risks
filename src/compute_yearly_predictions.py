@@ -22,7 +22,7 @@ With that, we can now:
     1. Select the index_dates of the test years.
     2. Restrict to test history window.
     3. Generate new features for the test years.
-    4. Predict for each subsequent test year.
+    4. Predict for test year.
 3. Evaluate results
 """
 
@@ -69,7 +69,7 @@ print(os.getcwd())
 
 # %%
 # -- Load Data --
-rev = "livid-vine"
+rev = "wrath-amie"
 
 with dvc.api.open("params.yaml", rev=rev, mode="rb") as f:
     params = yaml.safe_load(f)
@@ -354,6 +354,47 @@ for f in file_list:
 
 # %%
 # 3. Generate new features for the test years.
+print("Generating test features...")
+features = generate_features(test_history_dir, feat_params)
+
+for output_name, df in features.items():
+    print(f" {output_name} data shape:", df.shape)
+    df.to_parquet(test_features_dir / f"{output_name}.parquet")
 
 # %%
-# 3. Predict for each subsequent test year.
+# 4. Predict for test year.
+print("Preparing test data...")
+# Extract outcome
+outcome_df = pd.read_parquet(test_history_dir / "outcome.parquet")
+outcome_df = outcome_df.set_index("person_id")
+print(f" 0 outcome {outcome_df.shape}")
+
+# Combine features
+feature_df, transformers = combine_features(test_features_dir, train_params)
+
+print("Preparing training data...", flush=True)
+
+# Join to ensure alignment X-y
+df = pd.merge(
+    feature_df,
+    outcome_df,
+    left_index=True,
+    right_index=True,
+    how="right",
+)
+
+# Retrieve the outcome
+y_test = df["outcome"]
+# Remove columns from outcome
+X_test = df.loc[:, list(set(df.columns).difference(set(outcome_df.columns)))]
+
+print(" train data shape:", X_train.shape, flush=True)
+print(f" class balance: {outcome_df['outcome'].mean():.3f}", flush=True)
+
+y_proba = clf.predict_proba(X_test)[:, 1]
+
+# %%
+# -- Evaluate results -------------------------------------------------
+# Add the area under the curves
+roc_auc = roc_auc_score(y_test.values, y_proba)
+pr_auc = average_precision_score(y_test.values, y_proba)
