@@ -59,6 +59,7 @@ from src.models.models import models
 from src.preprocessors.columnvalidator import ColumnValidator
 from src.preprocessors.preprocessors import preprocessors
 from src.train import (
+    build_pipeline,
     combine_features,
     load_outcome,
     log_data_summary,
@@ -203,6 +204,7 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
     # -----------------------------------------------------------------
     # 4. Train using only the training years.
     print("Training...")
+
     # Extract outcome and features
     outcome_df = load_outcome(train_history_dir)
     feature_df, transformers = combine_features(train_features_dir, train_params)
@@ -214,60 +216,8 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
 
     # -- Configure pipeline
     print("Defining pipeline:", flush=True)
-
-    # Define an initial ColumnValidator
-    cv = ColumnValidator(
-        default_fill_value=np.nan,
-        critical_features=["age_at_index_days", "gender_concept_id"],
-    )
-
-    # Define preprocessor and pipeline
-    preprocessor = ColumnTransformer(transformers=transformers)
-
-    # Apply feature selection, if any
-    feature_selection = "passthrough"
-    if train_params.get("feature_selection", False):
-
-        selector_name = list(train_params["feature_selection"].keys())[0]
-
-        if selector_name == "SelectKBest":
-            selector_params = train_params["feature_selection"][selector_name]
-            feature_selection = Pipeline(
-                steps=[("SelectKBest", SelectKBest(**selector_params))]
-            )
-        elif selector_name == "SelectPercentile":
-            selector_params = train_params["feature_selection"][selector_name]
-            feature_selection = Pipeline(
-                steps=[("SelectPercentile", SelectPercentile(**selector_params))]
-            )
-
-    # Load model and params
-    model = models[train_params["model"]["name"]]
-    model_params = train_params["model"].get("params") or {}
-
-    # # Use scoring dict to retrieve a valid input for the model
-    # if model_params is None:
-    #     model_params = {}
-    # elif model_params.get("scoring", None):
-    #     model_params["scoring"] = scoring[model_params["scoring"]]
-
-    # -- Specific Model adaptations --
-    # Adapt random_state to model
-    if train_params["model"]["name"] in ["ebm"]:
-        rng = gen_params["random_state"]
-
-    # Define the pipeline
-    clf = Pipeline(
-        steps=[
-            ("validator", cv),
-            ("preprocessor", preprocessor),
-            ("feature_selection", feature_selection),
-            (
-                "classifier",
-                model(random_state=rng, **model_params),
-            ),
-        ]
-    )
+    scoring = {}
+    clf = build_pipeline(train_params, gen_params, models, scoring, transformers)
     print(clf)
 
     clf.fit(X_train, y_train)

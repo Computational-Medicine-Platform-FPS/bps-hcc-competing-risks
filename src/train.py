@@ -44,6 +44,13 @@ from src.utils.TeeOutput import TeeOutput, print_params
 
 warnings.filterwarnings("ignore", category=UserWarning)
 
+STATEFUL_RANDOM_MODELS = ["ebm"]
+
+SELECTOR_REGISTRY = {
+    "SelectKBest": SelectKBest,
+    "SelectPercentile": SelectPercentile,
+}
+
 
 def load_outcome(input_dir_outcome: pathlib.Path) -> pd.DataFrame:
     """Load and index outcome data by person_id."""
@@ -158,6 +165,70 @@ def combine_features(
             )
         )
     return df, transformers
+
+
+def build_feature_selector(train_params: dict) -> Pipeline | str:
+    """
+    Build a feature selection step from train_params.
+    Returns 'passthrough' if no feature selection is configured.
+    """
+    selection_config = train_params.get("feature_selection", None)
+    if not selection_config:
+        return "passthrough"
+
+    selector_name, selector_params = next(iter(selection_config.items()))
+    selector_cls = SELECTOR_REGISTRY.get(selector_name)
+
+    if selector_cls is None:
+        raise ValueError(f"Unsupported feature selector: '{selector_name}'")
+
+    return Pipeline(steps=[(selector_name, selector_cls(**selector_params))])
+
+
+def resolve_model_params(model_params: dict | None, scoring: dict) -> dict:
+    """Resolve model params, substituting any scoring string with its callable."""
+    if model_params is None:
+        return {}
+
+    model_params = model_params.copy()
+    if scoring_key := model_params.get("scoring"):
+        model_params["scoring"] = scoring[scoring_key]
+
+    return model_params
+
+
+def build_pipeline(
+    train_params: dict,
+    gen_params: dict,
+    models: dict,
+    scoring: dict,
+    transformers: list,
+) -> Pipeline:
+    """Assemble and return the full training pipeline."""
+    model_name = train_params["model"]["name"]
+    model_cls = models[model_name]
+    model_params = resolve_model_params(train_params["model"].get("params"), scoring)
+
+    rng = (
+        gen_params["random_state"]
+        if model_name in STATEFUL_RANDOM_MODELS
+        else gen_params["random_state"]
+    )
+
+    return Pipeline(
+        steps=[
+            (
+                "validator",
+                ColumnValidator(
+                    default_fill_value=np.nan,
+                    critical_features=["age_at_index_days", "gender_concept_id"],
+                ),
+            ),
+            ("preprocessor", ColumnTransformer(transformers=transformers)),
+            ("feature_selection", build_feature_selector(train_params)),
+            ("classifier", model_cls(random_state=rng, **model_params)),
+        ]
+    )
 
 
 def train_cv_folds(
@@ -424,60 +495,7 @@ def main(params_file: str = "./params.yaml"):
     # %%
     # -- Configure pipeline -------------------------------------------
     print("Defining pipeline:", flush=True)
-
-    # Define an initial ColumnValidator
-    cv = ColumnValidator(
-        default_fill_value=np.nan,
-        critical_features=["age_at_index_days", "gender_concept_id"],
-    )
-
-    # Define preprocessor and pipeline
-    preprocessor = ColumnTransformer(transformers=transformers)
-
-    # Apply feature selection, if any
-    feature_selection = "passthrough"
-    if train_params.get("feature_selection", False):
-
-        selector_name = list(train_params["feature_selection"].keys())[0]
-
-        if selector_name == "SelectKBest":
-            selector_params = train_params["feature_selection"][selector_name]
-            feature_selection = Pipeline(
-                steps=[("SelectKBest", SelectKBest(**selector_params))]
-            )
-        elif selector_name == "SelectPercentile":
-            selector_params = train_params["feature_selection"][selector_name]
-            feature_selection = Pipeline(
-                steps=[("SelectPercentile", SelectPercentile(**selector_params))]
-            )
-
-    # Load model and params
-    model = models[train_params["model"]["name"]]
-    model_params = train_params["model"].get("params", None)
-
-    # Use scoring dict to retrieve a valid input for the model
-    if model_params is None:
-        model_params = {}
-    elif model_params.get("scoring", None):
-        model_params["scoring"] = scoring[model_params["scoring"]]
-
-    # -- Specific Model adaptations --
-    # Adapt random_state to model
-    if train_params["model"]["name"] in ["ebm"]:
-        rng = gen_params["random_state"]
-
-    # Define the pipeline
-    clf = Pipeline(
-        steps=[
-            ("validator", cv),
-            ("preprocessor", preprocessor),
-            ("feature_selection", feature_selection),
-            (
-                "classifier",
-                model(random_state=rng, **model_params),
-            ),
-        ]
-    )
+    clf = build_pipeline(train_params, gen_params, models, scoring, transformers)
     print(clf)
 
     # %%
