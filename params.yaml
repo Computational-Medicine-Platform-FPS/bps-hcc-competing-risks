@@ -149,8 +149,8 @@ predictor_segmentation:
   #     - 1.0
   ebm_score_mean:
     low_risk:
-      - -100
-      - 0
+      - -10
+      - -5
     high_risk:
+      - -5
       - 0
-      - 100
