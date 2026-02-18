@@ -144,7 +144,6 @@ def main(params):
 
     file_list = os.listdir(input_dir)
     file_list = [f for f in file_list if f.endswith(".parquet")]
-    file_list.remove("outcome.parquet")
 
     for f in file_list:
         table_name = f.split(".")[0]
