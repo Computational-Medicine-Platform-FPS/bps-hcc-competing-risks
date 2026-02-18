@@ -94,12 +94,13 @@ with dvc.api.open("data/history/outcome.parquet", rev=rev, mode="rb") as f:
 
 # %%
 # -- Train stage ------------------------------------------------------
-train_stages = {"2019": [2019]}
-train_stage_name, train_years = list(train_stages.items())[0]
+train_stages = {"2019": ([2019], [2020])}
+train_stage_name, (train_years, test_years) = list(train_stages.items())[0]
 
 repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
 input_dir = repo_data_folder / "population_clean/"
 output_dir = repo_data_folder / "yearly_predictions/"
+
 # Create the output dirs
 train_history_dir = output_dir / "train/history/"
 train_features_dir = output_dir / "train/features/"
@@ -280,20 +281,76 @@ pd.DataFrame(y_train).to_parquet(train_train_dir / "y_train.parquet")
 
 # %%
 # -- Test stage -------------------------------------------------------
-
 # Create the output dirs
-train_history_dir = output_dir / "train/history/"
-train_features_dir = output_dir / "train/features/"
-train_train_dir = output_dir / "train/train/"
-os.makedirs(train_history_dir, exist_ok=True)
-os.makedirs(train_features_dir, exist_ok=True)
-os.makedirs(train_train_dir, exist_ok=True)
+test_history_dir = output_dir / "test/history/"
+test_features_dir = output_dir / "test/features/"
+test_predict_dir = output_dir / "test/train/"
+os.makedirs(test_history_dir, exist_ok=True)
+os.makedirs(test_features_dir, exist_ok=True)
+os.makedirs(test_predict_dir, exist_ok=True)
 
 # %%
 # 1. Select the index_dates of the test years.
+test_patients = (
+    outcome.filter(pl.col("index_date").dt.year().is_in(test_years))
+    .get_column("person_id")
+    .to_list()
+)
 
 # %%
 # 2. Restrict to test history window.
+# In this case the history window is the full training years
+# Iterate over OMOP tables and erase any records outside the validation range
+print("Processing test tables...")
+
+# Start the list of files
+file_list = os.listdir(input_dir)
+# Get only parquet files
+file_list = [f for f in file_list if f.endswith(".parquet")]
+# Some tables have dates, but they should not be restricted
+ignored_tables = [
+    "PERSON",
+    "PROVIDER",
+    "CONCEPT",
+    "CONCEPT_RELATIONSHIP",
+    "VOCABULARY",
+    "COHORT_DEFINITION",
+    "COHORT",
+    "CDM_SOURCE",
+    "OBSERVATION_PERIOD",
+    "output",
+    "outcome",
+    "LOCATION",
+]
+
+for f in file_list:
+    table_name = f.split(".")[0]
+
+    # -- Do not process if we should not filter dates on this table
+    if table_name in ignored_tables:
+        shutil.copyfile(
+            input_dir / f,
+            test_history_dir / f,
+        )
+        continue
+
+    # Read the file
+    print(f" Processing {table_name}")
+    df = pl.read_parquet(input_dir / f)
+    df = df.drop("__index_level_0__", strict=False)
+    print(f"  {df.height:>7} initial records")
+
+    # Leave only patients in the test set
+    df = df.filter(pl.col("person_id").is_in(test_patients))
+    print(f"  {df.height:>7} records left after filtering by patient in test years")
+
+    # Leave only records within the test years
+    start_date_col, _end_date_col = get_date_columns(df)
+    df = df.filter(pl.col(start_date_col).dt.year().is_in(test_years))
+    print(f"  {df.height:>7} records left after filtering by records in test years")
+
+    # Save
+    df.write_parquet(test_history_dir / f)
 
 # %%
 # 3. Generate new features for the test years.
