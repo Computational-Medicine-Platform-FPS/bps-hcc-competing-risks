@@ -335,4 +335,10 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
     train_stages_results[train_stage_name] = {"roc_auc": roc_auc, "pr_auc": pr_auc}
 
 # %%
-train_stages_results
+train_stages_results_df = (
+    pd.DataFrame(train_stages_results)
+    .reset_index()
+    .melt(id_vars="index")
+    .rename({"index": "metric", "variable": "Experiment"}, axis=1)
+)
+train_stages_results_df.to_parquet(output_dir / "train_stages_results.parquet")
