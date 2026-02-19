@@ -96,7 +96,6 @@ with dvc.api.open("data/train/X.parquet", rev=rev, mode="rb") as f:
     X = pl.read_parquet(f)
 with dvc.api.open("data/history/outcome.parquet", rev=rev, mode="rb") as f:
     outcome = pl.read_parquet(f)
-    outcome = outcome.rename({"outcome": "y_true"})
 
 # %%
 # Full pipeline
@@ -105,9 +104,9 @@ with dvc.api.open("data/history/outcome.parquet", rev=rev, mode="rb") as f:
 train_stages = {
     "2019_2019": ([2019], [2020]),
     "2019_2020": ([2019, 2020], [2021]),
-    # "2019_2021": ([2019, 2020, 2021], [2022]),
-    # "2019_2022": ([2019, 2020, 2021, 2022], [2023]),
-    # "2019_2023": ([2019, 2020, 2021, 2022, 2023], [2024]),
+    "2019_2021": ([2019, 2020, 2021], [2022]),
+    "2019_2022": ([2019, 2020, 2021, 2022], [2023]),
+    "2019_2023": ([2019, 2020, 2021, 2022, 2023], [2024]),
 }
 
 train_stages_results = {}
@@ -127,11 +126,8 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
 
     # -----------------------------------------------------------------
     # 1. Select the index_dates of the training years.
-    train_patients = (
-        outcome.filter(pl.col("index_date").dt.year().is_in(train_years))
-        .get_column("person_id")
-        .to_list()
-    )
+    outcome_train = outcome.filter(pl.col("index_date").dt.year().is_in(train_years))
+    train_patients = outcome_train.get_column("person_id").to_list()
 
     # -----------------------------------------------------------------
     # 2. Restrict to history window
@@ -192,6 +188,9 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
         # Save
         df.write_parquet(train_history_dir / f)
 
+    # Resave outcome train to make sure it is the corret one
+    outcome_train.write_parquet(train_history_dir / "outcome.parquet")
+
     # -----------------------------------------------------------------
     # 3. Generate the features for the training years.
     print("Generating training features...")
@@ -241,11 +240,8 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
 
     # -----------------------------------------------------------------
     # 1. Select the index_dates of the test years.
-    test_patients = (
-        outcome.filter(pl.col("index_date").dt.year().is_in(test_years))
-        .get_column("person_id")
-        .to_list()
-    )
+    outcome_test = outcome.filter(pl.col("index_date").dt.year().is_in(test_years))
+    test_patients = outcome_test.get_column("person_id").to_list()
 
     # -----------------------------------------------------------------
     # 2. Restrict to test history window.
@@ -301,6 +297,9 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
 
         # Save
         df.write_parquet(test_history_dir / f)
+
+    # Resave outcome train to make sure it is the corret one
+    outcome_test.write_parquet(test_history_dir / "outcome.parquet")
 
     # -----------------------------------------------------------------
     # 3. Generate new features for the test years.
