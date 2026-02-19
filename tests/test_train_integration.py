@@ -2,6 +2,7 @@
 import datetime
 import os
 import pathlib
+from unittest.mock import patch
 
 import joblib
 import numpy as np
@@ -30,8 +31,10 @@ def test_full_processing(
     # Create params
     params = read_params(sample_params_file)
 
-    # Create output
-    main(sample_params_file)
+    # Create output mocking the dvc exp saving
+    with patch("dvclive.Live.save_dvc_exp"):
+        main(sample_params_file)
+
     outcome = pd.read_parquet(test_data_dir / "population_clean" / "outcome.parquet")
     y = pd.read_parquet(test_data_dir / "train" / "y.parquet")
     X = pd.read_parquet(test_data_dir / "train" / "X.parquet")
