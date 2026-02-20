@@ -132,9 +132,9 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
     output_dir = repo_data_folder / "yearly_predictions/"
 
     # Create the output dirs
-    train_history_dir = output_dir / "train/history/"
-    train_features_dir = output_dir / "train/features/"
-    train_train_dir = output_dir / "train/train/"
+    train_history_dir = output_dir / f"{train_stage_name}/train/history/"
+    train_features_dir = output_dir / f"{train_stage_name}/train/features/"
+    train_train_dir = output_dir / f"{train_stage_name}/train/train/"
     os.makedirs(train_history_dir, exist_ok=True)
     os.makedirs(train_features_dir, exist_ok=True)
     os.makedirs(train_train_dir, exist_ok=True)
@@ -246,9 +246,9 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
     # -----------------------------------------------------------------
     # -- Test stage ---------------------------------------------------
     # Create the output dirs
-    test_history_dir = output_dir / "test/history/"
-    test_features_dir = output_dir / "test/features/"
-    test_predict_dir = output_dir / "test/train/"
+    test_history_dir = output_dir / f"{train_stage_name}/test/history/"
+    test_features_dir = output_dir / f"{train_stage_name}/test/features/"
+    test_predict_dir = output_dir / f"{train_stage_name}/test/train/"
     os.makedirs(test_history_dir, exist_ok=True)
     os.makedirs(test_features_dir, exist_ok=True)
     os.makedirs(test_predict_dir, exist_ok=True)
