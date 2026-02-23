@@ -5,21 +5,21 @@ done on different years.
 More clearly, the goal is to evaluate what happens with a model if:
 - trains with year_1 (eg 2019)
     - predicts for year_2, year_3 and so on (eg 2020, 2021, ..)
-- trains with year_1 and year_2 (eg 2019-2020)
-    - predicts for year_3 and so on (eg 2021, ...)
-
+- trains with year_1 onwards (eg 2019-)
+    - predicts for the same years
+    - Repeat increasing the starting year
 
 To do this, we need to first create the population with as many years as
 possible. This will fill the clean_population stage with all necessary data.
 
 With that, we can now:
 1. Train stage:
-    1. Select the index_dates of the training years.
+    1. Select the index_dates of the training years. Use the splits fron train.
     2. Restrict to train history window.
     3. Generate the features for the training years.
     4. Train using only the training years.
 2. Test stage:
-    1. Select the index_dates of the test years.
+    1. Select the index_dates of the test years. Use the splits fron train.
     2. Restrict to test history window.
     3. Generate new features for the test years.
     4. Predict for test year.
