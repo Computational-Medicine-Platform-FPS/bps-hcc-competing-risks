@@ -189,7 +189,7 @@ def main(params_file: str = "./params.yaml"):
     # %%
     # -- Parameters ---------------------------------------------------
     print("Reading params...", flush=True)
-    params = read_params()
+    params = read_params(params_file)
     gen_params = params["general_params"]
     feat_params = params["featurize_params"]
     train_params = params["train_params"]
