@@ -74,6 +74,74 @@ os.chdir(os.path.dirname(find_dotenv()))
 print(os.getcwd())
 
 # %%
+# Functions for processing the history window
+IGNORED_TABLES = frozenset(
+    {
+        "PERSON",
+        "PROVIDER",
+        "CONCEPT",
+        "CONCEPT_RELATIONSHIP",
+        "VOCABULARY",
+        "COHORT_DEFINITION",
+        "COHORT",
+        "CDM_SOURCE",
+        "OBSERVATION_PERIOD",
+        "output",
+        "outcome",
+        "LOCATION",
+    }
+)
+
+
+def filter_table_to_training_window(
+    df: pl.DataFrame,
+    train_patients: set,
+    train_years: set,
+) -> pl.DataFrame:
+    """Filter a table to only include records for training patients within training years."""
+    df = df.drop("__index_level_0__", strict=False)
+
+    initial_count = df.height
+    df = df.filter(pl.col("person_id").is_in(train_patients))
+    print(f"  {initial_count:>7} initial records")
+    print(f"  {df.height:>7} records after filtering by training patients")
+
+    start_date_col, _ = get_date_columns(df)
+    df = df.filter(pl.col(start_date_col).dt.year().is_in(train_years))
+    print(f"  {df.height:>7} records after filtering by training years")
+
+    return df
+
+
+def process_training_tables(
+    input_dir: pathlib.Path,
+    train_history_dir: pathlib.Path,
+    train_patients: set,
+    train_years: set,
+    outcome_train: pl.DataFrame,
+) -> None:
+    """Copy or filter parquet tables into the training history directory."""
+    print("Processing training tables...")
+
+    parquet_files = [f for f in os.listdir(input_dir) if f.endswith(".parquet")]
+
+    for filename in parquet_files:
+        table_name = filename.split(".")[0]
+
+        if table_name in IGNORED_TABLES:
+            shutil.copyfile(input_dir / filename, train_history_dir / filename)
+            continue
+
+        print(f" Processing {table_name}")
+        df = pl.read_parquet(input_dir / filename)
+        df = filter_table_to_training_window(df, train_patients, train_years)
+        df.write_parquet(train_history_dir / filename)
+
+    # Resave outcome train to ensure it is the correct one
+    outcome_train.write_parquet(train_history_dir / "outcome.parquet")
+
+
+# %%
 # -- Load Data --
 rev = "wrath-amie"
 
@@ -154,62 +222,13 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
     # In this case the history window is the full training years
     # Iterate over OMOP tables and erase any records outside the validation range
     print("Processing training tables...")
-
-    # Start the list of files
-    file_list = os.listdir(input_dir)
-    # Get only parquet files
-    file_list = [f for f in file_list if f.endswith(".parquet")]
-    # Some tables have dates, but they should not be restricted
-    ignored_tables = [
-        "PERSON",
-        "PROVIDER",
-        "CONCEPT",
-        "CONCEPT_RELATIONSHIP",
-        "VOCABULARY",
-        "COHORT_DEFINITION",
-        "COHORT",
-        "CDM_SOURCE",
-        "OBSERVATION_PERIOD",
-        "output",
-        "outcome",
-        "LOCATION",
-    ]
-
-    for f in file_list:
-        table_name = f.split(".")[0]
-
-        # -- Do not process if we should not filter dates on this table
-        if table_name in ignored_tables:
-            shutil.copyfile(
-                input_dir / f,
-                train_history_dir / f,
-            )
-            continue
-
-        # Read the file
-        print(f" Processing {table_name}")
-        df = pl.read_parquet(input_dir / f)
-        df = df.drop("__index_level_0__", strict=False)
-        print(f"  {df.height:>7} initial records")
-
-        # Leave only patients in the training set
-        df = df.filter(pl.col("person_id").is_in(train_patients))
-        print(
-            f"  {df.height:>7} records left after filtering by patient in training years"
-        )
-
-        # Leave only records within the training years
-        start_date_col, _end_date_col = get_date_columns(df)
-        df = df.filter(pl.col(start_date_col).dt.year().is_in(train_years))
-        print(
-            f"  {df.height:>7} records left after filtering by records in training years"
-        )
-
-        # Save
-        df.write_parquet(train_history_dir / f)
-
-    # Resave outcome train to make sure it is the corret one
-    outcome_train.write_parquet(train_history_dir / "outcome.parquet")
+    process_training_tables(
+        input_dir=input_dir,
+        train_history_dir=train_history_dir,
+        train_patients=train_patients,
+        train_years=train_years,
+        outcome_train=outcome_train,
+    )
 
     # -----------------------------------------------------------------
     # 3. Generate the features for the training years.
@@ -268,58 +287,13 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
     # In this case the history window is the full training years
     # Iterate over OMOP tables and erase any records outside the validation range
     print("Processing test tables...")
-
-    # Start the list of files
-    file_list = os.listdir(input_dir)
-    # Get only parquet files
-    file_list = [f for f in file_list if f.endswith(".parquet")]
-    # Some tables have dates, but they should not be restricted
-    ignored_tables = [
-        "PERSON",
-        "PROVIDER",
-        "CONCEPT",
-        "CONCEPT_RELATIONSHIP",
-        "VOCABULARY",
-        "COHORT_DEFINITION",
-        "COHORT",
-        "CDM_SOURCE",
-        "OBSERVATION_PERIOD",
-        "output",
-        "outcome",
-        "LOCATION",
-    ]
-
-    for f in file_list:
-        table_name = f.split(".")[0]
-
-        # -- Do not process if we should not filter dates on this table
-        if table_name in ignored_tables:
-            shutil.copyfile(
-                input_dir / f,
-                test_history_dir / f,
-            )
-            continue
-
-        # Read the file
-        print(f" Processing {table_name}")
-        df = pl.read_parquet(input_dir / f)
-        df = df.drop("__index_level_0__", strict=False)
-        print(f"  {df.height:>7} initial records")
-
-        # Leave only patients in the test set
-        df = df.filter(pl.col("person_id").is_in(test_patients))
-        print(f"  {df.height:>7} records left after filtering by patient in test years")
-
-        # Leave only records within the test years
-        start_date_col, _end_date_col = get_date_columns(df)
-        df = df.filter(pl.col(start_date_col).dt.year().is_in(test_years))
-        print(f"  {df.height:>7} records left after filtering by records in test years")
-
-        # Save
-        df.write_parquet(test_history_dir / f)
-
-    # Resave outcome train to make sure it is the corret one
-    outcome_test.write_parquet(test_history_dir / "outcome.parquet")
+    process_training_tables(
+        input_dir=input_dir,
+        train_history_dir=test_history_dir,
+        train_patients=test_patients,
+        train_years=test_years,
+        outcome_train=outcome_test,
+    )
 
     # -----------------------------------------------------------------
     # 3. Generate new features for the test years.
