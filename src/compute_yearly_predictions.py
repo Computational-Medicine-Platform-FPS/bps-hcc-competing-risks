@@ -203,8 +203,8 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
             / f"{train_stage_name}/{idx_fold}/test/history/",
             "test_features_dir": output_dir
             / f"{train_stage_name}/{idx_fold}/test/features/",
-            "test_predict_dir": output_dir
-            / f"{train_stage_name}/{idx_fold}/test/train/",
+            "test_metrics_dir": output_dir
+            / f"{train_stage_name}/{idx_fold}/test/metrics/",
         }
         for folder_name, folder_path in working_dirs.items():
             os.makedirs(folder_path, exist_ok=True)
@@ -261,7 +261,7 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
 
         # -----------------------------------------------------------------
         # 4. Train using only the training years.
-        print(f"Training '{train_stage_name}'...")
+        print(f"Training '{train_stage_name}-{idx_fold}' ...")
 
         # Extract outcome and features
         outcome_df = load_outcome(working_dirs["train_history_dir"])
@@ -349,6 +349,13 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
         # Add the area under the curves
         roc_auc = roc_auc_score(y_test.values, y_proba)
         pr_auc = average_precision_score(y_test.values, y_proba)
+
+        pl.DataFrame(
+            {
+                "roc_auc": roc_auc,
+                "pr_auc": pr_auc,
+            }
+        ).write_csv(working_dirs["test_metrics_dir"] / "metrics.csv")
 
         # Save
         train_stages_results[train_stage_name] = {
