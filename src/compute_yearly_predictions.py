@@ -121,8 +121,6 @@ def process_training_tables(
     outcome_train: pl.DataFrame,
 ) -> None:
     """Copy or filter parquet tables into the training history directory."""
-    print("Processing training tables...")
-
     parquet_files = [f for f in os.listdir(input_dir) if f.endswith(".parquet")]
 
     for filename in parquet_files:
