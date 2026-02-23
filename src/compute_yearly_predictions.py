@@ -159,9 +159,9 @@ with dvc.api.open("data/train/best_model.pkl", rev=rev, mode="rb") as f:
     best_model = joblib.load(f)
 
 with dvc.api.open("data/train/y.parquet", rev=rev, mode="rb") as f:
-    y = pl.read_parquet(f)
+    y = pd.read_parquet(f)
 with dvc.api.open("data/train/X.parquet", rev=rev, mode="rb") as f:
-    X = pl.read_parquet(f)
+    X = pd.read_parquet(f)
 with dvc.api.open("data/history/outcome.parquet", rev=rev, mode="rb") as f:
     outcome = pl.read_parquet(f)
 
@@ -219,6 +219,23 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
             pl.col("index_date").dt.year().is_in(train_years)
         )
         train_patients = outcome_train.get_column("person_id").to_list()
+
+        # Get data splits
+        train_idx = cv_results["indices"]["train"][idx_fold]
+        # calib_idx = cv_results["indices"]["calib"][idx_fold]
+        test_idx = cv_results["indices"]["test"][idx_fold]
+
+        X_train, y_train = X.iloc[train_idx], y.iloc[train_idx]
+        # X_calib, y_calib = X.iloc[calib_idx], y.iloc[calib_idx]
+        X_test, y_test = X.iloc[test_idx], y.iloc[test_idx]
+
+        # Get person_id
+        X_train_f = X_train.reset_index().rename({"index": "person_id"}, axis=1)
+        y_train_f = y_train.reset_index().rename({"index": "person_id"}, axis=1)
+        # X_calib_f = X_calib.reset_index().rename({"index": "person_id"}, axis=1)
+        # y_calib_f = y_calib.reset_index().rename({"index": "person_id"}, axis=1)
+        X_test_f = X_test.reset_index().rename({"index": "person_id"}, axis=1)
+        y_test_f = y_test.reset_index().rename({"index": "person_id"}, axis=1)
 
         # -----------------------------------------------------------------
         # 2. Restrict to history window
