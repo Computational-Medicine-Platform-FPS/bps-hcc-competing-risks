@@ -143,7 +143,7 @@ def process_training_tables(
 
 # %%
 # -- Load Data --
-rev = "wrath-amie"
+rev = "licit-yogi"
 
 with dvc.api.open("params.yaml", rev=rev, mode="rb") as f:
     params = yaml.safe_load(f)
