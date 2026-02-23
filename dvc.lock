@@ -253,7 +253,7 @@ stages:
       nfiles: 16
     - path: src/models/
       hash: md5
-      md5: a76b211e2ab22aba06616e03c0066ec9.dir
+      md5: 1ed801a7c4480c9107b6da8d72c5305e.dir
       size: 2867
       nfiles: 6
     - path: src/preprocessors/
@@ -263,20 +263,27 @@ stages:
       nfiles: 16
     - path: src/train.py
       hash: md5
-      md5: c59d37013afd9ec9f02075742dae10f0
-      size: 16011
+      md5: 291823d1ee0b86f341b0c5f956af7305
+      size: 16873
     params:
       params.yaml:
         general_params.random_state: 42
         general_params.repo_data_folder: ./data/
         train_params:
           fpr_target: 0.1
-          n_repeats: 1
+          n_repeats: 20
           test_size: 0.2
           calib_size: 0.2
           features_to_use:
             sociodemo_age: sociodemo_age_prep
             sociodemo_cat: sociodemo_cat_prep
+            chronic_bps: count_num
+            condition_count_source_icd10: count_num
+            measurement: num_median
+            measurement_slope: num_median
+            drug_ingredient_count: count_num
+            visit_count: count_num
+            procedure_count_source_icd10: count_num
           feature_selection:
           model:
             name: ebm
@@ -284,16 +291,16 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: 686d98cf5124b6bd7033775fd5cd4ae6.dir
-      size: 4103324
+      md5: e27b1b9d06bed95a92918379508623b8.dir
+      size: 18910335286
       nfiles: 9
   predict_risk:
     cmd: pixi run python src/predict_risk.py
     deps:
     - path: ./data//train/
       hash: md5
-      md5: 686d98cf5124b6bd7033775fd5cd4ae6.dir
-      size: 4103324
+      md5: e27b1b9d06bed95a92918379508623b8.dir
+      size: 18910335286
       nfiles: 9
     - path: src/predict_risk.py
       hash: md5
@@ -313,8 +320,8 @@ stages:
     outs:
     - path: ./data//predict_risk/
       hash: md5
-      md5: d40aa19153d28a6d39ed7c9f2bede3b5.dir
-      size: 725379
+      md5: 948984eaf13c1eb3a96000d1b72af5b4.dir
+      size: 731935
       nfiles: 6
   gen_scores_data:
     cmd: pixi run python src/gen_scores_data.py
