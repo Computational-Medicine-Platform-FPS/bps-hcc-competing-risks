@@ -198,6 +198,7 @@ def main(params_file: str = "./params.yaml"):
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
     input_dir = repo_data_folder / "population_clean/"
     output_dir = repo_data_folder / "yearly_predictions/"
+    os.makedirs(output_dir, exist_ok=True)
 
     # %%
     # -- Start TeeOutput ----------------------------------------------
