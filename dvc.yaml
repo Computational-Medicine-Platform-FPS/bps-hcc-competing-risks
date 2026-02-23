@@ -98,6 +98,16 @@ stages:
     - predict_risk_params
     outs:
     - ${general_params.repo_data_folder}/predict_risk/
+  compute_yearly_predictions:
+    # frozen: true
+    cmd: pixi run python src/compute_yearly_predictions.py
+    deps:
+    - src/compute_yearly_predictions.py
+    - ${general_params.repo_data_folder}/train/
+    params:
+    - general_params.repo_data_folder
+    outs:
+    - ${general_params.repo_data_folder}/yearly_predictions/
   gen_scores_data:
     frozen: true
     cmd: pixi run python src/gen_scores_data.py
