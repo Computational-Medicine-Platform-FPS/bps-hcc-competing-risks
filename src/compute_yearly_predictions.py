@@ -244,7 +244,7 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
         print("Processing training tables...")
         process_training_tables(
             input_dir=input_dir,
-            train_history_dir=train_history_dir,
+            train_history_dir=working_dirs["train_history_dir"],
             train_patients=train_patients,
             train_years=train_years,
             outcome_train=outcome_train,
@@ -253,19 +253,21 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
         # -----------------------------------------------------------------
         # 3. Generate the features for the training years.
         print("Generating training features...")
-        features = generate_features(train_history_dir, feat_params)
+        features = generate_features(working_dirs["train_history_dir"], feat_params)
 
         for output_name, df in features.items():
             print(f" {output_name} data shape:", df.shape)
-            df.to_parquet(train_features_dir / f"{output_name}.parquet")
+            df.to_parquet(working_dirs["train_features_dir"] / f"{output_name}.parquet")
 
         # -----------------------------------------------------------------
         # 4. Train using only the training years.
         print("Training...")
 
         # Extract outcome and features
-        outcome_df = load_outcome(train_history_dir)
-        feature_df, transformers = combine_features(train_features_dir, train_params)
+        outcome_df = load_outcome(working_dirs["train_history_dir"])
+        feature_df, transformers = combine_features(
+            working_dirs["train_features_dir"], train_params
+        )
 
         print("Preparing training data...", flush=True)
         X_train, y_train = prepare_training_data(feature_df, outcome_df)
@@ -281,11 +283,17 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
         clf.fit(X_train, y_train)
 
         # Save data and model
-        with open(train_train_dir / f"model_{train_stage_name}.pkl", "wb") as f:
+        with open(
+            working_dirs["train_train_dir"] / f"model_{train_stage_name}.pkl", "wb"
+        ) as f:
             dump(clf, f, protocol=5)
         # Save train data
-        pd.DataFrame(X_train).to_parquet(train_train_dir / "X_train.parquet")
-        pd.DataFrame(y_train).to_parquet(train_train_dir / "y_train.parquet")
+        pd.DataFrame(X_train).to_parquet(
+            working_dirs["train_train_dir"] / "X_train.parquet"
+        )
+        pd.DataFrame(y_train).to_parquet(
+            working_dirs["train_train_dir"] / "y_train.parquet"
+        )
 
         # -- Test stage ---------------------------------------------------
 
@@ -301,7 +309,7 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
         print("Processing test tables...")
         process_training_tables(
             input_dir=input_dir,
-            train_history_dir=test_history_dir,
+            train_history_dir=working_dirs["test_history_dir"],
             train_patients=test_patients,
             train_years=test_years,
             outcome_train=outcome_test,
@@ -310,19 +318,21 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
         # -----------------------------------------------------------------
         # 3. Generate new features for the test years.
         print("Generating test features...")
-        features = generate_features(test_history_dir, feat_params)
+        features = generate_features(working_dirs["test_history_dir"], feat_params)
 
         for output_name, df in features.items():
             print(f" {output_name} data shape:", df.shape)
-            df.to_parquet(test_features_dir / f"{output_name}.parquet")
+            df.to_parquet(working_dirs["test_features_dir"] / f"{output_name}.parquet")
 
         # -----------------------------------------------------------------
         # 4. Predict for test year.
         print("Preparing test data...")
 
         # Extract outcome and features
-        outcome_df = load_outcome(test_history_dir)
-        feature_df, transformers = combine_features(test_features_dir, train_params)
+        outcome_df = load_outcome(working_dirs["test_history_dir"])
+        feature_df, transformers = combine_features(
+            working_dirs["test_features_dir"], train_params
+        )
 
         print("Preparing training data...", flush=True)
         X_test, y_test = prepare_training_data(feature_df, outcome_df)
