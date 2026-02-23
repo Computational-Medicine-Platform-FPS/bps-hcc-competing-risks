@@ -351,7 +351,11 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
         pr_auc = average_precision_score(y_test.values, y_proba)
 
         # Save
-        train_stages_results[train_stage_name] = {"roc_auc": roc_auc, "pr_auc": pr_auc}
+        train_stages_results[train_stage_name] = {
+            "idx_fold": idx_fold,
+            "roc_auc": roc_auc,
+            "pr_auc": pr_auc,
+        }
 
 # %%
 train_stages_results_df = (
