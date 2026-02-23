@@ -182,137 +182,146 @@ train_stages = {
     # "train_upto_2024_test_from_2024": ([2019, 2020, 2021, 2022, 2023, 2024], [2024]),
 }
 
+repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
+input_dir = repo_data_folder / "population_clean/"
+output_dir = repo_data_folder / "yearly_predictions/"
+
 train_stages_results = {}
+# Iterate over each experiment
 for train_stage_name, (train_years, test_years) in train_stages.items():
 
-    repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
-    input_dir = repo_data_folder / "population_clean/"
-    output_dir = repo_data_folder / "yearly_predictions/"
+    # Iterate over each cv fold
+    for idx_fold in range(len(cv_results["estimator"])):
 
-    # Create the output dirs
-    train_history_dir = output_dir / f"{train_stage_name}/train/history/"
-    train_features_dir = output_dir / f"{train_stage_name}/train/features/"
-    train_train_dir = output_dir / f"{train_stage_name}/train/train/"
-    os.makedirs(train_history_dir, exist_ok=True)
-    os.makedirs(train_features_dir, exist_ok=True)
-    os.makedirs(train_train_dir, exist_ok=True)
+        # Create the output dirs
+        working_dirs = {
+            "train_history_dir": output_dir
+            / f"{train_stage_name}/{idx_fold}/train/history/",
+            "train_features_dir": output_dir
+            / f"{train_stage_name}/{idx_fold}/train/features/",
+            "train_train_dir": output_dir
+            / f"{train_stage_name}/{idx_fold}/train/train/",
+            "test_history_dir": output_dir
+            / f"{train_stage_name}/{idx_fold}/test/history/",
+            "test_features_dir": output_dir
+            / f"{train_stage_name}/{idx_fold}/test/features/",
+            "test_predict_dir": output_dir
+            / f"{train_stage_name}/{idx_fold}/test/train/",
+        }
+        for folder_name, folder_path in working_dirs.items():
+            os.makedirs(folder_path, exist_ok=True)
 
-    test_history_dir = output_dir / f"{train_stage_name}/test/history/"
-    test_features_dir = output_dir / f"{train_stage_name}/test/features/"
-    test_predict_dir = output_dir / f"{train_stage_name}/test/train/"
-    os.makedirs(test_history_dir, exist_ok=True)
-    os.makedirs(test_features_dir, exist_ok=True)
-    os.makedirs(test_predict_dir, exist_ok=True)
+        # -- Train stage ------------------------------------------------------
 
-    # -- Train stage ------------------------------------------------------
+        # -----------------------------------------------------------------
+        # 1. Select the index_dates of the training years.
+        outcome_train = outcome.filter(
+            pl.col("index_date").dt.year().is_in(train_years)
+        )
+        train_patients = outcome_train.get_column("person_id").to_list()
 
-    # -----------------------------------------------------------------
-    # 1. Select the index_dates of the training years.
-    outcome_train = outcome.filter(pl.col("index_date").dt.year().is_in(train_years))
-    train_patients = outcome_train.get_column("person_id").to_list()
+        # -----------------------------------------------------------------
+        # 2. Restrict to history window
+        # In this case the history window is the full training years
+        # Iterate over OMOP tables and erase any records outside the validation range
+        print("Processing training tables...")
+        process_training_tables(
+            input_dir=input_dir,
+            train_history_dir=train_history_dir,
+            train_patients=train_patients,
+            train_years=train_years,
+            outcome_train=outcome_train,
+        )
 
-    # -----------------------------------------------------------------
-    # 2. Restrict to history window
-    # In this case the history window is the full training years
-    # Iterate over OMOP tables and erase any records outside the validation range
-    print("Processing training tables...")
-    process_training_tables(
-        input_dir=input_dir,
-        train_history_dir=train_history_dir,
-        train_patients=train_patients,
-        train_years=train_years,
-        outcome_train=outcome_train,
-    )
+        # -----------------------------------------------------------------
+        # 3. Generate the features for the training years.
+        print("Generating training features...")
+        features = generate_features(train_history_dir, feat_params)
 
-    # -----------------------------------------------------------------
-    # 3. Generate the features for the training years.
-    print("Generating training features...")
-    features = generate_features(train_history_dir, feat_params)
+        for output_name, df in features.items():
+            print(f" {output_name} data shape:", df.shape)
+            df.to_parquet(train_features_dir / f"{output_name}.parquet")
 
-    for output_name, df in features.items():
-        print(f" {output_name} data shape:", df.shape)
-        df.to_parquet(train_features_dir / f"{output_name}.parquet")
+        # -----------------------------------------------------------------
+        # 4. Train using only the training years.
+        print("Training...")
 
-    # -----------------------------------------------------------------
-    # 4. Train using only the training years.
-    print("Training...")
+        # Extract outcome and features
+        outcome_df = load_outcome(train_history_dir)
+        feature_df, transformers = combine_features(train_features_dir, train_params)
 
-    # Extract outcome and features
-    outcome_df = load_outcome(train_history_dir)
-    feature_df, transformers = combine_features(train_features_dir, train_params)
+        print("Preparing training data...", flush=True)
+        X_train, y_train = prepare_training_data(feature_df, outcome_df)
 
-    print("Preparing training data...", flush=True)
-    X_train, y_train = prepare_training_data(feature_df, outcome_df)
+        log_data_summary(outcome_df, X_train)
 
-    log_data_summary(outcome_df, X_train)
+        # -- Configure pipeline
+        print("Defining pipeline:", flush=True)
+        scoring = {}
+        clf = build_pipeline(train_params, gen_params, models, scoring, transformers)
+        print(clf)
 
-    # -- Configure pipeline
-    print("Defining pipeline:", flush=True)
-    scoring = {}
-    clf = build_pipeline(train_params, gen_params, models, scoring, transformers)
-    print(clf)
+        clf.fit(X_train, y_train)
 
-    clf.fit(X_train, y_train)
+        # Save data and model
+        with open(train_train_dir / f"model_{train_stage_name}.pkl", "wb") as f:
+            dump(clf, f, protocol=5)
+        # Save train data
+        pd.DataFrame(X_train).to_parquet(train_train_dir / "X_train.parquet")
+        pd.DataFrame(y_train).to_parquet(train_train_dir / "y_train.parquet")
 
-    # Save data and model
-    with open(train_train_dir / f"model_{train_stage_name}.pkl", "wb") as f:
-        dump(clf, f, protocol=5)
-    # Save train data
-    pd.DataFrame(X_train).to_parquet(train_train_dir / "X_train.parquet")
-    pd.DataFrame(y_train).to_parquet(train_train_dir / "y_train.parquet")
+        # -- Test stage ---------------------------------------------------
 
-    # -- Test stage ---------------------------------------------------
+        # -----------------------------------------------------------------
+        # 1. Select the index_dates of the test years.
+        outcome_test = outcome.filter(pl.col("index_date").dt.year().is_in(test_years))
+        test_patients = outcome_test.get_column("person_id").to_list()
 
-    # -----------------------------------------------------------------
-    # 1. Select the index_dates of the test years.
-    outcome_test = outcome.filter(pl.col("index_date").dt.year().is_in(test_years))
-    test_patients = outcome_test.get_column("person_id").to_list()
+        # -----------------------------------------------------------------
+        # 2. Restrict to test history window.
+        # In this case the history window is the full training years
+        # Iterate over OMOP tables and erase any records outside the validation range
+        print("Processing test tables...")
+        process_training_tables(
+            input_dir=input_dir,
+            train_history_dir=test_history_dir,
+            train_patients=test_patients,
+            train_years=test_years,
+            outcome_train=outcome_test,
+        )
 
-    # -----------------------------------------------------------------
-    # 2. Restrict to test history window.
-    # In this case the history window is the full training years
-    # Iterate over OMOP tables and erase any records outside the validation range
-    print("Processing test tables...")
-    process_training_tables(
-        input_dir=input_dir,
-        train_history_dir=test_history_dir,
-        train_patients=test_patients,
-        train_years=test_years,
-        outcome_train=outcome_test,
-    )
+        # -----------------------------------------------------------------
+        # 3. Generate new features for the test years.
+        print("Generating test features...")
+        features = generate_features(test_history_dir, feat_params)
 
-    # -----------------------------------------------------------------
-    # 3. Generate new features for the test years.
-    print("Generating test features...")
-    features = generate_features(test_history_dir, feat_params)
+        for output_name, df in features.items():
+            print(f" {output_name} data shape:", df.shape)
+            df.to_parquet(test_features_dir / f"{output_name}.parquet")
 
-    for output_name, df in features.items():
-        print(f" {output_name} data shape:", df.shape)
-        df.to_parquet(test_features_dir / f"{output_name}.parquet")
+        # -----------------------------------------------------------------
+        # 4. Predict for test year.
+        print("Preparing test data...")
 
-    # -----------------------------------------------------------------
-    # 4. Predict for test year.
-    print("Preparing test data...")
+        # Extract outcome and features
+        outcome_df = load_outcome(test_history_dir)
+        feature_df, transformers = combine_features(test_features_dir, train_params)
 
-    # Extract outcome and features
-    outcome_df = load_outcome(test_history_dir)
-    feature_df, transformers = combine_features(test_features_dir, train_params)
+        print("Preparing training data...", flush=True)
+        X_test, y_test = prepare_training_data(feature_df, outcome_df)
 
-    print("Preparing training data...", flush=True)
-    X_test, y_test = prepare_training_data(feature_df, outcome_df)
+        log_data_summary(outcome_df, X_test)
 
-    log_data_summary(outcome_df, X_test)
+        y_proba = clf.predict_proba(X_test)[:, 1]
 
-    y_proba = clf.predict_proba(X_test)[:, 1]
+        # -----------------------------------------------------------------
+        # -- Evaluate results -------------------------------------------------
+        # Add the area under the curves
+        roc_auc = roc_auc_score(y_test.values, y_proba)
+        pr_auc = average_precision_score(y_test.values, y_proba)
 
-    # -----------------------------------------------------------------
-    # -- Evaluate results -------------------------------------------------
-    # Add the area under the curves
-    roc_auc = roc_auc_score(y_test.values, y_proba)
-    pr_auc = average_precision_score(y_test.values, y_proba)
-
-    # Save
-    train_stages_results[train_stage_name] = {"roc_auc": roc_auc, "pr_auc": pr_auc}
+        # Save
+        train_stages_results[train_stage_name] = {"roc_auc": roc_auc, "pr_auc": pr_auc}
 
 # %%
 train_stages_results_df = (
