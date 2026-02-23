@@ -213,10 +213,6 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
 
         # -----------------------------------------------------------------
         # 1. Select the index_dates of the training years.
-        outcome_train = outcome.filter(
-            pl.col("index_date").dt.year().is_in(train_years)
-        )
-        train_patients = outcome_train.get_column("person_id").to_list()
 
         # Get data splits
         train_idx = cv_results["indices"]["train"][idx_fold]
@@ -235,6 +231,12 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
         X_test_f = X_test.reset_index().rename({"index": "person_id"}, axis=1)
         y_test_f = y_test.reset_index().rename({"index": "person_id"}, axis=1)
 
+        # Generate a subset
+        outcome_train = outcome.filter(
+            pl.col("index_date").dt.year().is_in(train_years)
+            & pl.col("person_id").is_in(X_train_f["person_id"])
+        )
+        train_patients = outcome_train.get_column("person_id").to_list()
         # -----------------------------------------------------------------
         # 2. Restrict to history window
         # In this case the history window is the full training years
@@ -259,7 +261,7 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
 
         # -----------------------------------------------------------------
         # 4. Train using only the training years.
-        print("Training...")
+        print(f"Training '{train_stage_name}'...")
 
         # Extract outcome and features
         outcome_df = load_outcome(working_dirs["train_history_dir"])
@@ -297,7 +299,10 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
 
         # -----------------------------------------------------------------
         # 1. Select the index_dates of the test years.
-        outcome_test = outcome.filter(pl.col("index_date").dt.year().is_in(test_years))
+        outcome_test = outcome.filter(
+            pl.col("index_date").dt.year().is_in(test_years)
+            & pl.col("person_id").is_in(X_test_f["person_id"])
+        )
         test_patients = outcome_test.get_column("person_id").to_list()
 
         # -----------------------------------------------------------------
