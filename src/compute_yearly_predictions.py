@@ -168,7 +168,6 @@ with dvc.api.open("data/history/outcome.parquet", rev=rev, mode="rb") as f:
 # %%
 # Full pipeline
 
-# -- Train stage ------------------------------------------------------
 train_stages = {
     # - Entrenamiento upto_from_:
     # Use all years, first train with one year, test with the rest.
@@ -197,6 +196,15 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
     os.makedirs(train_history_dir, exist_ok=True)
     os.makedirs(train_features_dir, exist_ok=True)
     os.makedirs(train_train_dir, exist_ok=True)
+
+    test_history_dir = output_dir / f"{train_stage_name}/test/history/"
+    test_features_dir = output_dir / f"{train_stage_name}/test/features/"
+    test_predict_dir = output_dir / f"{train_stage_name}/test/train/"
+    os.makedirs(test_history_dir, exist_ok=True)
+    os.makedirs(test_features_dir, exist_ok=True)
+    os.makedirs(test_predict_dir, exist_ok=True)
+
+    # -- Train stage ------------------------------------------------------
 
     # -----------------------------------------------------------------
     # 1. Select the index_dates of the training years.
@@ -253,15 +261,7 @@ for train_stage_name, (train_years, test_years) in train_stages.items():
     pd.DataFrame(X_train).to_parquet(train_train_dir / "X_train.parquet")
     pd.DataFrame(y_train).to_parquet(train_train_dir / "y_train.parquet")
 
-    # -----------------------------------------------------------------
     # -- Test stage ---------------------------------------------------
-    # Create the output dirs
-    test_history_dir = output_dir / f"{train_stage_name}/test/history/"
-    test_features_dir = output_dir / f"{train_stage_name}/test/features/"
-    test_predict_dir = output_dir / f"{train_stage_name}/test/train/"
-    os.makedirs(test_history_dir, exist_ok=True)
-    os.makedirs(test_features_dir, exist_ok=True)
-    os.makedirs(test_predict_dir, exist_ok=True)
 
     # -----------------------------------------------------------------
     # 1. Select the index_dates of the test years.
