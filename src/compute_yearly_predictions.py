@@ -32,34 +32,20 @@ import argparse
 import os
 import pathlib
 import shutil
-import warnings
+import sys
 
-import dvc.api
 import joblib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import polars as pl
 import seaborn as sns
-import yaml
-from dotenv import find_dotenv
 from joblib import dump
-from sklearn.compose import ColumnTransformer
-from sklearn.feature_selection import SelectKBest, SelectPercentile
-from sklearn.metrics import (
-    average_precision_score,
-    confusion_matrix,
-    precision_recall_curve,
-    roc_auc_score,
-    roc_curve,
-)
-from sklearn.pipeline import Pipeline
+from sklearn.metrics import average_precision_score, roc_auc_score
 from tqdm import tqdm
 
 from src.featurize import generate_features
 from src.models.models import models
-from src.preprocessors.columnvalidator import ColumnValidator
-from src.preprocessors.preprocessors import preprocessors
 from src.train import (
     build_pipeline,
     combine_features,
@@ -68,12 +54,8 @@ from src.train import (
     prepare_training_data,
 )
 from src.utils.files import read_params
-from src.utils.metrics import calculate_confusion_matrix_metrics
-from src.utils.tables import get_date_columns, getfilter_type_concept
-
-# %%
-os.chdir(os.path.dirname(find_dotenv()))
-print(os.getcwd())
+from src.utils.tables import get_date_columns
+from src.utils.TeeOutput import TeeOutput, print_params
 
 # %%
 # Functions for processing the history window
@@ -144,13 +126,37 @@ def process_training_tables(
 # %%
 def main(params_file: str = "./params.yaml"):
 
-    # -- Load Data --
-    print("Loading data ...")
+    # %%
+    # -- Parameters ---------------------------------------------------
+    print("Reading params...", flush=True)
     params = read_params()
     gen_params = params["general_params"]
     feat_params = params["featurize_params"]
     train_params = params["train_params"]
 
+    # Create dirs
+    repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
+    input_dir = repo_data_folder / "population_clean/"
+    output_dir = repo_data_folder / "yearly_predictions/"
+
+    # %%
+    # -- Start TeeOutput ----------------------------------------------
+    original_stdout = sys.stdout
+    tee = TeeOutput(output_dir / "output.log")
+    sys.stdout = tee
+
+    # %%
+    # -- Print params info --------------------------------------------
+    print("Params used:", flush=True)
+    for pname, pvalue in gen_params.items():
+        print_params(pname, pvalue)
+    for pname, pvalue in feat_params.items():
+        print_params(pname, pvalue)
+    for pname, pvalue in train_params.items():
+        print_params(pname, pvalue)
+
+    # %%
+    print("Reading data...", flush=True)
     cv_results = joblib.load("data/train/cv_results.pkl")
 
     y = pd.read_parquet("data/train/y.parquet")
@@ -174,10 +180,6 @@ def main(params_file: str = "./params.yaml"):
         # "train_upto_2023_test_from_2023": ([2019, 2020, 2021, 2022, 2023], [2023, 2024]),
         # "train_upto_2024_test_from_2024": ([2019, 2020, 2021, 2022, 2023, 2024], [2024]),
     }
-
-    repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
-    input_dir = repo_data_folder / "population_clean/"
-    output_dir = repo_data_folder / "yearly_predictions/"
 
     train_stages_results = {}
     # Iterate over each experiment
@@ -373,6 +375,11 @@ def main(params_file: str = "./params.yaml"):
         .rename({"index": "metric", "variable": "Experiment"}, axis=1)
     )
     train_stages_results_df.to_parquet(output_dir / "train_stages_results.parquet")
+
+    # %%
+    # -- Restore original stdout and close file -----------------------
+    sys.stdout = original_stdout
+    tee.close()
 
 
 # %%
