@@ -145,6 +145,7 @@ def process_training_tables(
 def main(params_file: str = "./params.yaml"):
 
     # -- Load Data --
+    print("Loading data ...")
     params = read_params()
     gen_params = params["general_params"]
     feat_params = params["featurize_params"]
