@@ -170,31 +170,17 @@ with dvc.api.open("data/history/outcome.parquet", rev=rev, mode="rb") as f:
 
 # -- Train stage ------------------------------------------------------
 train_stages = {
-    # "train_2019_test_2020": ([2019], [2020]),
-    # "train_2020_test_2021": ([2020], [2021]),
-    # "train_2021_test_2022": ([2021], [2022]),
-    # "train_2022_test_2023": ([2022], [2023]),
-    # "train_2023_test_2024": ([2023], [2024]),
-    # "train_2019_test_from_2020": ([2019], [2020, 2021, 2022, 2023, 2024]),
-    # "train_2020_test_from_2021": ([2020], [2021, 2022, 2023, 2024]),
-    # "train_2021_test_from_2022": ([2021], [2022, 2023, 2024]),
-    # "train_2022_test_from_2023": ([2022], [2023, 2024]),
-    # "train_2023_test_from_2024": ([2023], [2024]),
-    # "train_upto_2019_test_2020": ([2019], [2020]),
-    # "train_upto_2020_test_2021": ([2019, 2020], [2021]),
-    # "train_upto_2021_test_2022": ([2019, 2020, 2021], [2022]),
-    # "train_upto_2022_test_2023": ([2019, 2020, 2021, 2022], [2023]),
-    # "train_upto_2023_test_2024": ([2019, 2020, 2021, 2022, 2023], [2024]),
     # - Entrenamiento upto_from_:
     # Use all years, first train with one year, test with the rest.
     # Increase to training with two years, test with all but the two training years.
     # Continue the pattern until training with every year but the test year.
     # Use the same folds for train-test as in the normal pipeline train (20-fold)
-    "train_upto_2019_test_from_2020": ([2019], [2020, 2021, 2022, 2023, 2024]),
-    "train_upto_2020_test_from_2021": ([2019, 2020], [2021, 2022, 2023, 2024]),
-    "train_upto_2021_test_from_2022": ([2019, 2020, 2021], [2022, 2023, 2024]),
-    "train_upto_2022_test_from_2023": ([2019, 2020, 2021, 2022], [2023, 2024]),
-    "train_upto_2023_test_from_2024": ([2019, 2020, 2021, 2022, 2023], [2024]),
+    "train_upto_2019_test_from_2019": ([2019], [2019, 2020, 2021, 2022, 2023, 2024]),
+    "train_upto_2020_test_from_2020": ([2019, 2020], [2020, 2021, 2022, 2023, 2024]),
+    "train_upto_2021_test_from_2021": ([2019, 2020, 2021], [2021, 2022, 2023, 2024]),
+    "train_upto_2022_test_from_2022": ([2019, 2020, 2021, 2022], [2022, 2023, 2024]),
+    "train_upto_2023_test_from_2023": ([2019, 2020, 2021, 2022, 2023], [2023, 2024]),
+    "train_upto_2024_test_from_2024": ([2019, 2020, 2021, 2022, 2023, 2024], [2024]),
 }
 
 train_stages_results = {}
