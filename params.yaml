@@ -24,7 +24,7 @@ initial_clean_params:
 # -- set_population params --
 set_population_params:
   start_date: "2019-01-01"
-  end_date: "2023-12-31"
+  end_date: "2024-12-31"
   static_type_concept_ids:
     - 32840
 outcome_generation_params:
@@ -140,17 +140,17 @@ set_history_score_params:
 
 # -- Segmentation of predictor --
 predictor_segmentation:
-  Prob_1:
-    low_risk:
-      - 0
-      - 0.0005
-    high_risk:
-      - 0.0005
-      - 1.0
+  # Prob_1:
+  #   low_risk:
+  #     - 0
+  #     - 0.0005
+  #   high_risk:
+  #     - 0.0005
+  #     - 1.0
   ebm_score_mean:
     low_risk:
-      - -100
-      - -7
+      - -10
+      - -5
     high_risk:
-      - -7
-      - 100
+      - -5
+      - 0
