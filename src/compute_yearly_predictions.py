@@ -155,30 +155,46 @@ def filter_table_to_training_window(
     return df
 
 
-def process_training_tables(
+def filter_table_up_to_index_date(df, outcome_df):
+    # Limit to dates starting strictly before index_date
+    start_date, _ = get_date_columns(df)
+    df = (
+        df.join(
+            outcome_df.select("person_id", "index_date"),
+            on="person_id",
+            how="left",
+        )
+        .filter(pl.col(start_date) < pl.col("index_date"))
+        .drop("index_date")
+    )
+    return df
+
+
+def process_history_tables(
     input_dir: pathlib.Path,
-    train_history_dir: pathlib.Path,
-    train_patients: set,
-    train_years: set,
-    outcome_train: pl.DataFrame,
+    history_dir: pathlib.Path,
+    patients: set,
+    years: set,
+    outcome_df: pl.DataFrame,
 ) -> None:
-    """Copy or filter parquet tables into the training history directory."""
+    """Copy or filter parquet tables into the history directory."""
     parquet_files = [f for f in os.listdir(input_dir) if f.endswith(".parquet")]
 
     for filename in parquet_files:
         table_name = filename.split(".")[0]
 
         if table_name in IGNORED_TABLES:
-            shutil.copyfile(input_dir / filename, train_history_dir / filename)
+            shutil.copyfile(input_dir / filename, history_dir / filename)
             continue
 
         print(f" Processing {table_name}")
         df = pl.read_parquet(input_dir / filename)
-        df = filter_table_to_training_window(df, train_patients, train_years)
-        df.write_parquet(train_history_dir / filename)
+        df = filter_table_to_training_window(df, patients, years)
+        df = filter_table_up_to_index_date(df, outcome_df)
+        df.write_parquet(history_dir / filename)
 
     # Resave outcome train to ensure it is the correct one
-    outcome_train.write_parquet(train_history_dir / "outcome.parquet")
+    outcome_df.write_parquet(history_dir / "outcome.parquet")
 
 
 # %%
@@ -281,12 +297,12 @@ def main(params_file: str = "./params.yaml"):
             # In this case the history window is the full training years
             # Iterate over OMOP tables and erase any records outside the validation range
             print("Processing training tables...")
-            process_training_tables(
+            process_history_tables(
                 input_dir=input_dir,
-                train_history_dir=working_dirs["train_history_dir"],
-                train_patients=train_patients,
-                train_years=train_years,
-                outcome_train=outcome_train,
+                history_dir=working_dirs["train_history_dir"],
+                patients=train_patients,
+                years=train_years,
+                outcome_df=outcome_train,
             )
 
             # -----------------------------------------------------------------
@@ -353,12 +369,12 @@ def main(params_file: str = "./params.yaml"):
             # In this case the history window is the full training years
             # Iterate over OMOP tables and erase any records outside the validation range
             print("Processing test tables...")
-            process_training_tables(
+            process_history_tables(
                 input_dir=input_dir,
-                train_history_dir=working_dirs["test_history_dir"],
-                train_patients=test_patients,
-                train_years=test_years,
-                outcome_train=outcome_test,
+                history_dir=working_dirs["test_history_dir"],
+                patients=test_patients,
+                years=test_years,
+                outcome_df=outcome_test,
             )
 
             # -----------------------------------------------------------------
