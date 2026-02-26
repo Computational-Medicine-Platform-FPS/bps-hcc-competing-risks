@@ -207,6 +207,7 @@ def main(params_file: str = "./params.yaml"):
     gen_params = params["general_params"]
     feat_params = params["featurize_params"]
     train_params = params["train_params"]
+    yearly_params = params["yearly_predictions_params"]
 
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
@@ -228,6 +229,8 @@ def main(params_file: str = "./params.yaml"):
     for pname, pvalue in feat_params.items():
         print_params(pname, pvalue)
     for pname, pvalue in train_params.items():
+        print_params(pname, pvalue)
+    for pname, pvalue in yearly_params.items():
         print_params(pname, pvalue)
 
     # %%
