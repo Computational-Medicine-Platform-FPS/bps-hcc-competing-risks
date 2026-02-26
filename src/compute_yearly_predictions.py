@@ -244,7 +244,7 @@ def main(params_file: str = "./params.yaml"):
     # %%
     train_years = yearly_params["train_years"]
     test_years = yearly_params["test_years"]
-    train_stages_results = []
+    results = []
     # Iterate over each cv fold
     for idx_fold in range(len(cv_results["estimator"])):
 
@@ -408,7 +408,7 @@ def main(params_file: str = "./params.yaml"):
         ).write_csv(working_dirs["test_metrics_dir"] / "metrics.csv")
 
         # Save
-        train_stages_results.append(
+        results.append(
             {
                 "idx_fold": idx_fold,
                 "roc_auc": roc_auc,
@@ -417,12 +417,12 @@ def main(params_file: str = "./params.yaml"):
         )
 
     # %%
-    train_stages_results_df = (
-        pd.DataFrame(train_stages_results)
+    results_df = (
+        pd.DataFrame(results)
         .melt(id_vars="idx_fold")
         .rename({"variable": "metric"}, axis=1)
     )
-    train_stages_results_df.to_parquet(output_dir / "train_stages_results.parquet")
+    results_df.to_parquet(output_dir / "results.parquet")
 
     # %%
     # -- Restore original stdout and close file -----------------------
