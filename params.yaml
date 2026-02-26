@@ -119,10 +119,17 @@ train_params:
     name: ebm
     params:
 
-# -- Predict risk  params
+# -- Predict risk params --
 predict_risk_params:
   idx_split: 0
   max_duration: 60
+
+# -- Yearly sensitivity analysis --
+yearly_predictions_params:
+  train_years:
+  - 2019
+  test_years:
+  - 2019
 
 # -- Score generation params --
 restricted_score_params:
