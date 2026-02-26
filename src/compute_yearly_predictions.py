@@ -335,7 +335,7 @@ def main(params_file: str = "./params.yaml"):
         clf.fit(X_train, y_train)
 
         # Save data and model
-        with open(working_dirs["train_train_dir"] / f"model.pkl", "wb") as f:
+        with open(working_dirs["train_train_dir"] / "model.pkl", "wb") as f:
             dump(clf, f, protocol=5)
         # Save train data
         pd.DataFrame(X_train).to_parquet(
