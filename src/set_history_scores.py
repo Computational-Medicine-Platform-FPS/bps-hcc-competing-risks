@@ -60,6 +60,16 @@ def main(params_file="./params.yaml"):
     sys.stdout = tee
 
     # %%
+    # Early exit
+    if not set_history_score_params:
+        print(" Stage parameters not defined. Closing up early.")
+        # -- Restore original stdout and close file -----------------------
+        sys.stdout = original_stdout
+        tee.close()
+
+        return
+
+    # %%
     # -- Print params info --------------------------------------------
     print("Parameters used:", flush=True)
     for pname, pvalue in set_history_score_params.items():

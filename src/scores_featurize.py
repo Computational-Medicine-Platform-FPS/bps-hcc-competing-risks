@@ -19,6 +19,7 @@ def main(params_file: str = "./params.yaml"):
     params = read_params(params_file)
     gen_params = params["general_params"]
     feat_params = params["featurize_params"]
+    set_history_score_params = params["set_history_score_params"]
 
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
@@ -29,6 +30,16 @@ def main(params_file: str = "./params.yaml"):
     original_stdout = sys.stdout
     tee = TeeOutput(save_dir / "output.log")
     sys.stdout = tee
+
+    # %%
+    # Early exit
+    if not set_history_score_params:
+        print(" Stage parameters not defined. Closing up early.")
+        # -- Restore original stdout and close file -----------------------
+        sys.stdout = original_stdout
+        tee.close()
+
+        return
 
     # -- Initial check ------------------------------------------------
     # Raise if nothing to apply

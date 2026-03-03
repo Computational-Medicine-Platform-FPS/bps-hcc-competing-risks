@@ -99,17 +99,16 @@ stages:
     outs:
     - ${general_params.repo_data_folder}/predict_risk/
   compute_yearly_predictions:
-    # frozen: true
     cmd: pixi run python src/compute_yearly_predictions.py
     deps:
     - src/compute_yearly_predictions.py
     - ${general_params.repo_data_folder}/train/
     params:
     - general_params.repo_data_folder
+    - yearly_predictions_params
     outs:
     - ${general_params.repo_data_folder}/yearly_predictions/
   gen_scores_data:
-    frozen: true
     cmd: pixi run python src/gen_scores_data.py
     deps:
     - src/gen_scores_data.py
@@ -117,10 +116,10 @@ stages:
     - ${general_params.repo_data_folder}/population_clean/
     params:
     - general_params.repo_data_folder
+    - params_segmentation.yaml:
     outs:
     - ${general_params.repo_data_folder}/scores_raw/
   gen_restricted_scores:
-    frozen: true
     cmd: pixi run python src/gen_restricted_scores.py
     deps:
     - src/gen_restricted_scores.py
@@ -133,7 +132,6 @@ stages:
     outs:
     - ${general_params.repo_data_folder}/scores_restricted/
   compute_survival:
-    frozen: true
     cmd: pixi run python src/compute_survival.py
     deps:
     - ${general_params.repo_data_folder}/scores_restricted/
@@ -145,7 +143,6 @@ stages:
     outs:
     - ${general_params.repo_data_folder}/survival_analysis/
   set_history_scores:
-    frozen: true
     cmd: pixi run python src/set_history_scores.py
     deps:
     - src/set_history_scores.py
@@ -158,7 +155,6 @@ stages:
     outs:
     - ${general_params.repo_data_folder}/scores_history/
   scores_featurize:
-    frozen: true
     cmd: pixi run python src/scores_featurize.py
     deps:
     - ${general_params.repo_data_folder}/scores_history/
@@ -170,7 +166,6 @@ stages:
     outs:
     - ${general_params.repo_data_folder}/scores_features/
   scores_predict_risk:
-    frozen: true
     cmd: pixi run python src/scores_predict_risk.py
     deps:
     - ${general_params.repo_data_folder}/scores_features/
