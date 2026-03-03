@@ -187,6 +187,7 @@ def main(params_file: str = "./params.yaml"):
     train_years = yearly_params["train_years"]
     test_years_list = yearly_params["test_years"]
     results = []
+    train_name = f"{train_years[0]}_{train_years[-1]}"
 
     # Iterate over the test years list
     for test_years in test_years_list:
@@ -366,6 +367,8 @@ def main(params_file: str = "./params.yaml"):
             # Save
             results.append(
                 {
+                    "train_years": train_name,
+                    "test_years": test_name,
                     "idx_fold": idx_fold,
                     "roc_auc": roc_auc,
                     "pr_auc": pr_auc,
@@ -375,7 +378,7 @@ def main(params_file: str = "./params.yaml"):
     # %%
     results_df = (
         pd.DataFrame(results)
-        .melt(id_vars="idx_fold")
+        .melt(id_vars=["train_years", "test_years", "idx_fold"])
         .rename({"variable": "metric"}, axis=1)
     )
     results_df.to_parquet(output_dir / "results.parquet")
