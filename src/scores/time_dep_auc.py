@@ -2,7 +2,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from sklearn.utils import resample
-from sksurv.metrics import cumulative_dynamic_auc
+from sksurv.metrics import concordance_index_ipcw, cumulative_dynamic_auc
 from sksurv.util import Surv
 from tqdm import tqdm
 
@@ -49,7 +49,7 @@ def bootstrap_time_dependent_auc(
     # Bootstrap
     auc_bootstrap = []
 
-    for i in tqdm(range(n_bootstrap), desc="Performing bootstrapping..."):
+    for i in tqdm(range(n_bootstrap), desc=" Performing bootstrapping..."):
 
         # Resample with replacement
         idx = resample(
@@ -86,6 +86,92 @@ def bootstrap_time_dependent_auc(
         "ci_upper": ci_upper,
         "auc_bootstrap": auc_bootstrap,
         "mean_auc_observed": mean_auc_observed,
+    }
+
+    return results
+
+
+def bootstrap_concordance_index_ipcw(
+    time, event, scores, tau, n_bootstrap=1000, random_state=42
+):
+    """
+    Calculate c-index with bootstrap confidence intervals
+
+    Parameters:
+    -----------
+    time : array-like
+        Observed times
+    event : array-like
+        Event indicators (True/False or 1/0)
+    scores : array-like
+        Risk scores from your equation
+    tau : int
+        Truncation time.
+    n_bootstrap : int
+        Number of bootstrap iterations
+    random_state : int
+        Random seed for reproducibility
+
+    Returns:
+    --------
+    results : dict
+        Dictionary with 'time_points', 'auc_observed', 'auc_mean',
+        'ci_lower', 'ci_upper', 'auc_bootstrap' (full bootstrap samples)
+    """
+
+    np.random.seed(random_state)
+
+    # Create survival structure
+    y = Surv.from_arrays(event=event, time=time)
+    n_samples = len(y)
+
+    # Compute c-index on full population
+    results = concordance_index_ipcw(
+        survival_train=y, survival_test=y, estimate=scores, tau=tau
+    )
+    cindex_observed = results[0]
+
+    # Bootstrap
+    cindex_bootstrap = []
+
+    for i in tqdm(range(n_bootstrap), desc=" Performing bootstrapping..."):
+
+        # Resample with replacement
+        idx = resample(
+            np.arange(n_samples), replace=True, random_state=random_state + i
+        )
+
+        y_boot = y[idx]
+        scores_boot = scores[idx]
+
+        # Use a try in case a bootstrap does not have enough events or controls
+        try:
+            results = concordance_index_ipcw(
+                survival_train=y_boot,
+                survival_test=y_boot,
+                estimate=scores_boot,
+                tau=tau,
+            )
+
+            cindex_bootstrap.append(results[0])
+
+        except Exception as e:
+            continue
+
+    cindex_bootstrap = np.array(cindex_bootstrap)
+
+    # Calculate statistics
+    cindex_mean = np.mean(cindex_bootstrap, axis=0)
+    ci_lower = np.percentile(cindex_bootstrap, 2.5, axis=0)
+    ci_upper = np.percentile(cindex_bootstrap, 97.5, axis=0)
+
+    results = {
+        "tau": tau,
+        "cindex_observed": cindex_observed,
+        "cindex_mean": cindex_mean,
+        "ci_lower": ci_lower,
+        "ci_upper": ci_upper,
+        "cindex_bootstrap": cindex_bootstrap,
     }
 
     return results
