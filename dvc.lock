@@ -157,23 +157,23 @@ stages:
       params.yaml:
         general_params.repo_data_folder: ./data/
         set_history_params:
-          horizon: 30
+          horizon: 365
           history: 1095
         set_population_params.static_type_concept_ids:
         - 32840
     outs:
     - path: ./data//history/
       hash: md5
-      md5: b753a2a1f36039075ff1e97b1611d618.dir
-      size: 667213527
+      md5: f30127cf0400ab2c8e8ac5c6ca0eb6e7.dir
+      size: 636236154
       nfiles: 16
   featurize:
     cmd: pixi run python src/featurize.py
     deps:
     - path: ./data//history/
       hash: md5
-      md5: b753a2a1f36039075ff1e97b1611d618.dir
-      size: 667213527
+      md5: f30127cf0400ab2c8e8ac5c6ca0eb6e7.dir
+      size: 636236154
       nfiles: 16
     - path: src/featurization/
       hash: md5
@@ -235,21 +235,21 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: 041dd706a064d0ff2618267a666bd007.dir
-      size: 14784096
+      md5: 20e6b33ca3a0dc540db8e7481ddfb0dc.dir
+      size: 10511238
       nfiles: 10
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: 1a937a36a2dabfc96963a75ae9509214.dir
-      size: 7398921
+      md5: 20e6b33ca3a0dc540db8e7481ddfb0dc.dir
+      size: 10511238
       nfiles: 10
     - path: ./data//history/
       hash: md5
-      md5: 6438027e9d46e1beb04b22ca53920f79.dir
-      size: 610356371
+      md5: f30127cf0400ab2c8e8ac5c6ca0eb6e7.dir
+      size: 636236154
       nfiles: 16
     - path: src/models/
       hash: md5
@@ -271,7 +271,7 @@ stages:
         general_params.repo_data_folder: ./data/
         train_params:
           fpr_target: 0.1
-          n_repeats: 100
+          n_repeats: 50
           test_size: 0.2
           calib_size: 0.2
           features_to_use:
@@ -291,16 +291,16 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: a485d7c96589ff8817a55e86e1a02ef1.dir
-      size: 188276278963
+      md5: b6bdd93d69b5c397ac77dbedb09a74c6.dir
+      size: 51214508401
       nfiles: 9
   predict_risk:
     cmd: pixi run python src/predict_risk.py
     deps:
     - path: ./data//train/
       hash: md5
-      md5: a485d7c96589ff8817a55e86e1a02ef1.dir
-      size: 188276278963
+      md5: b6bdd93d69b5c397ac77dbedb09a74c6.dir
+      size: 51214508401
       nfiles: 9
     - path: src/predict_risk.py
       hash: md5
@@ -326,8 +326,8 @@ stages:
     deps:
     - path: ./data//train/
       hash: md5
-      md5: a485d7c96589ff8817a55e86e1a02ef1.dir
-      size: 188276278963
+      md5: b6bdd93d69b5c397ac77dbedb09a74c6.dir
+      size: 51214508401
       nfiles: 9
     - path: src/compute_yearly_predictions.py
       hash: md5
@@ -499,7 +499,7 @@ stages:
     params:
       params.yaml:
         general_params.repo_data_folder: ./data/
-        set_history_params.history: 180
+        set_history_params.history: 1095
         set_history_score_params:
         set_population_params.static_type_concept_ids:
         - 32840
