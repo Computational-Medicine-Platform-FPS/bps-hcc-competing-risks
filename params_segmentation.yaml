@@ -7,37 +7,37 @@ score_segmentation:
   #   high_risk:
   #     - 2.41
   #     - "inf"
-  # A3B_score_8:
-  #   low_risk:
-  #     - "-inf"
-  #     - 3
-  #   high_risk:
-  #     - 3
-  #     - "inf"
-  # A3B_score_3:
-  #   low_risk:
-  #     - "-inf"
-  #     - 3.21
-  #   high_risk:
-  #     - 3.21
-  #     - "inf"
-  # aMAP_risk_score:
-  #   low_risk:
-  #     - "-inf"
-  #     - 63
-  #   high_risk:
-  #     - 63
-  #     - "inf"
-  # ALBI_score:
-  #   Grade_1:
-  #     - "-inf"
-  #     - -2.6
-  #   Grade_2:
-  #     - -2.6
-  #     - -1.39
-  #   Grade_3:
-  #     - -1.39
-  #     - "inf"
+  A3B_score_8:
+    low_risk:
+      - "-inf"
+      - 3
+    high_risk:
+      - 3
+      - "inf"
+  A3B_score_3:
+    low:
+      - "-inf"
+      - 3.21
+    high:
+      - 3.21
+      - "inf"
+  aMAP_risk_score:
+    low_risk:
+      - "-inf"
+      - 63
+    high_risk:
+      - 63
+      - "inf"
+  ALBI_score:
+    Grade_1:
+      - "-inf"
+      - -2.6
+    Grade_2:
+      - -2.6
+      - -1.39
+    Grade_3:
+      - -1.39
+      - "inf"
   toronto_score:
     low_risk:
       - "-inf"
