@@ -68,14 +68,12 @@ def sociodemo_gender_features(input_dir: str = "data/history/") -> pd.DataFrame:
     person = pl.read_parquet(root_folder / input_dir / "PERSON.parquet")
 
     # Leave only gender
-    df = person.select(
-        pl.col(
-            [
-                "person_id",
-                "gender_concept_id",
-            ]
-        )
-    )
+    df = person.with_columns(
+        pl.when(pl.col("gender_concept_id") == 8507)
+        .then(True)
+        .otherwise(False)
+        .alias("Male")
+    ).select("person_id", "Male")
 
     return df.to_pandas()
 
