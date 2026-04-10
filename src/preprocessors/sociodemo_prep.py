@@ -23,7 +23,7 @@ sociodemo_age = Pipeline(
     ]
 )
 
-# Classic Standard Scaler
+# Legacy
 sociodemo_cat = Pipeline(
     steps=[
         (
@@ -37,6 +37,18 @@ sociodemo_cat = Pipeline(
         (
             "nan_0",
             SimpleImputer(missing_values=np.nan, strategy="constant", fill_value=0),
+        ),
+    ]
+)
+
+#
+sociodemo_gender = Pipeline(
+    steps=[
+        (
+            "validator",
+            ColumnValidator(
+                critical_features=["Male"],
+            ),
         ),
     ]
 )
