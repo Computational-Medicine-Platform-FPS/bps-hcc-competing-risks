@@ -39,7 +39,7 @@ outcome_generation_params:
 
 # -- set_history params --
 set_history_params:
-  horizon: 1
+  horizon: 365
   history: 365
 
 # -- Feature generation params --
@@ -47,19 +47,19 @@ featurize_params:
   apply_func:
     - sociodemo_age_features:
         output_name: sociodemo_age
-    - sociodemo_cat_features:
-        output_name: sociodemo_cat
+    - sociodemo_gender_features:
+        output_name: sociodemo_gender
     - count_sliced_icd10cm_source_codes:
         output_name: chronic_bps
         n_char: 3
         included_type_concepts:
           - 32840
         prefix: chronic_
-    - count_sliced_icd10cm_source_codes:
-        output_name: condition_count_source_icd10
-        n_char: 3
-        excluded_type_concepts:
-          - 32840
+    # - count_sliced_icd10cm_source_codes:
+    #     output_name: condition_count_source_icd10
+    #     n_char: 3
+    #     excluded_type_concepts:
+    #       - 32840
     - measurements:
         output_name: measurement
         omop_measure: MEASUREMENT
@@ -73,37 +73,55 @@ featurize_params:
           - min
         clc_deleted:
           - "0"
+        included_concept_id:
+          - 3024929
+          - 3001123
+          - 3006923
+          - 3006140
+          - 3034426
+          - 3013721
+          - 3024561
+          - 3039783
     - measurement_slope:
         output_name: measurement_slope
-    - count_active_ingredient:
-        output_name: drug_ingredient_count
-        included_type_concepts:
-          - 32825
-          - 32838
-        max_depth: 5
-    - count_visit_concepts:
-        output_name: visit_count
-    - count_sliced_icd10pcs_source_codes:
-        output_name: procedure_count_source_icd10
-        n_char: 3
-        prefix: proc_
+        included_concept_id:
+          - 3024929
+          - 3001123
+          - 3006923
+          - 3006140
+          - 3034426
+          - 3013721
+          - 3024561
+          - 3039783
+    # - count_active_ingredient:
+    #     output_name: drug_ingredient_count
+    #     included_type_concepts:
+    #       - 32825
+    #       - 32838
+    #     max_depth: 5
+    # - count_visit_concepts:
+    #     output_name: visit_count
+    # - count_sliced_icd10pcs_source_codes:
+    #     output_name: procedure_count_source_icd10
+    #     n_char: 3
+    #     prefix: proc_
 
 # -- Train params --
 train_params:
   fpr_target: 0.1
-  n_repeats: 50
+  n_repeats: 20
   test_size: 0.2
   calib_size: 0.2
   features_to_use: # Define the features file to use and which preprocessor to apply
     sociodemo_age: sociodemo_age_prep
-    sociodemo_cat: sociodemo_cat_prep
+    sociodemo_gender: sociodemo_gender_prep
     chronic_bps: count_num
-    condition_count_source_icd10: count_num
+    # condition_count_source_icd10: count_num
     measurement: num_median
     measurement_slope: num_median
-    drug_ingredient_count: count_num
-    visit_count: count_num
-    procedure_count_source_icd10: count_num
+    # drug_ingredient_count: count_num
+    # visit_count: count_num
+    # procedure_count_source_icd10: count_num
   feature_selection:
     # SelectKBest:
     #   k: 1000
