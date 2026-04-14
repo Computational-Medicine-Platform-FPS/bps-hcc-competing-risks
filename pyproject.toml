@@ -69,5 +69,6 @@ paretoset = "*"
 torch = "*"
 transformers = "*"
 icdcodex = "*"
+icd-mappings = "*"
 bps-pred-hcc = { path = ".", editable = true }
 
