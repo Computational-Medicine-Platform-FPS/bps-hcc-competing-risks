@@ -220,33 +220,22 @@ stages:
               - 3013721
               - 3024561
               - 3039783
-          - measurement_slope:
-              output_name: measurement_slope
-              included_concept_id:
-              - 3024929
-              - 3001123
-              - 3006923
-              - 3006140
-              - 3034426
-              - 3013721
-              - 3024561
-              - 3039783
         general_params.random_state: 42
         general_params.repo_data_folder: ./data/
     outs:
     - path: ./data//features/
       hash: md5
-      md5: b99cff480897f9123016d33a5bce9d5f.dir
-      size: 2591962
-      nfiles: 6
+      md5: 3ade50289bf7573b818b3de5b7e01311.dir
+      size: 1866415
+      nfiles: 5
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: b99cff480897f9123016d33a5bce9d5f.dir
-      size: 2591962
-      nfiles: 6
+      md5: 3ade50289bf7573b818b3de5b7e01311.dir
+      size: 1866415
+      nfiles: 5
     - path: ./data//history/
       hash: md5
       md5: fddd39cc764d9934e3e91c23252dfb08.dir
@@ -280,7 +269,6 @@ stages:
             sociodemo_gender: sociodemo_gender_prep
             chronic_bps: count_num
             measurement: num_median
-            measurement_slope: num_median
           feature_selection:
           model:
             name: ebm
@@ -288,16 +276,16 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: c4244a00bdc0dea0dc68a9763c6f3ee8.dir
-      size: 4204739831
+      md5: c53397bed6160efdff9e3e0a0567204e.dir
+      size: 3106422213
       nfiles: 9
   predict_risk:
     cmd: pixi run python src/predict_risk.py
     deps:
     - path: ./data//train/
       hash: md5
-      md5: c4244a00bdc0dea0dc68a9763c6f3ee8.dir
-      size: 4204739831
+      md5: c53397bed6160efdff9e3e0a0567204e.dir
+      size: 3106422213
       nfiles: 9
     - path: src/predict_risk.py
       hash: md5
@@ -323,8 +311,8 @@ stages:
     deps:
     - path: ./data//train/
       hash: md5
-      md5: c4244a00bdc0dea0dc68a9763c6f3ee8.dir
-      size: 4204739831
+      md5: c53397bed6160efdff9e3e0a0567204e.dir
+      size: 3106422213
       nfiles: 9
     - path: src/compute_yearly_predictions.py
       hash: md5
@@ -550,17 +538,6 @@ stages:
               - min
               clc_deleted:
               - '0'
-              included_concept_id:
-              - 3024929
-              - 3001123
-              - 3006923
-              - 3006140
-              - 3034426
-              - 3013721
-              - 3024561
-              - 3039783
-          - measurement_slope:
-              output_name: measurement_slope
               included_concept_id:
               - 3024929
               - 3001123

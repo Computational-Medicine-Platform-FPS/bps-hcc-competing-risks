@@ -82,17 +82,17 @@ featurize_params:
           - 3013721
           - 3024561
           - 3039783
-    - measurement_slope:
-        output_name: measurement_slope
-        included_concept_id:
-          - 3024929
-          - 3001123
-          - 3006923
-          - 3006140
-          - 3034426
-          - 3013721
-          - 3024561
-          - 3039783
+    # - measurement_slope:
+    #     output_name: measurement_slope
+    #     included_concept_id:
+    #       - 3024929
+    #       - 3001123
+    #       - 3006923
+    #       - 3006140
+    #       - 3034426
+    #       - 3013721
+    #       - 3024561
+    #       - 3039783
     # - count_active_ingredient:
     #     output_name: drug_ingredient_count
     #     included_type_concepts:
@@ -109,7 +109,7 @@ featurize_params:
 # -- Train params --
 train_params:
   fpr_target: 0.1
-  n_repeats: 20
+  n_repeats: 50
   test_size: 0.2
   calib_size: 0.2
   features_to_use: # Define the features file to use and which preprocessor to apply
@@ -118,7 +118,7 @@ train_params:
     chronic_bps: count_num
     # condition_count_source_icd10: count_num
     measurement: num_median
-    measurement_slope: num_median
+    # measurement_slope: num_median
     # drug_ingredient_count: count_num
     # visit_count: count_num
     # procedure_count_source_icd10: count_num
