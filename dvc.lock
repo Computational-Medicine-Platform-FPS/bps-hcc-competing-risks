@@ -177,8 +177,8 @@ stages:
       nfiles: 16
     - path: src/featurization/
       hash: md5
-      md5: 9501a82460a688163a492e514b8c1938.dir
-      size: 80704
+      md5: 2d06324ac36845df5b491c735aada8a8.dir
+      size: 97586
       nfiles: 22
     - path: src/featurize.py
       hash: md5
@@ -192,11 +192,9 @@ stages:
               output_name: sociodemo_age
           - sociodemo_gender_features:
               output_name: sociodemo_gender
-          - count_sliced_icd10cm_source_codes:
-              output_name: chronic_bps
-              n_char: 3
-              included_type_concepts:
-              - 32840
+          - flag_icd10cm_groups:
+              output_name: chronic_bps_flag_group
+              target: block
               prefix: chronic_
           - measurements:
               output_name: measurement
@@ -225,16 +223,16 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: 3ade50289bf7573b818b3de5b7e01311.dir
-      size: 1866415
+      md5: f9c1d6cd0bf4e719dd7fb7368e710a34.dir
+      size: 1768818
       nfiles: 5
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: 3ade50289bf7573b818b3de5b7e01311.dir
-      size: 1866415
+      md5: f9c1d6cd0bf4e719dd7fb7368e710a34.dir
+      size: 1768818
       nfiles: 5
     - path: ./data//history/
       hash: md5
@@ -248,8 +246,8 @@ stages:
       nfiles: 6
     - path: src/preprocessors/
       hash: md5
-      md5: f14e1fe7f608ec71b600c1058b76cfeb.dir
-      size: 26247
+      md5: b6a75ee4b5d872c44390213b640b1b50.dir
+      size: 26838
       nfiles: 16
     - path: src/train.py
       hash: md5
@@ -261,13 +259,13 @@ stages:
         general_params.repo_data_folder: ./data/
         train_params:
           fpr_target: 0.1
-          n_repeats: 20
+          n_repeats: 50
           test_size: 0.2
           calib_size: 0.2
           features_to_use:
             sociodemo_age: sociodemo_age_prep
             sociodemo_gender: sociodemo_gender_prep
-            chronic_bps: count_num
+            chronic_bps_flag_group: count_num
             measurement: num_median
           feature_selection:
           model:
@@ -276,16 +274,16 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: c53397bed6160efdff9e3e0a0567204e.dir
-      size: 3106422213
+      md5: 3222a249a8b0f9fef6bc5fd69a0651d2.dir
+      size: 7875192777
       nfiles: 9
   predict_risk:
     cmd: pixi run python src/predict_risk.py
     deps:
     - path: ./data//train/
       hash: md5
-      md5: c53397bed6160efdff9e3e0a0567204e.dir
-      size: 3106422213
+      md5: 3222a249a8b0f9fef6bc5fd69a0651d2.dir
+      size: 7875192777
       nfiles: 9
     - path: src/predict_risk.py
       hash: md5
@@ -311,8 +309,8 @@ stages:
     deps:
     - path: ./data//train/
       hash: md5
-      md5: c53397bed6160efdff9e3e0a0567204e.dir
-      size: 3106422213
+      md5: 3222a249a8b0f9fef6bc5fd69a0651d2.dir
+      size: 7875192777
       nfiles: 9
     - path: src/compute_yearly_predictions.py
       hash: md5
@@ -504,8 +502,8 @@ stages:
       nfiles: 1
     - path: src/featurization/
       hash: md5
-      md5: 9501a82460a688163a492e514b8c1938.dir
-      size: 80704
+      md5: a31b7b8b4119ba6d04f11fa75cc5555a.dir
+      size: 97586
       nfiles: 22
     - path: src/scores_featurize.py
       hash: md5
@@ -519,11 +517,9 @@ stages:
               output_name: sociodemo_age
           - sociodemo_gender_features:
               output_name: sociodemo_gender
-          - count_sliced_icd10cm_source_codes:
-              output_name: chronic_bps
-              n_char: 3
-              included_type_concepts:
-              - 32840
+          - flag_icd10cm_groups:
+              output_name: chronic_bps_flag_group
+              target: block
               prefix: chronic_
           - measurements:
               output_name: measurement
