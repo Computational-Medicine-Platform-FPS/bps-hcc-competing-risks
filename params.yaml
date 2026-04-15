@@ -53,6 +53,8 @@ featurize_params:
         output_name: chronic_bps_flag_group
         target: block
         prefix: chronic_
+        included_type_concepts:
+          - 32840
     # - count_sliced_icd10cm_source_codes:
     #     output_name: chronic_bps
     #     n_char: 3
