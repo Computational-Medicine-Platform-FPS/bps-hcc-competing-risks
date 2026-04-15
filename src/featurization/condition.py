@@ -268,3 +268,93 @@ def count_sliced_icd10cm_source_codes(
         )
 
     return cond.to_pandas()
+
+
+def flag_sliced_icd10cm_source_codes(
+    n_char: int,
+    excluded_type_concepts=None,
+    included_type_concepts=None,
+    prefix=None,
+    input_dir: str = "data/history/",
+) -> pd.DataFrame:
+    """
+    Flag presence of sliced ICD10CM codes by patient.
+
+    Retrieves only records whose source_condition_concept_ids are from
+    ICD10CM vocabulary, slices them to specified length, and returns
+    patient-level presence flags in wide format.
+
+    Parameters
+    ----------
+    n_char : int
+        Number of characters to slice from ICD10CM codes (e.g., 3 for category level).
+    excluded_type_concepts : list, optional. By default None
+        List of condition_type_concept_ids to exclude from analysis. (ie. Black list)
+    included_type_concepts : list, optional. By default None
+        List of condition_type_concept_ids to include from analysis. (ie. White list)
+    prefix : str, optional. By default None
+        Prefix to append to column names. Useful to avoid column names conflicts.
+    input_dir : str, default = "data/history/"
+        Path to the data directory. Path is relative from git main directory.
+
+    Returns
+    -------
+    pd.DataFrame
+        Wide format DataFrame with person_id as index and sliced ICD10CM codes
+        as columns containing presence flags (1 if present, 0 otherwise).
+
+    Examples
+    --------
+    >>> # Flag 3-character ICD10 categories, excluding certain condition types
+    >>> result = flag_sliced_icd10cm_source_codes(n_char=3, excluded_type_concepts=[32020])
+    >>> result.head()
+         person_id  ICD10CM_A00  ICD10CM_B15  ICD10CM_I25  ...
+    0         1001           0           1           1   ...
+    1         1002           1           0           0   ...
+    """
+    # -- LOAD --
+    cond = pl.read_parquet(root_folder / input_dir / "CONDITION_OCCURRENCE.parquet")
+    concept = pl.read_parquet(root_folder / input_dir / "CONCEPT.parquet")
+
+    # -- CLEAN --
+    # Remove or keep instances of condition_type_concept_id
+    if excluded_type_concepts:
+        cond = cond.filter(
+            ~(pl.col("condition_type_concept_id").is_in(excluded_type_concepts))
+        )
+    if included_type_concepts:
+        cond = cond.filter(
+            (pl.col("condition_type_concept_id").is_in(included_type_concepts))
+        )
+
+    # Retrieve only ICD10CM codes
+    cond = cond.join(
+        concept["concept_id", "vocabulary_id"],
+        left_on="condition_source_concept_id",
+        right_on="concept_id",
+    ).filter(pl.col("vocabulary_id") == "ICD10CM")
+
+    # -- COMPUTE --
+    # Flag presence by patient and specified column
+    cond = (
+        cond.with_columns(
+            pl.concat_str(
+                [
+                    pl.lit("ICD10CM_"),
+                    pl.col("condition_source_value").str.slice(0, n_char),
+                ]
+            ).alias("icd10_slice")
+        )
+        .unique(subset=["person_id", "icd10_slice"])
+        .with_columns(pl.lit(1).alias("present"))
+        .pivot(on="icd10_slice", index="person_id", values="present")
+        # Fill NaN values with 0 since these represent absence
+        .fill_null(0)
+    )
+
+    if prefix:
+        cond = cond.rename(
+            {col: f"{prefix}{col}" for col in cond.columns if col != "person_id"}
+        )
+
+    return cond.to_pandas()
