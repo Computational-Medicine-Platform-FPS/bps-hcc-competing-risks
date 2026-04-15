@@ -177,7 +177,7 @@ stages:
       nfiles: 16
     - path: src/featurization/
       hash: md5
-      md5: 2d06324ac36845df5b491c735aada8a8.dir
+      md5: a31b7b8b4119ba6d04f11fa75cc5555a.dir
       size: 97586
       nfiles: 22
     - path: src/featurize.py
@@ -196,6 +196,8 @@ stages:
               output_name: chronic_bps_flag_group
               target: block
               prefix: chronic_
+              included_type_concepts:
+              - 32840
           - measurements:
               output_name: measurement
               omop_measure: MEASUREMENT
@@ -223,16 +225,16 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: f9c1d6cd0bf4e719dd7fb7368e710a34.dir
-      size: 1768818
+      md5: 9ab10da6945edb6467b53401051c03ba.dir
+      size: 1662485
       nfiles: 5
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: f9c1d6cd0bf4e719dd7fb7368e710a34.dir
-      size: 1768818
+      md5: 9ab10da6945edb6467b53401051c03ba.dir
+      size: 1662485
       nfiles: 5
     - path: ./data//history/
       hash: md5
@@ -274,16 +276,16 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: 3222a249a8b0f9fef6bc5fd69a0651d2.dir
-      size: 7875192777
+      md5: 228802b620ec17bf978e636a66d6f5cd.dir
+      size: 5390445584
       nfiles: 9
   predict_risk:
     cmd: pixi run python src/predict_risk.py
     deps:
     - path: ./data//train/
       hash: md5
-      md5: 3222a249a8b0f9fef6bc5fd69a0651d2.dir
-      size: 7875192777
+      md5: 228802b620ec17bf978e636a66d6f5cd.dir
+      size: 5390445584
       nfiles: 9
     - path: src/predict_risk.py
       hash: md5
@@ -309,8 +311,8 @@ stages:
     deps:
     - path: ./data//train/
       hash: md5
-      md5: 3222a249a8b0f9fef6bc5fd69a0651d2.dir
-      size: 7875192777
+      md5: 228802b620ec17bf978e636a66d6f5cd.dir
+      size: 5390445584
       nfiles: 9
     - path: src/compute_yearly_predictions.py
       hash: md5
@@ -521,6 +523,8 @@ stages:
               output_name: chronic_bps_flag_group
               target: block
               prefix: chronic_
+              included_type_concepts:
+              - 32840
           - measurements:
               output_name: measurement
               omop_measure: MEASUREMENT
