@@ -49,12 +49,16 @@ featurize_params:
         output_name: sociodemo_age
     - sociodemo_gender_features:
         output_name: sociodemo_gender
-    - count_sliced_icd10cm_source_codes:
-        output_name: chronic_bps
-        n_char: 3
-        included_type_concepts:
-          - 32840
+    - flag_icd10cm_groups:
+        output_name: chronic_bps_flag_group
+        target: block
         prefix: chronic_
+    # - count_sliced_icd10cm_source_codes:
+    #     output_name: chronic_bps
+    #     n_char: 3
+    #     included_type_concepts:
+    #       - 32840
+    #     prefix: chronic_
     # - count_sliced_icd10cm_source_codes:
     #     output_name: condition_count_source_icd10
     #     n_char: 3
@@ -115,7 +119,8 @@ train_params:
   features_to_use: # Define the features file to use and which preprocessor to apply
     sociodemo_age: sociodemo_age_prep
     sociodemo_gender: sociodemo_gender_prep
-    chronic_bps: count_num
+    chronic_bps_flag_group: count_num
+    # chronic_bps: count_num
     # condition_count_source_icd10: count_num
     measurement: num_median
     # measurement_slope: num_median
