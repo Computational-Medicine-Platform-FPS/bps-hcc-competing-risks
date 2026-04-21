@@ -378,6 +378,7 @@ def _map_icd10cm_to_group(
     condition_occurrence: pl.DataFrame,
     source: str = "icd10",
     target: str = "block",
+    groups_to_separate: list | None = None,
     mapper: Mapper | None = None,
 ) -> pl.DataFrame:
     """
@@ -396,6 +397,9 @@ def _map_icd10cm_to_group(
         Coding scheme of the input codes.
     target : str, default "block"
         Grouping level to map to (e.g. ``"block"``, ``"chapter"``, ``"category"``).
+    groups_to_separate :  list, default None
+        Groups that will not be grouped. They will be mapped to their ICD10 category.
+        i.e. the first 3 characters
     mapper: Mapper from icd-mappings
         Mapper to convert to broad category. Here to help debug.
 
@@ -425,7 +429,16 @@ def _map_icd10cm_to_group(
 
     unique_codes = list(condition_occurrence["condition_source_value"].unique())
     block_codes = mapper.map(unique_codes, source=source, target=target)
-    mapping_dict = dict(zip(unique_codes, block_codes))
+    mapping_dict_raw = dict(zip(unique_codes, block_codes))
+
+    # Focus specified groups to category (ICD10 3 characters)
+    if groups_to_separate:
+        mapping_dict = {
+            k: k[:3] if v in groups_to_separate else v
+            for k, v in mapping_dict_raw.items()
+        }
+    else:
+        mapping_dict = mapping_dict_raw
 
     return condition_occurrence.with_columns(
         pl.col("condition_source_value").replace(mapping_dict).alias("icd10_group")
@@ -435,6 +448,7 @@ def _map_icd10cm_to_group(
 def flag_icd10cm_groups(
     source: str = "icd10",
     target: str = "block",
+    groups_to_separate: list | None = None,
     excluded_type_concepts: list | None = None,
     included_type_concepts: list | None = None,
     prefix: str | None = None,
@@ -453,6 +467,9 @@ def flag_icd10cm_groups(
         Coding scheme of the input codes passed to the Mapper.
     target : str, default "block"
         Grouping level to map to (e.g. ``"block"``, ``"chapter"``, ``"category"``).
+    groups_to_separate :  list, default None
+        Groups that will not be grouped. They will be mapped to their ICD10 category.
+        i.e. the first 3 characters
     excluded_type_concepts : list, optional. By default None
         List of condition_type_concept_ids to exclude from analysis. (ie. Black list)
     included_type_concepts : list, optional. By default None
@@ -484,7 +501,9 @@ def flag_icd10cm_groups(
 
     # -- COMPUTE --
     # Map raw codes to the requested grouping level
-    cond = _map_icd10cm_to_group(cond, source=source, target=target)
+    cond = _map_icd10cm_to_group(
+        cond, source=source, target=target, groups_to_separate=groups_to_separate
+    )
 
     # Flag presence by patient and group
     cond_features = (
@@ -496,7 +515,11 @@ def flag_icd10cm_groups(
 
     if prefix:
         cond_features = cond_features.rename(
-            {col: f"{prefix}{col}" for col in cond.columns if col != "person_id"}
+            {
+                col: f"{prefix}{col}"
+                for col in cond_features.columns
+                if col != "person_id"
+            }
         )
 
     return cond_features.to_pandas()
