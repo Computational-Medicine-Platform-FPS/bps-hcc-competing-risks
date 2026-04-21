@@ -487,7 +487,7 @@ def flag_icd10cm_groups(
     cond = _map_icd10cm_to_group(cond, source=source, target=target)
 
     # Flag presence by patient and group
-    cond = (
+    cond_features = (
         cond.unique(subset=["person_id", "icd10_group"])
         .with_columns(pl.lit(1).alias("present"))
         .pivot(on="icd10_group", index="person_id", values="present")
@@ -495,8 +495,8 @@ def flag_icd10cm_groups(
     )
 
     if prefix:
-        cond = cond.rename(
+        cond_features = cond_features.rename(
             {col: f"{prefix}{col}" for col in cond.columns if col != "person_id"}
         )
 
-    return cond.to_pandas()
+    return cond_features.to_pandas()
