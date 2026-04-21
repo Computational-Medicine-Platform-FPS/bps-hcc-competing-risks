@@ -55,18 +55,21 @@ featurize_params:
     #     included_type_concepts:
     #       - 32840
     #     prefix: chronic_
-    # - flag_icd10cm_groups:
-    #     output_name: chronic_bps_flag_group
-    #     target: block
-    #     prefix: chronic_
-    #     included_type_concepts:
-    #       - 32840
-    - count_sliced_icd10cm_source_codes:
-        output_name: chronic_bps_count
-        n_char: 3
+    - flag_icd10cm_groups:
+        output_name: chronic_bps_flag_group
+        target: block
+        groups_to_separate:
+          - K70-K77 # Diseases of liver
+          -
+        prefix: chronic_
         included_type_concepts:
           - 32840
-        prefix: chronic_
+    # - count_sliced_icd10cm_source_codes:
+    #     output_name: chronic_bps_count
+    #     n_char: 3
+    #     included_type_concepts:
+    #       - 32840
+    #     prefix: chronic_
     # - count_sliced_icd10cm_source_codes:
     #     output_name: condition_count_source_icd10
     #     n_char: 3
@@ -128,8 +131,8 @@ train_params:
     sociodemo_age: sociodemo_age_prep
     sociodemo_gender: sociodemo_gender_prep
     # chronic_bps_flag: count_num
-    # chronic_bps_flag_group: count_num
-    chronic_bps_count: count_num
+    chronic_bps_flag_group: count_num
+    # chronic_bps_count: count_num
     # condition_count_source_icd10: count_num
     measurement: num_median_robust
     # measurement_slope: num_median
