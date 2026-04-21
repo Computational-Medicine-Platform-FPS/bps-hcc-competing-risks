@@ -199,6 +199,7 @@ stages:
               target: block
               groups_to_separate:
               - K70-K77
+              - F10-F19
               prefix: chronic_
               included_type_concepts:
               - 32840
@@ -229,16 +230,16 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: df6d1e631f6813f5d666b52b3da9d03c.dir
-      size: 1639026
+      md5: 9b1765b4e8095909087208d66b9bb3da.dir
+      size: 1650656
       nfiles: 5
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: df6d1e631f6813f5d666b52b3da9d03c.dir
-      size: 1639026
+      md5: 9b1765b4e8095909087208d66b9bb3da.dir
+      size: 1650656
       nfiles: 5
     - path: ./data//history/
       hash: md5
@@ -280,16 +281,16 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: 93218191b0aa63eb8c0eedbe7865d66c.dir
-      size: 6187944456
+      md5: 3b3e6bf4c9bb824897982ed8e9b243e7.dir
+      size: 6463097970
       nfiles: 9
   predict_risk:
     cmd: pixi run python src/predict_risk.py
     deps:
     - path: ./data//train/
       hash: md5
-      md5: 93218191b0aa63eb8c0eedbe7865d66c.dir
-      size: 6187944456
+      md5: 3b3e6bf4c9bb824897982ed8e9b243e7.dir
+      size: 6463097970
       nfiles: 9
     - path: src/predict_risk.py
       hash: md5
@@ -315,8 +316,8 @@ stages:
     deps:
     - path: ./data//train/
       hash: md5
-      md5: 93218191b0aa63eb8c0eedbe7865d66c.dir
-      size: 6187944456
+      md5: 3b3e6bf4c9bb824897982ed8e9b243e7.dir
+      size: 6463097970
       nfiles: 9
     - path: src/compute_yearly_predictions.py
       hash: md5
@@ -528,6 +529,7 @@ stages:
               target: block
               groups_to_separate:
               - K70-K77
+              - F10-F19
               prefix: chronic_
               included_type_concepts:
               - 32840
