@@ -65,21 +65,22 @@ stages:
           remove_hcc_without_cirrhosis: true
           remove_without_alpha1: false
           remove_with_previous_cancer: true
+          remove_with_previous_transplant: true
           remove_less_6month_monitoring: true
           remove_with_pregnancy: true
     outs:
     - path: ./data//clean/
       hash: md5
-      md5: 337dcd554b775dedf147f0646612f6c7.dir
-      size: 981590780
+      md5: b1261cb0fe8370b88ced3769d9d7dfbb.dir
+      size: 981590819
       nfiles: 15
   set_population:
     cmd: pixi run python src/set_population.py
     deps:
     - path: ./data//clean/
       hash: md5
-      md5: 337dcd554b775dedf147f0646612f6c7.dir
-      size: 981590780
+      md5: b1261cb0fe8370b88ced3769d9d7dfbb.dir
+      size: 981590819
       nfiles: 15
     - path: src/cohort_generation/
       hash: md5
@@ -110,7 +111,7 @@ stages:
     outs:
     - path: ./data//population/
       hash: md5
-      md5: 538c48f4ec7f2533b3f0b9d6f95b469d.dir
+      md5: bfd4a7eee839dfc65149e7bb1b334a0c.dir
       size: 861046649
       nfiles: 16
   clean_population:
@@ -118,13 +119,13 @@ stages:
     deps:
     - path: ./data//population/
       hash: md5
-      md5: 538c48f4ec7f2533b3f0b9d6f95b469d.dir
+      md5: bfd4a7eee839dfc65149e7bb1b334a0c.dir
       size: 861046649
       nfiles: 16
     - path: src/clean_population.py
       hash: md5
-      md5: 17c8762ecac57c634ff35625169861ce
-      size: 7961
+      md5: 9e540ad1ccdd84c52fd2b2ce9d728420
+      size: 11805
     params:
       params.yaml:
         general_params.repo_data_folder: ./data/
@@ -133,21 +134,22 @@ stages:
           remove_hcc_without_cirrhosis: true
           remove_without_alpha1: false
           remove_with_previous_cancer: true
+          remove_with_previous_transplant: true
           remove_less_6month_monitoring: true
           remove_with_pregnancy: true
     outs:
     - path: ./data//population_clean/
       hash: md5
-      md5: db5c3c56e18da62f8616c6b8ae36c690.dir
-      size: 813816929
+      md5: ee044c8642407273fc6f2d2c1d0d7b5a.dir
+      size: 808319424
       nfiles: 16
   set_history:
     cmd: pixi run python src/set_history.py
     deps:
     - path: ./data//population_clean/
       hash: md5
-      md5: db5c3c56e18da62f8616c6b8ae36c690.dir
-      size: 813816929
+      md5: ee044c8642407273fc6f2d2c1d0d7b5a.dir
+      size: 808319424
       nfiles: 16
     - path: src/set_history.py
       hash: md5
@@ -164,21 +166,21 @@ stages:
     outs:
     - path: ./data//history/
       hash: md5
-      md5: fddd39cc764d9934e3e91c23252dfb08.dir
-      size: 612669747
+      md5: 0ce106fdea69011656e60f01d5e07b1c.dir
+      size: 611552257
       nfiles: 16
   featurize:
     cmd: pixi run python src/featurize.py
     deps:
     - path: ./data//history/
       hash: md5
-      md5: fddd39cc764d9934e3e91c23252dfb08.dir
-      size: 612669747
+      md5: 0ce106fdea69011656e60f01d5e07b1c.dir
+      size: 611552257
       nfiles: 16
     - path: src/featurization/
       hash: md5
-      md5: a31b7b8b4119ba6d04f11fa75cc5555a.dir
-      size: 97586
+      md5: e739030e85153cc6675c19e96f295a95.dir
+      size: 99143
       nfiles: 22
     - path: src/featurize.py
       hash: md5
@@ -195,6 +197,8 @@ stages:
           - flag_icd10cm_groups:
               output_name: chronic_bps_flag_group
               target: block
+              groups_to_separate:
+              - K70-K77
               prefix: chronic_
               included_type_concepts:
               - 32840
@@ -225,21 +229,21 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: 9ab10da6945edb6467b53401051c03ba.dir
-      size: 1662485
+      md5: df6d1e631f6813f5d666b52b3da9d03c.dir
+      size: 1639026
       nfiles: 5
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: 9ab10da6945edb6467b53401051c03ba.dir
-      size: 1662485
+      md5: df6d1e631f6813f5d666b52b3da9d03c.dir
+      size: 1639026
       nfiles: 5
     - path: ./data//history/
       hash: md5
-      md5: fddd39cc764d9934e3e91c23252dfb08.dir
-      size: 612669747
+      md5: 0ce106fdea69011656e60f01d5e07b1c.dir
+      size: 611552257
       nfiles: 16
     - path: src/models/
       hash: md5
@@ -268,7 +272,7 @@ stages:
             sociodemo_age: sociodemo_age_prep
             sociodemo_gender: sociodemo_gender_prep
             chronic_bps_flag_group: count_num
-            measurement: num_median
+            measurement: num_median_robust
           feature_selection:
           model:
             name: ebm
@@ -276,16 +280,16 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: 228802b620ec17bf978e636a66d6f5cd.dir
-      size: 5390445584
+      md5: 93218191b0aa63eb8c0eedbe7865d66c.dir
+      size: 6187944456
       nfiles: 9
   predict_risk:
     cmd: pixi run python src/predict_risk.py
     deps:
     - path: ./data//train/
       hash: md5
-      md5: 228802b620ec17bf978e636a66d6f5cd.dir
-      size: 5390445584
+      md5: 93218191b0aa63eb8c0eedbe7865d66c.dir
+      size: 6187944456
       nfiles: 9
     - path: src/predict_risk.py
       hash: md5
@@ -311,8 +315,8 @@ stages:
     deps:
     - path: ./data//train/
       hash: md5
-      md5: 228802b620ec17bf978e636a66d6f5cd.dir
-      size: 5390445584
+      md5: 93218191b0aa63eb8c0eedbe7865d66c.dir
+      size: 6187944456
       nfiles: 9
     - path: src/compute_yearly_predictions.py
       hash: md5
@@ -333,8 +337,8 @@ stages:
     deps:
     - path: ./data//population_clean/
       hash: md5
-      md5: db5c3c56e18da62f8616c6b8ae36c690.dir
-      size: 813816929
+      md5: ee044c8642407273fc6f2d2c1d0d7b5a.dir
+      size: 808319424
       nfiles: 16
     - path: src/gen_scores_data.py
       hash: md5
@@ -373,16 +377,16 @@ stages:
     outs:
     - path: ./data//scores_raw/
       hash: md5
-      md5: e30b273dfbbde1badce8faab185cca76.dir
-      size: 6631864
+      md5: 8b6e26f291b040f119930bf214b5a6e7.dir
+      size: 6433330
       nfiles: 3
   gen_restricted_scores:
     cmd: pixi run python src/gen_restricted_scores.py
     deps:
     - path: ./data//scores_raw/
       hash: md5
-      md5: e30b273dfbbde1badce8faab185cca76.dir
-      size: 6631864
+      md5: 8b6e26f291b040f119930bf214b5a6e7.dir
+      size: 6433330
       nfiles: 3
     - path: src/gen_restricted_scores.py
       hash: md5
@@ -504,8 +508,8 @@ stages:
       nfiles: 1
     - path: src/featurization/
       hash: md5
-      md5: a31b7b8b4119ba6d04f11fa75cc5555a.dir
-      size: 97586
+      md5: e739030e85153cc6675c19e96f295a95.dir
+      size: 99143
       nfiles: 22
     - path: src/scores_featurize.py
       hash: md5
@@ -522,6 +526,8 @@ stages:
           - flag_icd10cm_groups:
               output_name: chronic_bps_flag_group
               target: block
+              groups_to_separate:
+              - K70-K77
               prefix: chronic_
               included_type_concepts:
               - 32840
