@@ -61,6 +61,7 @@ featurize_params:
         target: block
         groups_to_separate:
           - K70-K77 # Diseases of liver
+          - F10-F19 # Mental and behavioral disorders due to psychoactive substance use
         prefix: chronic_
         included_type_concepts:
           - 32840
