@@ -110,6 +110,105 @@ def get_patients_with_previous_tumors():
     )
 
 
+def get_patients_with_previous_transplants():
+    """
+    Identify HCC patients with prior transplants for exclusion.
+
+    All patients with a transplant prior to the diagnosis of HCC
+    should be excluded (these could be liver metastases and not primary tumors).
+    Cases diagnosed with another a transplant after HCC should not be ruled out.
+    Patients with a complication due to liver transplant T86.4 without a transplant
+    date will be removed as well, since we cannot confirm their transplant date.
+
+    Filters patients who had any transplant before their first hepatocellular
+    carcinoma (HCC) diagnosis.
+
+    Returns
+    -------
+    patient_ids : list
+        Person IDs of patients with transplant diagnosed before HCC.
+    id_column : str
+        Column name for the identifiers ('person_id').
+    exclusion_reason : str
+        Description of exclusion criterion ('previous transplant').
+    """
+
+    # -- Read tables --------------------------------------------------
+    cond: pl.DataFrame = read_population_table(
+        "CONDITION_OCCURRENCE", output_frame="polars"
+    )
+    proc: pl.DataFrame = read_population_table(
+        "PROCEDURE_OCCURRENCE", output_frame="polars"
+    )
+    outcome: pl.DataFrame = read_population_table("outcome", output_frame="polars")
+
+    # -- Build the possible categories of transplants
+    COD_TRANSPLANT = [
+        "0FY00Z0",  # Transplantation of Liver, Allogeneic, Open Approach
+        "0FY00Z1",  # Transplantation of Liver, Syngeneic, Open Approach
+    ]
+    COD_TRANSPLANT_COMPLICATION = ["T86.4"]
+
+    # filter procedures and conditions
+    proc_transplants = (
+        proc.with_columns(pl.col("procedure_source_value"))
+        .filter(pl.col("procedure_source_value").is_in(COD_TRANSPLANT))
+        .rename(
+            {
+                "procedure_date": "transplant_date",
+                "procedure_source_value": "transplant_code",
+            }
+        )
+        .select("person_id", "transplant_date", "transplant_code")
+    )
+    cond_transplants = (
+        cond.with_columns(
+            pl.col("condition_source_value").str.slice(0, 5).alias("ICD-5Char")
+        )
+        .filter(pl.col("ICD-5Char").is_in(COD_TRANSPLANT_COMPLICATION))
+        .rename(
+            {
+                "condition_start_datetime": "complication_date",
+                "ICD-5Char": "complication_code",
+            }
+        )
+        .select("person_id", "complication_date", "complication_code")
+    )
+    # Join them using only the first complication date
+    transplants_patients = (
+        proc_transplants.join(
+            cond_transplants, on="person_id", how="full", coalesce=True
+        )
+        .group_by("person_id")
+        .agg(pl.all().sort_by("transplant_date", "complication_date").first())
+    )
+
+    # Join both by person_id
+    patients_with_previous_transplant = (
+        transplants_patients.join(
+            outcome.select("person_id", "index_date"),
+            left_on="person_id",
+            right_on="person_id",
+            how="left",
+        )
+        .filter(
+            # Remove if the transplant is previous to index_date
+            (pl.col("transplant_date") < pl.col("index_date"))
+            # Remove if they had complications, but without a transplant date
+            | pl.col("transplant_date").is_null()
+        )
+        .sort(["person_id", "index_date"])
+    )
+
+    # Return the list of patients that need to be removed because they
+    # HAVE a previous transplant
+    return (
+        patients_with_previous_transplant["person_id"].to_list(),
+        "person_id",
+        "previous transplant",
+    )
+
+
 # %%
 def main(params_file: str = "./params.yaml"):
 
@@ -144,6 +243,9 @@ def main(params_file: str = "./params.yaml"):
     if clean_params.get("remove_with_previous_cancer", False):
         print(" - remove patients with cancer previous to index_date")
         codes_to_remove.append(get_patients_with_previous_tumors())
+    if clean_params.get("remove_with_previous_transplant", False):
+        print(" - remove patients with transplant undefined or previous to index_date")
+        codes_to_remove.append(get_patients_with_previous_transplants())
 
     # -- Clean the files ----------------------------------------------
 
