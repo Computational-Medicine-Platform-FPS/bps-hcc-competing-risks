@@ -194,15 +194,12 @@ stages:
               output_name: sociodemo_age
           - sociodemo_gender_features:
               output_name: sociodemo_gender
-          - flag_icd10cm_groups:
-              output_name: chronic_bps_flag_group
-              target: block
-              groups_to_separate:
-              - K70-K77
-              - F10-F19
-              prefix: chronic_
+          - flag_sliced_icd10cm_source_codes:
+              output_name: chronic_bps_flag
+              n_char: 3
               included_type_concepts:
               - 32840
+              prefix: chronic_
           - measurements:
               output_name: measurement
               omop_measure: MEASUREMENT
@@ -230,16 +227,16 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: 9b1765b4e8095909087208d66b9bb3da.dir
-      size: 1650656
+      md5: 1a4302a9c79924b41c2add27639c1134.dir
+      size: 1790640
       nfiles: 5
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: 9b1765b4e8095909087208d66b9bb3da.dir
-      size: 1650656
+      md5: 1a4302a9c79924b41c2add27639c1134.dir
+      size: 1790640
       nfiles: 5
     - path: ./data//history/
       hash: md5
@@ -272,7 +269,7 @@ stages:
           features_to_use:
             sociodemo_age: sociodemo_age_prep
             sociodemo_gender: sociodemo_gender_prep
-            chronic_bps_flag_group: count_num
+            chronic_bps_flag: count_num
             measurement: num_median_robust
           feature_selection:
           model:
@@ -281,16 +278,16 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: 3b3e6bf4c9bb824897982ed8e9b243e7.dir
-      size: 6463097970
+      md5: cd3d52197b3d041bc62e874cc9eb73d6.dir
+      size: 9683702379
       nfiles: 9
   predict_risk:
     cmd: pixi run python src/predict_risk.py
     deps:
     - path: ./data//train/
       hash: md5
-      md5: 3b3e6bf4c9bb824897982ed8e9b243e7.dir
-      size: 6463097970
+      md5: cd3d52197b3d041bc62e874cc9eb73d6.dir
+      size: 9683702379
       nfiles: 9
     - path: src/predict_risk.py
       hash: md5
@@ -316,8 +313,8 @@ stages:
     deps:
     - path: ./data//train/
       hash: md5
-      md5: 3b3e6bf4c9bb824897982ed8e9b243e7.dir
-      size: 6463097970
+      md5: cd3d52197b3d041bc62e874cc9eb73d6.dir
+      size: 9683702379
       nfiles: 9
     - path: src/compute_yearly_predictions.py
       hash: md5
@@ -524,15 +521,12 @@ stages:
               output_name: sociodemo_age
           - sociodemo_gender_features:
               output_name: sociodemo_gender
-          - flag_icd10cm_groups:
-              output_name: chronic_bps_flag_group
-              target: block
-              groups_to_separate:
-              - K70-K77
-              - F10-F19
-              prefix: chronic_
+          - flag_sliced_icd10cm_source_codes:
+              output_name: chronic_bps_flag
+              n_char: 3
               included_type_concepts:
               - 32840
+              prefix: chronic_
           - measurements:
               output_name: measurement
               omop_measure: MEASUREMENT
