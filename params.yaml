@@ -41,7 +41,7 @@ outcome_generation_params:
 # -- set_history params --
 set_history_params:
   horizon: 365
-  history: 365
+  history: 1095
 
 # -- Feature generation params --
 featurize_params:
@@ -56,26 +56,6 @@ featurize_params:
         included_type_concepts:
           - 32840
         prefix: chronic_
-    # - flag_icd10cm_groups:
-    #     output_name: chronic_bps_flag_group
-    #     target: block
-    #     groups_to_separate:
-    #       - K70-K77 # Diseases of liver
-    #       - F10-F19 # Mental and behavioral disorders due to psychoactive substance use
-    #     prefix: chronic_
-    #     included_type_concepts:
-    #       - 32840
-    # - count_sliced_icd10cm_source_codes:
-    #     output_name: chronic_bps_count
-    #     n_char: 3
-    #     included_type_concepts:
-    #       - 32840
-    #     prefix: chronic_
-    # - count_sliced_icd10cm_source_codes:
-    #     output_name: condition_count_source_icd10
-    #     n_char: 3
-    #     excluded_type_concepts:
-    #       - 32840
     - measurements:
         output_name: measurement
         omop_measure: MEASUREMENT
@@ -98,31 +78,6 @@ featurize_params:
           - 3013721
           - 3024561
           - 3039783
-    # - measurement_slope:
-    #     output_name: measurement_slope
-    #     included_concept_id:
-    #       - 3024929
-    #       - 3001123
-    #       - 3006923
-    #       - 3006140
-    #       - 3034426
-    #       - 3013721
-    #       - 3024561
-    #       - 3039783
-    # - count_active_ingredient:
-    #     output_name: drug_ingredient_count
-    #     included_type_concepts:
-    #       - 32825
-    #       - 32838
-    #     max_depth: 5
-    # - count_visit_concepts:
-    #     output_name: visit_count
-    # - count_sliced_icd10pcs_source_codes:
-    #     output_name: procedure_count_source_icd10
-    #     n_char: 3
-    #     prefix: proc_
-
-# -- Train params --
 train_params:
   fpr_target: 0.1
   n_repeats: 50
