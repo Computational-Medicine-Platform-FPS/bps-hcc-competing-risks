@@ -392,13 +392,17 @@ def plot_feature_function(x_score, y_score, feature_name, bins="fd"):
 # =====================================================================
 
 # %%
+# -- params --
+rev_dict = {
+    "brood-lure": [1, 1095],
+    "enate-hunt": [30, 1095],
+    "amber-many": [180, 1095],
+    "uveal-snug": [365, 1095],
+}
+
+# %%
 # -- Load Data --
-# rev = "couth-dona"  # 1-1095
-# rev = "kraal-hugs"  # 180-180
-# rev = "taboo-bump"  # 180-365
-# rev = "caped-furl"  # 180-1095
-# rev = "flash-vise"  # 30-1095
-rev = "uveal-snug"  # 365-1095
+rev = "brood-lure"
 
 rev_data = load_rev_data(rev)
 
@@ -479,6 +483,10 @@ elif "age" in start_str.lower():
     fig.get_axes()[1].set_xticklabels(np.arange(0, max / step * 10, step / step * 10))
 
     fig.suptitle("Age at index (years)")
+
+# Add the rev to the suptitle
+supt = fig._suptitle.get_text()
+fig.suptitle(f"{supt} {rev_dict[rev]}")
 
 
 plt.tight_layout()
