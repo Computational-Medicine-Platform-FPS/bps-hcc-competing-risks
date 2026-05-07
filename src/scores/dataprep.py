@@ -30,32 +30,28 @@ def load_exp(rev):
     return exps
 
 
-def load_exp_omopdata(rev: str):
+def load_exp_omopdata(rev: str, stage="population_clean"):
 
     # Load raw data
-    with dvc.api.open("data/population_clean/CONCEPT.parquet", rev=rev, mode="rb") as f:
+    with dvc.api.open(f"data/{stage}/CONCEPT.parquet", rev=rev, mode="rb") as f:
         concept = pl.read_parquet(f)
-    with dvc.api.open(
-        "data/population_clean/LOCATION.parquet", rev=rev, mode="rb"
-    ) as f:
+    with dvc.api.open(f"data/{stage}/LOCATION.parquet", rev=rev, mode="rb") as f:
         location = pl.read_parquet(f)
-    with dvc.api.open("data/population_clean/PERSON.parquet", rev=rev, mode="rb") as f:
+    with dvc.api.open(f"data/{stage}/PERSON.parquet", rev=rev, mode="rb") as f:
         person_raw = pl.read_parquet(f)
-    with dvc.api.open("data/population_clean/DEATH.parquet", rev=rev, mode="rb") as f:
+    with dvc.api.open(f"data/{stage}/DEATH.parquet", rev=rev, mode="rb") as f:
         death = pl.read_parquet(f)
     with dvc.api.open(
-        "data/population_clean/CONDITION_OCCURRENCE.parquet", rev=rev, mode="rb"
+        f"data/{stage}/CONDITION_OCCURRENCE.parquet", rev=rev, mode="rb"
     ) as f:
         condition_raw = pl.read_parquet(f)
-    with dvc.api.open(
-        "data/population_clean/MEASUREMENT.parquet", rev=rev, mode="rb"
-    ) as f:
+    with dvc.api.open(f"data/{stage}/MEASUREMENT.parquet", rev=rev, mode="rb") as f:
         measurement_raw = pl.read_parquet(f)
     with dvc.api.open(
-        "data/population_clean/PROCEDURE_OCCURRENCE.parquet", rev=rev, mode="rb"
+        f"data/{stage}/PROCEDURE_OCCURRENCE.parquet", rev=rev, mode="rb"
     ) as f:
         proc_raw = pl.read_parquet(f)
-    with dvc.api.open("data/population_clean/outcome.parquet", rev=rev, mode="rb") as f:
+    with dvc.api.open(f"data/{stage}/outcome.parquet", rev=rev, mode="rb") as f:
         outcome = pl.read_parquet(f)
 
     return {
