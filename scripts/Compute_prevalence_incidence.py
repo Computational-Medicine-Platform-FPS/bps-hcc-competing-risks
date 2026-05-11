@@ -1,0 +1,411 @@
+"""
+Disease Epidemiology Calculator
+================================
+Computes annual prevalence and incidence for a specific condition
+from a Polars DataFrame with repeated diagnosis events per patient.
+
+Expected DataFrame columns (rename as needed in CONFIG):
+    - patient_id     : unique patient identifier
+    - condition      : diagnosis/condition code or name
+    - diagnosis_date : date of diagnosis event
+    - birth_date     : date of birth (for age stratification)
+    - sex            : patient sex/gender
+    - death_date     : date of death (nullable)
+"""
+
+# %%
+# IMPORTS
+import os
+from datetime import date
+
+import dvc.api
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
+import polars as pl
+from dotenv import find_dotenv
+
+from src.scores.dataprep import fix_measurements
+from src.scores.score_computation import calculate_apri_score
+from src.utils.tables import add_concept_name_column
+
+# Switch to workspace, just in case
+os.chdir(os.path.dirname(os.path.abspath(find_dotenv())))
+
+
+# %%
+# LOAD AND PREPARE DATA
+def load_and_prepare_data(rev, stage):
+
+    # -- Load data ----------------------------------------------------
+    # CONCEPT
+    with dvc.api.open(f"data/{stage}/CONCEPT.parquet", rev=rev, mode="rb") as f:
+        concept = pl.read_parquet(f)
+
+    # PERSON
+    with dvc.api.open(f"data/{stage}/PERSON.parquet", rev=rev, mode="rb") as f:
+        person_raw = pl.read_parquet(f)
+        # Add gender concept_name
+    person = add_concept_name_column(person_raw, "gender_concept_id", concept, "polars")
+    person = person.select("person_id", "gender_concept_name", "birth_datetime").rename(
+        {"birth_datetime": "birth_date"}
+    )
+
+    # DEATH
+    with dvc.api.open(f"data/{stage}/DEATH.parquet", rev=rev, mode="rb") as f:
+        death = pl.read_parquet(f)
+    death = death.select("person_id", "death_date")
+
+    # OBSERVATION_PERIOD
+    with dvc.api.open(
+        f"data/{stage}/OBSERVATION_PERIOD.parquet", rev=rev, mode="rb"
+    ) as f:
+        observation_period = pl.read_parquet(f)
+
+    # outcome
+    with dvc.api.open(f"data/{stage}/outcome.parquet", rev=rev, mode="rb") as f:
+        outcome = pl.read_parquet(f)
+
+    # MEASUREMENT
+    with dvc.api.open(f"data/{stage}/MEASUREMENT.parquet", rev=rev, mode="rb") as f:
+        measurement_raw = pl.read_parquet(f)
+    # Fix units of some measurements
+    measurement = fix_measurements(measurement_raw)
+    # Add measurement_concept_name column
+    measurement = add_concept_name_column(
+        measurement, "measurement_concept_id", concept, "polars"
+    )
+    # Compute short name
+    measurement = measurement.with_columns(
+        pl.col("measurement_concept_name")
+        .str.split_exact(by="[", n=1)  # Split once into two parts
+        .struct.field("field_0")  # Select the first part (before "[")
+        .str.strip_chars()
+        .alias("measurement_concept_shortname")
+        .str.replace("Alpha-1-fetoprotein.tumor marker", "Alpha-1-fetoprotein")
+    )
+    measurement = measurement.select(
+        "person_id",
+        "measurement_date",
+        "measurement_concept_shortname",
+        "value_as_number",
+    )
+    # -- Compute APRI
+    # First we have to pivot the data
+    measurement = measurement.pivot(
+        on="measurement_concept_shortname",
+        values="value_as_number",
+        index=[
+            "person_id",
+            "measurement_date",
+        ],
+        aggregate_function="mean",
+    ).sort(["person_id", "measurement_date"])
+    # Compute APRI
+    apri_score = (
+        calculate_apri_score(measurement)
+        .select("person_id", "measurement_date", "APRI_score")
+        .group_by("person_id")
+        .agg(pl.all().sort_by("APRI_score").max())
+        .drop_nulls()
+        .rename({"measurement_date": "APRI_date"})
+    )
+
+    # -- Prepare data -------------------------------------------------
+    # Get observation periods
+    # This will collapse observation periods, would be better to check
+    # if every year is within any observation period of each patient.
+    obs_periods = (
+        observation_period.group_by("person_id")
+        .agg(
+            [
+                pl.col("observation_period_start_date").min().alias("obs_start"),
+                pl.col("observation_period_end_date").max().alias("obs_end"),
+            ]
+        )
+        .with_columns(
+            [
+                pl.col("obs_start").cast(pl.Date),
+                pl.col("obs_end").cast(pl.Date),
+            ]
+        )
+    )
+
+    # Join everything together
+    df = (
+        person.join(death, on="person_id", how="left")
+        .join(outcome, on="person_id", how="left")
+        .join(obs_periods, on="person_id", how="left")
+        .join(apri_score, on="person_id", how="left")
+        # Create a dx_date to identify hcc dx date
+        .with_columns(
+            pl.when(pl.col("outcome") == 1)
+            .then(pl.col("index_date"))
+            .otherwise(None)
+            .alias("dx_date")
+        )
+    )
+
+    return df
+
+
+# %%
+# PREVALENCE
+# ─────────────────────────────────────────────
+def compute_annual_prevalence(
+    df: pl.DataFrame,
+    cfg: dict,
+) -> pl.DataFrame:
+    """
+    Period prevalence per year: patients with a diagnosis on or before
+    Dec 31 of each year, among patients with an observation period
+    overlapping that year.
+
+    Parameters
+    ----------
+    df    : one row per patient with obs_start, obs_end, death_date
+    cases : one row per case patient with first_dx_date
+
+    Returns
+    -------
+    DataFrame with columns:
+        year, cases, population, prevalence_pct
+    """
+    years = list(range(cfg["study_start_year"], cfg["study_end_year"] + 1))
+
+    results = []
+    for year in years:
+        year_start = date(year, 1, 1)
+        year_end = date(year, 12, 31)
+
+        # Denominator: patients with an observation period overlapping this year
+        # i.e. obs_start <= Dec 31 AND obs_end >= Jan 1
+        # AND not dead before the year started
+        denom = df.filter(
+            (pl.col("obs_start") <= year_end)
+            & (pl.col("obs_end") >= year_start)
+            & (pl.col("death_date").is_null() | (pl.col("death_date") >= year_start))
+        )
+
+        # Numerator: among those, diagnosed on or before Dec 31
+        numer = denom.filter(
+            pl.col("dx_date").is_not_null() & (pl.col("dx_date") <= year_end)
+        )
+
+        n_denom = len(denom)
+        n_numer = len(numer)
+
+        results.append(
+            {
+                "year": year,
+                "cases": n_numer,
+                "population": n_denom,
+                "prevalence_pct": (
+                    round(n_numer / n_denom * 100, 2) if n_denom > 0 else None
+                ),
+            }
+        )
+
+    return pl.DataFrame(results)
+
+
+# %%
+# INCIDENCE
+# ─────────────────────────────────────────────
+def compute_annual_incidence(
+    df: pl.DataFrame,
+    cfg: dict,
+) -> pl.DataFrame:
+    """
+    Annual incidence: new cases (first diagnosis) in each year,
+    among patients at risk (no prior diagnosis) and observable that year.
+
+    Parameters
+    ----------
+    df    : one row per patient with obs_start, obs_end, death_date
+
+    Returns
+    -------
+    DataFrame with columns:
+        year, new_cases, at_risk_population, incidence_per_1000
+    """
+    years = list(range(cfg["study_start_year"], cfg["study_end_year"] + 1))
+
+    results = []
+    for year in years:
+        year_start = date(year, 1, 1)
+        year_end = date(year, 12, 31)
+
+        # At-risk denominator:
+        #   - observable during this year (obs_start <= Dec 31 AND obs_end >= Jan 1)
+        #   - not dead before the year started
+        #   - NOT already diagnosed before Jan 1 of this year
+        at_risk = df.filter(
+            (pl.col("obs_start") <= year_end)
+            & (pl.col("obs_end") >= year_start)
+            & (pl.col("death_date").is_null() | (pl.col("death_date") >= year_start))
+            & (
+                pl.col("dx_date").is_null()
+                | (pl.col("dx_date") >= year_start)  # not yet diagnosed
+            )
+        )
+
+        # New cases: first diagnosis falls within this year
+        new_cases = at_risk.filter(
+            pl.col("dx_date").is_not_null()
+            & (pl.col("dx_date") >= year_start)
+            & (pl.col("dx_date") <= year_end)
+        )
+
+        n_at_risk = len(at_risk)
+        n_new = len(new_cases)
+
+        results.append(
+            {
+                "year": year,
+                "new_cases": n_new,
+                "at_risk_population": n_at_risk,
+                "incidence_per_1000": (
+                    round(n_new / n_at_risk * 1000, 2) if n_at_risk > 0 else None
+                ),
+            }
+        )
+
+    return pl.DataFrame(results)
+
+
+# %%
+# PLOTTING
+# ─────────────────────────────────────────────
+def plot_results(
+    prev_df: pl.DataFrame,
+    inc_df: pl.DataFrame,
+    cfg: dict,
+    condition_label: str,
+) -> None:
+    years_p = prev_df["year"].to_list()
+    prev = prev_df["prevalence_pct"].to_list()
+    years_i = inc_df["year"].to_list()
+    inc = inc_df["incidence_per_1000"].to_list()
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
+    fig.suptitle(f"Epidemiology of {condition_label}", fontsize=14, fontweight="bold")
+
+    # Prevalence
+    ax1.bar(years_p, prev, color="#4C72B0", alpha=0.85, zorder=3)
+    ax1.plot(years_p, prev, "o-", color="#1a3a6e", lw=1.8, ms=5, zorder=4)
+    ax1.set_title("Period Prevalence")
+    ax1.set_xlabel("Year")
+    ax1.set_ylabel("Prevalence (%)")
+    ax1.yaxis.set_major_formatter(mticker.FormatStrFormatter("%.1f%%"))
+    ax1.set_xticks(years_p)
+    ax1.grid(axis="y", linestyle="--", alpha=0.5, zorder=0)
+    for x, y in zip(years_p, prev):
+        if y is not None:
+            ax1.annotate(
+                f"{y:.1f}%",
+                (x, y),
+                textcoords="offset points",
+                xytext=(0, 6),
+                ha="center",
+                fontsize=8,
+            )
+
+    # Incidence
+    ax2.bar(years_i, inc, color="#55A868", alpha=0.85, zorder=3)
+    ax2.plot(years_i, inc, "o-", color="#1e5c30", lw=1.8, ms=5, zorder=4)
+    ax2.set_title("Annual Incidence")
+    ax2.set_xlabel("Year")
+    ax2.set_ylabel("Incidence (per 1,000 at-risk)")
+    ax2.set_xticks(years_i)
+    ax2.grid(axis="y", linestyle="--", alpha=0.5, zorder=0)
+    for x, y in zip(years_i, inc):
+        if y is not None:
+            ax2.annotate(
+                f"{y:.1f}",
+                (x, y),
+                textcoords="offset points",
+                xytext=(0, 6),
+                ha="center",
+                fontsize=8,
+            )
+
+    plt.tight_layout()
+    if cfg["out_plot"]:
+        plt.savefig(cfg["out_plot"], dpi=150, bbox_inches="tight")
+        print(f"  Plot saved → {cfg['out_plot']}")
+    plt.show()
+
+
+# %%
+if __name__ == "__main__":
+    # CONFIG
+    # ─────────────────────────────────────────────
+    rev = "uveal-snug"
+
+    CONFIG = {
+        # Study window
+        "study_start_year": 2019,
+        "study_end_year": 2023,
+        # Output CSV paths (set to None to skip saving)
+        "out_prevalence_csv": "data/analysis/prevalence/prevalence_results.csv",
+        "out_incidence_csv": "data/analysis/prevalence/incidence_results.csv",
+        "out_plot": "data/analysis/prevalence/epidemiology_plot.png",
+    }
+
+    # RUN
+    # ─────────────────────────────────────────────
+    df = load_and_prepare_data(rev, stage="population")
+    prev_df = compute_annual_prevalence(df, CONFIG)
+    inc_df = compute_annual_incidence(df, CONFIG)
+
+    print("── Annual Prevalence ──────────────────────────")
+    print(prev_df)
+
+    print("\n── Annual Incidence ────────────────────────────")
+    print(inc_df)
+
+    if CONFIG["out_prevalence_csv"]:
+        prev_df.write_csv(CONFIG["out_prevalence_csv"])
+    if CONFIG["out_incidence_csv"]:
+        inc_df.write_csv(CONFIG["out_incidence_csv"])
+
+    plot_results(prev_df, inc_df, CONFIG, condition_label="HCC")
+
+
+# %%
+# Check the dx by code vs by APRI
+from tableone import TableOne
+
+df_2 = df.with_columns(
+    pl.col("APRI_score")
+    .cut(breaks=[1.5], labels=["non-cirrhotic", "cirrhotic"])
+    .alias("dx_by_APRI")
+)
+
+# Select relevant columns and its type
+columns = [
+    "outcome",
+    "dx_by_APRI",
+    "APRI_score",
+]
+categorical = [
+    # "outcome",
+    "dx_by_APRI",
+]
+continuous = ["APRI_score"]
+
+table1 = TableOne(
+    df_2.to_pandas(),
+    columns=columns,
+    categorical=categorical,
+    continuous=continuous,
+    dip_test=True,
+    normal_test=True,
+    tukey_test=True,
+    # sort=True,
+    # show_histograms=True,
+    pval=True,
+    groupby="outcome",
+    # order = {"Albumin group":albumin_labels}
+)
+table1
