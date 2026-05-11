@@ -280,7 +280,7 @@ def plot_results(
     prev_df: pl.DataFrame,
     inc_df: pl.DataFrame,
     cfg: dict,
-    condition_label: str,
+    suptitle_txt: str,
 ) -> None:
     years_p = prev_df["year"].to_list()
     prev = prev_df["prevalence_pct"].to_list()
@@ -288,7 +288,7 @@ def plot_results(
     inc = inc_df["incidence_per_1000"].to_list()
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
-    fig.suptitle(f"Epidemiology of {condition_label}", fontsize=14, fontweight="bold")
+    fig.suptitle(f"{suptitle_txt}", fontsize=14, fontweight="bold")
 
     # Prevalence
     ax1.bar(years_p, prev, color="#4C72B0", alpha=0.85, zorder=3)
@@ -340,16 +340,17 @@ def plot_results(
 if __name__ == "__main__":
     # CONFIG
     # ─────────────────────────────────────────────
-    rev = "uveal-snug"
+    # rev = "uveal-snug"
+    rev = "yolky-goos"  # Minimal run without any patient removal (only pregnant)
 
     CONFIG = {
         # Study window
         "study_start_year": 2019,
         "study_end_year": 2023,
         # Output CSV paths (set to None to skip saving)
-        "out_prevalence_csv": "data/analysis/prevalence/prevalence_results.csv",
-        "out_incidence_csv": "data/analysis/prevalence/incidence_results.csv",
-        "out_plot": "data/analysis/prevalence/epidemiology_plot.png",
+        "out_prevalence_csv": f"data/analysis/prevalence/prevalence_results_{rev}.csv",
+        "out_incidence_csv": f"data/analysis/prevalence/incidence_results_{rev}.csv",
+        "out_plot": f"data/analysis/prevalence/epidemiology_plot_{rev}.png",
     }
 
     # RUN
@@ -369,7 +370,11 @@ if __name__ == "__main__":
     if CONFIG["out_incidence_csv"]:
         inc_df.write_csv(CONFIG["out_incidence_csv"])
 
-    plot_results(prev_df, inc_df, CONFIG, condition_label="HCC")
+    if rev == "yolky-goos":
+        unique_patients = df["person_id"].unique().len()
+        suptitle_txt = f"All {unique_patients} patients, only pregnant patients removed"
+
+    plot_results(prev_df, inc_df, CONFIG, suptitle_txt)
 
 
 # %%
