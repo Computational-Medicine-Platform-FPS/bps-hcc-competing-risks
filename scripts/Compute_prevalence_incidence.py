@@ -398,7 +398,8 @@ if __name__ == "__main__":
     # CONFIG
     # ─────────────────────────────────────────────
     # rev = "uveal-snug"
-    rev = "yolky-goos"  # Minimal run without any patient removal (only pregnant)
+    # rev = "yolky-goos"  # Minimal run without any patient removal (only pregnant)
+    rev = "taunt-seep"  # Minimal run without pregnant or no-date cirrhotic
 
     CONFIG = {
         # Study window
@@ -430,6 +431,9 @@ if __name__ == "__main__":
     if rev == "yolky-goos":
         unique_patients = df["person_id"].unique().len()
         helper_txt = f"{unique_patients} patients:\n- Pregnant patients removed"
+    elif rev == "taunt-seep":
+        unique_patients = df["person_id"].unique().len()
+        helper_txt = f"{unique_patients} patients:\n- Pregnant patients removed\n- Non cirrhosis date removed"
 
     plot_results(prev_df, inc_df, CONFIG, helper_txt)
 
