@@ -280,21 +280,30 @@ def plot_results(
     prev_df: pl.DataFrame,
     inc_df: pl.DataFrame,
     cfg: dict,
-    suptitle_txt: str,
+    helper_txt: str = None,
 ) -> None:
-    years_p = prev_df["year"].to_list()
-    prev = prev_df["prevalence_pct"].to_list()
-    years_i = inc_df["year"].to_list()
-    inc = inc_df["incidence_per_1000"].to_list()
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
-    fig.suptitle(f"{suptitle_txt}", fontsize=14, fontweight="bold")
+    # Unpack
+    years_p = prev_df["year"].to_numpy()
+    prev = prev_df["prevalence_pct"].to_numpy()
+    prev_cases = prev_df["cases"].to_numpy()
+    prev_pop = prev_df["population"].to_numpy()
+    years_i = inc_df["year"].to_numpy()
+    inc = inc_df["incidence_per_1000"].to_numpy()
+    inc_cases = inc_df["new_cases"].to_numpy()
+    inc_pop = inc_df["at_risk_population"].to_numpy()
+
+    # Prepare plot
+    fig, axes = plt.subplots(2, 2, figsize=(13, 8))
+    ax1 = axes[0, 0]
+    ax1_counts = axes[1, 0]
+    ax2 = axes[0, 1]
+    ax2_counts = axes[1, 1]
 
     # Prevalence
     ax1.bar(years_p, prev, color="#4C72B0", alpha=0.85, zorder=3)
     ax1.plot(years_p, prev, "o-", color="#1a3a6e", lw=1.8, ms=5, zorder=4)
     ax1.set_title("Period Prevalence")
-    ax1.set_xlabel("Year")
     ax1.set_ylabel("Prevalence (%)")
     ax1.yaxis.set_major_formatter(mticker.FormatStrFormatter("%.1f%%"))
     ax1.set_xticks(years_p)
@@ -309,12 +318,30 @@ def plot_results(
                 ha="center",
                 fontsize=8,
             )
+    # Prevalence counts
+    ax1_counts.bar(
+        years_p - 0.1,
+        prev_cases,
+        width=0.2,
+        color="#325707",
+        align="center",
+        label="Cases",
+    )
+    ax1_counts.bar(
+        years_p + 0.1,
+        prev_pop,
+        width=0.2,
+        color="#a17b2a",
+        align="center",
+        label="Population",
+    )
+    ax1_counts.set_xlabel("Year")
+    ax1_counts.legend()
 
     # Incidence
     ax2.bar(years_i, inc, color="#55A868", alpha=0.85, zorder=3)
-    ax2.plot(years_i, inc, "o-", color="#1e5c30", lw=1.8, ms=5, zorder=4)
+    ax2.plot(years_i, inc, "o-", color="#1e5c33", lw=1.8, ms=5, zorder=4)
     ax2.set_title("Annual Incidence")
-    ax2.set_xlabel("Year")
     ax2.set_ylabel("Incidence (per 1,000 at-risk)")
     ax2.set_xticks(years_i)
     ax2.grid(axis="y", linestyle="--", alpha=0.5, zorder=0)
@@ -328,6 +355,36 @@ def plot_results(
                 ha="center",
                 fontsize=8,
             )
+    # Incidence counts
+    ax2_counts.bar(
+        years_i - 0.1,
+        inc_cases,
+        width=0.2,
+        color="#325707",
+        align="center",
+        label="New cases",
+    )
+    ax2_counts.bar(
+        years_i + 0.1,
+        inc_pop,
+        width=0.2,
+        color="#a17b2a",
+        align="center",
+        label="At risk",
+    )
+    ax2_counts.set_ylabel("Counts")
+    ax2_counts.set_xlabel("Year")
+    ax2_counts.legend()
+
+    if helper_txt:
+        ax2.text(
+            1.05,
+            0.9,
+            f"{helper_txt}",
+            fontsize=14,
+            horizontalalignment="left",
+            transform=ax2.transAxes,
+        )
 
     plt.tight_layout()
     if cfg["out_plot"]:
@@ -365,16 +422,16 @@ if __name__ == "__main__":
     print("\n── Annual Incidence ────────────────────────────")
     print(inc_df)
 
-    if CONFIG["out_prevalence_csv"]:
-        prev_df.write_csv(CONFIG["out_prevalence_csv"])
-    if CONFIG["out_incidence_csv"]:
-        inc_df.write_csv(CONFIG["out_incidence_csv"])
+    # if CONFIG["out_prevalence_csv"]:
+    #     prev_df.write_csv(CONFIG["out_prevalence_csv"])
+    # if CONFIG["out_incidence_csv"]:
+    #     inc_df.write_csv(CONFIG["out_incidence_csv"])
 
     if rev == "yolky-goos":
         unique_patients = df["person_id"].unique().len()
-        suptitle_txt = f"All {unique_patients} patients, only pregnant patients removed"
+        helper_txt = f"{unique_patients} patients:\n- Pregnant patients removed"
 
-    plot_results(prev_df, inc_df, CONFIG, suptitle_txt)
+    plot_results(prev_df, inc_df, CONFIG, helper_txt)
 
 
 # %%
