@@ -383,12 +383,12 @@ def plot_results(
     if helper_txt:
         ax3 = axes[0, 2]
         ax3.text(
-            1.1,
-            0.7,
+            -0.1,
+            0.8,
             f"{helper_txt}",
             fontsize=14,
             horizontalalignment="left",
-            transform=ax2.transAxes,
+            transform=ax3.transAxes,
         )
 
         ax3.axis("off")  # Hides ticks, labels, spines, and grid
@@ -411,7 +411,10 @@ if __name__ == "__main__":
         "staid-daze",  # as rummy-friz, but without less than 6 month monitoring
         "every-tosh",  # as rummy-friz, but without less than 3 month monitoring
         "hilly-envy",  # as as rummy-friz, but without cancer previos to hcc
-        "named-debs",  # as staid-daze, but without cancer previos to hcc
+        "named-debs",  # as staid-daze, but without cancer previous to hcc
+        "unlet-gude",  # as as hilly-envy, but without transplant previous to hcc
+        "biped-crag",  # as as unlet-gude, but without less than 6 month monitoring
+        "pappy-pech",  # as as unlet-gude, but without less than 3 month monitoring
     ]
 
     # RUN
@@ -482,6 +485,32 @@ if __name__ == "__main__":
                 + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
                 + "\n- Patients with cancer previous to index_date removed"
                 + "\n- Patients monitored less than 180 days removed"
+            )
+        elif rev == "unlet-gude":
+            unique_patients = df["person_id"].unique().len()
+            helper_txt = (
+                f"{unique_patients} patients:"
+                + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
+                + "\n- Patients with cancer previous to index_date removed"
+                + "\n- Patients with transplant previous to index_date removed"
+            )
+        elif rev == "biped-crag":
+            unique_patients = df["person_id"].unique().len()
+            helper_txt = (
+                f"{unique_patients} patients:"
+                + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
+                + "\n- Patients with cancer previous to index_date removed"
+                + "\n- Patients with transplant previous to index_date removed"
+                + "\n- Patients monitored less than 180 days removed"
+            )
+        elif rev == "pappy-pech":
+            unique_patients = df["person_id"].unique().len()
+            helper_txt = (
+                f"{unique_patients} patients:"
+                + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
+                + "\n- Patients with cancer previous to index_date removed"
+                + "\n- Patients with transplant previous to index_date removed"
+                + "\n- Patients monitored less than 90 days removed"
             )
 
         plot_results(prev_df, inc_df, CONFIG, helper_txt)
