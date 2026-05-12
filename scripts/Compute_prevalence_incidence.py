@@ -383,8 +383,8 @@ def plot_results(
     if helper_txt:
         ax3 = axes[0, 2]
         ax3.text(
-            1.05,
-            0.9,
+            1.1,
+            0.7,
             f"{helper_txt}",
             fontsize=14,
             horizontalalignment="left",
@@ -480,8 +480,8 @@ if __name__ == "__main__":
             helper_txt = (
                 f"{unique_patients} patients:"
                 + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
-                + "\n- Patients monitored less than 180 days removed"
                 + "\n- Patients with cancer previous to index_date removed"
+                + "\n- Patients monitored less than 180 days removed"
             )
 
         plot_results(prev_df, inc_df, CONFIG, helper_txt)
