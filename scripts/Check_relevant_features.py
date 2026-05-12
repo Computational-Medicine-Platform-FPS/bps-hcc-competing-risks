@@ -380,7 +380,8 @@ def plot_feature_function(x_score, y_score, feature_name, bins="fd"):
     # ax2.set_title(f"Distribution")
     ax2.grid(True)
 
-    bbox = dict(boxstyle="round", fc="0.9")
+    ymin, ymax = nice_limits(min(y_score), max(y_score))
+    ax1.set_ylim(ymin, ymax)
 
     plt.tight_layout()
 
@@ -415,9 +416,17 @@ def adapt_to_feature(fig):
 
     # Add the rev to the suptitle
     supt = fig._suptitle.get_text()
-    fig.suptitle(f"{supt} {rev_dict[rev]}")
+    fig.suptitle(f"{supt}\n{rev_dict[rev]}")
 
     return fig
+
+
+import math
+
+
+def nice_limits(vmin, vmax):
+    mag = 10 ** math.floor(math.log10(vmax - vmin))
+    return math.floor(vmin / mag) * mag, math.ceil(vmax / mag) * mag
 
 
 # =====================================================================
@@ -434,28 +443,24 @@ rev_dict = {
 }
 
 # %%
-# -- Load Data --
-rev = "uveal-snug"
-
-rev_data = load_rev_data(rev)
+# -- Use All Cross Validation data ------------------------------------
+# Load Data
+rev = "brood-lure"
 
 # We need the concept table
 with dvc.api.open("data/raw/CONCEPT.parquet", rev=rev, mode="rb") as f:
     concept = pl.read_parquet(f)
 
-# Load the model fit to all data
-with dvc.api.open("data/train/best_model.pkl", rev=rev, mode="rb") as f:
-    best_model = joblib.load(f)
+# Use All Cross Validation data
+rev_data = load_rev_data(rev)
+
 
 # %%
 # -- Get the data and model split --
 # Define split number
 idx_split = 0
 # data_dict = get_split_data(rev_data, idx_split)
-try:
-    model_split = rev_data["cv_results"]["estimator"][idx_split]
-except NameError:
-    model_split = best_model
+model_split = rev_data["cv_results"]["estimator"][idx_split]
 
 
 # %%
@@ -516,6 +521,88 @@ plt.show()
 # )
 
 # %%
+# -- Plot all splits and best model --
+
+# -- All splits --
+xp, yp = [], []
+for i_split in np.arange(len(rev_data["cv_results"]["estimator"])):
+
+    # Get the model
+    model_split = rev_data["cv_results"]["estimator"][i_split]
+
+    # Retrieve data
+    # Use the EBM (last step) to access the global explanation if needed
+    global_explanation = model_split[-1].explain_global()
+    X_feature_transformed = global_explanation.data(key=feature_idx)["names"][:-1]
+    y_feature = global_explanation.data(key=feature_idx)["scores"]
+
+    X_feature = inverse_transform_single_feature(
+        X_feature_transformed, scaler, feature_idx_scaler
+    )
+
+    xp.append(X_feature)
+    yp.append(y_feature)
+
+# Build common grid from the union of all x points
+common_x = np.unique(np.concatenate(xp))
+
+# Interpolate each iteration onto the common grid
+ys_interp = np.array([np.interp(common_x, x_i, y_i) for x_i, y_i in zip(xp, yp)])
+
+# Aggregate
+mean_y = ys_interp.mean(axis=0)
+std_y = ys_interp.std(axis=0)
+
+# -- Fit all data --
+# Load the model fit to all data
+with dvc.api.open("data/train/best_model.pkl", rev=rev, mode="rb") as f:
+    best_model = joblib.load(f)
+
+# Get the specific
+model_split = best_model
+
+# Retrieve data
+# Use the EBM (last step) to access the global explanation if needed
+global_explanation = model_split[-1].explain_global()
+X_feature_transformed = global_explanation.data(key=feature_idx)["names"][:-1]
+y_feature = global_explanation.data(key=feature_idx)["scores"]
+
+X_feature = inverse_transform_single_feature(
+    X_feature_transformed, scaler, feature_idx_scaler
+)
+
+# %%
+# Plot
+sns.set_style("whitegrid")
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 6))
+fig.suptitle(f"{feature_name}\n{rev_dict[rev]} All splits vs Fit all")
+
+# Plot all splits
+ax1.plot(common_x, mean_y, ls=":", alpha=0.8, label="All splits mean")
+ax1.fill_between(
+    common_x, mean_y - std_y, mean_y + std_y, alpha=0.3, label="All splits ±1 std"
+)
+
+# plot fit_all
+ax1.plot(X_feature, y_feature, ls="-", color="k", alpha=0.5, label="Fit to all data")
+
+# Make it nicer
+ax1.set_ylabel("Score")
+ax1.set_title(f"Score Function")
+ax1.grid(True)
+
+# ymin, ymax = nice_limits(min(mean_y - std_y), max(mean_y + std_y))
+# ax1.set_ylim(ymin, ymax)
+
+ax1.legend()
+
+# Plot histogram
+ax2.hist(np.concatenate(xp), bins="doane", density=True)
+ax2.set_ylabel("Counts")
+ax2.grid(True)
+
+
+# %%
 # To test if our graph is the same as the one they draw
 if False:
     from interpret import set_visualize_provider, show
@@ -525,3 +612,5 @@ if False:
 
     global_explanation = model_split[-1].explain_global()
     show(global_explanation)
+
+# %%
