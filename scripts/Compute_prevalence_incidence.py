@@ -104,8 +104,9 @@ def load_and_prepare_data(rev, stage):
     apri_score = (
         calculate_apri_score(measurement)
         .select("person_id", "measurement_date", "APRI_score")
+        .filter(pl.col("APRI_score").is_not_null())
         .group_by("person_id")
-        .agg(pl.all().sort_by("APRI_score").max())
+        .agg(pl.all().sort_by("measurement_date").first())
         .drop_nulls()
         .rename({"measurement_date": "APRI_date"})
     )
@@ -524,20 +525,23 @@ rev = "yolky-goos"
 df = load_and_prepare_data(rev, stage="population")
 
 df_2 = df.with_columns(
-    pl.col("APRI_score")
-    .cut(breaks=[1.5], labels=["non-cirrhotic", "cirrhotic"])
-    .alias("dx_by_APRI")
+    pl.when(pl.col("APRI_score") >= 1.5)
+    .then(pl.lit("Yes"))
+    .when(pl.col("APRI_score") < 1.5)
+    .then(pl.lit("No"))
+    .otherwise(pl.lit("Missing"))
+    .alias("APRI >= 1.5")
 )
 
 # Select relevant columns and its type
 columns = [
     "outcome",
-    "dx_by_APRI",
     "APRI_score",
+    "APRI >= 1.5",
 ]
 categorical = [
     # "outcome",
-    "dx_by_APRI",
+    "APRI >= 1.5",
 ]
 continuous = ["APRI_score"]
 
