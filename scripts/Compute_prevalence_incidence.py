@@ -397,12 +397,13 @@ def plot_results(
 if __name__ == "__main__":
     # CONFIG
     # ─────────────────────────────────────────────
-    # rev = "uveal-snug"
     # rev = "yolky-goos"  # Minimal run without any patient removal (only pregnant)
     # rev = "taunt-seep"  # Minimal run without pregnant or no-date cirrhotic
     # rev = "rummy-friz"  # without pregnant,no-date cirrhotic, hcc-without_cirrosis
     # rev = "staid-daze"  # as rummy-friz, but without less than 6 month monitoring
-    rev = "every-tosh"  # as rummy-friz, but without less than 3 month monitoring
+    # rev = "every-tosh"  # as rummy-friz, but without less than 3 month monitoring
+
+    revs = ["yolky-goos", "taunt-seep", "rummy-friz", "staid-daze", "every-tosh"]
 
     CONFIG = {
         # Study window
@@ -415,47 +416,48 @@ if __name__ == "__main__":
     }
 
     # RUN
-    # ─────────────────────────────────────────────
-    df = load_and_prepare_data(rev, stage="population")
-    prev_df = compute_annual_prevalence(df, CONFIG)
-    inc_df = compute_annual_incidence(df, CONFIG)
+    for rev in revs:
+        # ─────────────────────────────────────────────
+        df = load_and_prepare_data(rev, stage="population")
+        prev_df = compute_annual_prevalence(df, CONFIG)
+        inc_df = compute_annual_incidence(df, CONFIG)
 
-    print("── Annual Prevalence ──────────────────────────")
-    print(prev_df)
+        # print("── Annual Prevalence ──────────────────────────")
+        # print(prev_df)
 
-    print("\n── Annual Incidence ────────────────────────────")
-    print(inc_df)
+        # print("\n── Annual Incidence ────────────────────────────")
+        # print(inc_df)
 
-    # if CONFIG["out_prevalence_csv"]:
-    #     prev_df.write_csv(CONFIG["out_prevalence_csv"])
-    # if CONFIG["out_incidence_csv"]:
-    #     inc_df.write_csv(CONFIG["out_incidence_csv"])
+        # if CONFIG["out_prevalence_csv"]:
+        #     prev_df.write_csv(CONFIG["out_prevalence_csv"])
+        # if CONFIG["out_incidence_csv"]:
+        #     inc_df.write_csv(CONFIG["out_incidence_csv"])
 
-    if rev == "yolky-goos":
-        unique_patients = df["person_id"].unique().len()
-        helper_txt = f"{unique_patients} patients:\n- Pregnant patients removed"
-    elif rev == "taunt-seep":
-        unique_patients = df["person_id"].unique().len()
-        helper_txt = f"{unique_patients} patients:\n- Pregnant patients removed\n- Non cirrhosis date removed"
-    elif rev == "rummy-friz":
-        unique_patients = df["person_id"].unique().len()
-        helper_txt = f"{unique_patients} patients:\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
-    elif rev == "staid-daze":
-        unique_patients = df["person_id"].unique().len()
-        helper_txt = (
-            f"{unique_patients} patients:"
-            + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
-            + "\n- Patients monitored less than 180 days removed"
-        )
-    elif rev == "every-tosh":
-        unique_patients = df["person_id"].unique().len()
-        helper_txt = (
-            f"{unique_patients} patients:"
-            + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
-            + "\n- Patients monitored less than 90 days removed"
-        )
+        if rev == "yolky-goos":
+            unique_patients = df["person_id"].unique().len()
+            helper_txt = f"{unique_patients} patients:\n- Pregnant patients removed"
+        elif rev == "taunt-seep":
+            unique_patients = df["person_id"].unique().len()
+            helper_txt = f"{unique_patients} patients:\n- Pregnant patients removed\n- Non cirrhosis date removed"
+        elif rev == "rummy-friz":
+            unique_patients = df["person_id"].unique().len()
+            helper_txt = f"{unique_patients} patients:\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
+        elif rev == "staid-daze":
+            unique_patients = df["person_id"].unique().len()
+            helper_txt = (
+                f"{unique_patients} patients:"
+                + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
+                + "\n- Patients monitored less than 180 days removed"
+            )
+        elif rev == "every-tosh":
+            unique_patients = df["person_id"].unique().len()
+            helper_txt = (
+                f"{unique_patients} patients:"
+                + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
+                + "\n- Patients monitored less than 90 days removed"
+            )
 
-    plot_results(prev_df, inc_df, CONFIG, helper_txt)
+        plot_results(prev_df, inc_df, CONFIG, helper_txt)
 
 
 # %%
