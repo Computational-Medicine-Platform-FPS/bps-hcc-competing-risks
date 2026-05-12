@@ -19,7 +19,7 @@ initial_clean_params:
   remove_without_alpha1: false
   remove_with_previous_cancer: false
   remove_with_previous_transplant: false
-  remove_less_6month_monitoring: true
+  patients_monitored_less_than: false
   remove_with_pregnancy: true
 
 # -- set_population params --
