@@ -410,6 +410,8 @@ if __name__ == "__main__":
         "rummy-friz",  # without pregnant,no-date cirrhotic, hcc-without_cirrosis
         "staid-daze",  # as rummy-friz, but without less than 6 month monitoring
         "every-tosh",  # as rummy-friz, but without less than 3 month monitoring
+        "hilly-envy",  # as as rummy-friz, but without cancer previos to hcc
+        "named-debs",  # as staid-daze, but without cancer previos to hcc
     ]
 
     # RUN
@@ -465,6 +467,21 @@ if __name__ == "__main__":
                 f"{unique_patients} patients:"
                 + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
                 + "\n- Patients monitored less than 90 days removed"
+            )
+        elif rev == "hilly-envy":
+            unique_patients = df["person_id"].unique().len()
+            helper_txt = (
+                f"{unique_patients} patients:"
+                + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
+                + "\n- Patients with cancer previous to index_date removed"
+            )
+        elif rev == "named-debs":
+            unique_patients = df["person_id"].unique().len()
+            helper_txt = (
+                f"{unique_patients} patients:"
+                + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
+                + "\n- Patients monitored less than 180 days removed"
+                + "\n- Patients with cancer previous to index_date removed"
             )
 
         plot_results(prev_df, inc_df, CONFIG, helper_txt)
