@@ -520,6 +520,9 @@ if __name__ == "__main__":
 # Check the dx by code vs by APRI
 from tableone import TableOne
 
+rev = "yolky-goos"
+df = load_and_prepare_data(rev, stage="population")
+
 df_2 = df.with_columns(
     pl.col("APRI_score")
     .cut(breaks=[1.5], labels=["non-cirrhotic", "cirrhotic"])
