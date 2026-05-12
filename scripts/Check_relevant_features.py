@@ -387,6 +387,39 @@ def plot_feature_function(x_score, y_score, feature_name, bins="fd"):
     return fig
 
 
+def adapt_to_feature(fig):
+
+    if "alpha" in start_str.lower():
+        max = 100
+        step = 5
+        fig.get_axes()[0].set_xticks(np.arange(0, max, step))
+        fig.get_axes()[1].set_xticks(np.arange(0, max, step))
+    elif "platelets" in start_str.lower():
+        max = 650
+        step = 40
+        fig.get_axes()[0].set_xticks(np.arange(0, max, step))
+        fig.get_axes()[1].set_xticks(np.arange(0, max, step))
+    elif "age" in start_str.lower():
+        max = 3650 * 10
+        step = 3650
+        fig.get_axes()[0].set_xticks(np.arange(0, max, step))
+        fig.get_axes()[0].set_xticklabels(
+            np.arange(0, max / step * 10, step / step * 10)
+        )
+        fig.get_axes()[1].set_xticks(np.arange(0, max, step))
+        fig.get_axes()[1].set_xticklabels(
+            np.arange(0, max / step * 10, step / step * 10)
+        )
+
+        fig.suptitle("Age at index (years)")
+
+    # Add the rev to the suptitle
+    supt = fig._suptitle.get_text()
+    fig.suptitle(f"{supt} {rev_dict[rev]}")
+
+    return fig
+
+
 # =====================================================================
 # -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
 # =====================================================================
@@ -402,7 +435,7 @@ rev_dict = {
 
 # %%
 # -- Load Data --
-rev = "brood-lure"
+rev = "uveal-snug"
 
 rev_data = load_rev_data(rev)
 
@@ -410,12 +443,19 @@ rev_data = load_rev_data(rev)
 with dvc.api.open("data/raw/CONCEPT.parquet", rev=rev, mode="rb") as f:
     concept = pl.read_parquet(f)
 
+# Load the model fit to all data
+with dvc.api.open("data/train/best_model.pkl", rev=rev, mode="rb") as f:
+    best_model = joblib.load(f)
+
 # %%
 # -- Get the data and model split --
 # Define split number
 idx_split = 0
-data_dict = get_split_data(rev_data, idx_split)
-model_split = rev_data["cv_results"]["estimator"][idx_split]
+# data_dict = get_split_data(rev_data, idx_split)
+try:
+    model_split = rev_data["cv_results"]["estimator"][idx_split]
+except NameError:
+    model_split = best_model
 
 
 # %%
@@ -464,29 +504,7 @@ else:
 
 fig = plot_feature_function(X_feature, y_feature, feature_name, bins)
 
-if "alpha" in start_str.lower():
-    max = 100
-    step = 5
-    fig.get_axes()[0].set_xticks(np.arange(0, max, step))
-    fig.get_axes()[1].set_xticks(np.arange(0, max, step))
-elif "platelets" in start_str.lower():
-    max = 650
-    step = 40
-    fig.get_axes()[0].set_xticks(np.arange(0, max, step))
-    fig.get_axes()[1].set_xticks(np.arange(0, max, step))
-elif "age" in start_str.lower():
-    max = 3650 * 10
-    step = 3650
-    fig.get_axes()[0].set_xticks(np.arange(0, max, step))
-    fig.get_axes()[0].set_xticklabels(np.arange(0, max / step * 10, step / step * 10))
-    fig.get_axes()[1].set_xticks(np.arange(0, max, step))
-    fig.get_axes()[1].set_xticklabels(np.arange(0, max / step * 10, step / step * 10))
-
-    fig.suptitle("Age at index (years)")
-
-# Add the rev to the suptitle
-supt = fig._suptitle.get_text()
-fig.suptitle(f"{supt} {rev_dict[rev]}")
+fig = adapt_to_feature(fig)
 
 
 plt.tight_layout()
