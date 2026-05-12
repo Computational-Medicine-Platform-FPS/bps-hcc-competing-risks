@@ -280,7 +280,7 @@ def plot_results(
     prev_df: pl.DataFrame,
     inc_df: pl.DataFrame,
     cfg: dict,
-    helper_txt: str = None,
+    helper_txt: str | None = None,
 ) -> None:
 
     # Unpack
@@ -294,7 +294,11 @@ def plot_results(
     inc_pop = inc_df["at_risk_population"].to_numpy()
 
     # Prepare plot
-    fig, axes = plt.subplots(2, 2, figsize=(13, 8))
+    if helper_txt:
+        fig, axes = plt.subplots(2, 3, figsize=(16, 8))
+    else:
+        fig, axes = plt.subplots(2, 2, figsize=(12, 8))
+
     ax1 = axes[0, 0]
     ax1_counts = axes[1, 0]
     ax2 = axes[0, 1]
@@ -316,7 +320,7 @@ def plot_results(
                 textcoords="offset points",
                 xytext=(0, 6),
                 ha="center",
-                fontsize=8,
+                fontsize=9,
             )
     # Prevalence counts
     ax1_counts.bar(
@@ -353,7 +357,7 @@ def plot_results(
                 textcoords="offset points",
                 xytext=(0, 6),
                 ha="center",
-                fontsize=8,
+                fontsize=9,
             )
     # Incidence counts
     ax2_counts.bar(
@@ -377,7 +381,8 @@ def plot_results(
     ax2_counts.legend()
 
     if helper_txt:
-        ax2.text(
+        ax3 = axes[0, 2]
+        ax3.text(
             1.05,
             0.9,
             f"{helper_txt}",
@@ -385,6 +390,9 @@ def plot_results(
             horizontalalignment="left",
             transform=ax2.transAxes,
         )
+
+        ax3.axis("off")  # Hides ticks, labels, spines, and grid
+        axes[1, 2].axis("off")
 
     plt.tight_layout()
     if cfg["out_plot"]:
@@ -395,28 +403,30 @@ def plot_results(
 
 # %%
 if __name__ == "__main__":
-    # CONFIG
-    # ─────────────────────────────────────────────
-    # rev = "yolky-goos"  # Minimal run without any patient removal (only pregnant)
-    # rev = "taunt-seep"  # Minimal run without pregnant or no-date cirrhotic
-    # rev = "rummy-friz"  # without pregnant,no-date cirrhotic, hcc-without_cirrosis
-    # rev = "staid-daze"  # as rummy-friz, but without less than 6 month monitoring
-    # rev = "every-tosh"  # as rummy-friz, but without less than 3 month monitoring
 
-    revs = ["yolky-goos", "taunt-seep", "rummy-friz", "staid-daze", "every-tosh"]
-
-    CONFIG = {
-        # Study window
-        "study_start_year": 2019,
-        "study_end_year": 2023,
-        # Output CSV paths (set to None to skip saving)
-        "out_prevalence_csv": f"data/analysis/prevalence/prevalence_results_{rev}.csv",
-        "out_incidence_csv": f"data/analysis/prevalence/incidence_results_{rev}.csv",
-        "out_plot": f"data/analysis/prevalence/epidemiology_plot_{rev}.png",
-    }
+    revs = [
+        "yolky-goos",  # Minimal run without any patient removal (only pregnant)
+        "taunt-seep",  # Minimal run without pregnant or no-date cirrhotic
+        "rummy-friz",  # without pregnant,no-date cirrhotic, hcc-without_cirrosis
+        "staid-daze",  # as rummy-friz, but without less than 6 month monitoring
+        "every-tosh",  # as rummy-friz, but without less than 3 month monitoring
+    ]
 
     # RUN
     for rev in revs:
+        # CONFIG
+        # ─────────────────────────────────────────────
+        CONFIG = {
+            # Study window
+            "study_start_year": 2019,
+            "study_end_year": 2023,
+            # Output CSV paths (set to None to skip saving)
+            "out_prevalence_csv": f"data/analysis/prevalence/prevalence_results_{rev}.csv",
+            "out_incidence_csv": f"data/analysis/prevalence/incidence_results_{rev}.csv",
+            "out_plot": f"data/analysis/prevalence/epidemiology_plot_{rev}.png",
+        }
+
+        # MAIN
         # ─────────────────────────────────────────────
         df = load_and_prepare_data(rev, stage="population")
         prev_df = compute_annual_prevalence(df, CONFIG)
