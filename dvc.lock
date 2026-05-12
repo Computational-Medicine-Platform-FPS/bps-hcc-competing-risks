@@ -62,7 +62,7 @@ stages:
         general_params.repo_data_folder: ./data/
         initial_clean_params:
           remove_without_cirrhosis: true
-          remove_hcc_without_cirrhosis: false
+          remove_hcc_without_cirrhosis: true
           remove_without_alpha1: false
           remove_with_previous_cancer: false
           remove_with_previous_transplant: false
@@ -71,16 +71,16 @@ stages:
     outs:
     - path: ./data//clean/
       hash: md5
-      md5: 83438113af472efb862ca7725048f473.dir
-      size: 1011916350
+      md5: 600ba67701b829ca78070f3adada8c1e.dir
+      size: 1011916831
       nfiles: 15
   set_population:
     cmd: pixi run python src/set_population.py
     deps:
     - path: ./data//clean/
       hash: md5
-      md5: 83438113af472efb862ca7725048f473.dir
-      size: 1011916350
+      md5: 600ba67701b829ca78070f3adada8c1e.dir
+      size: 1011916831
       nfiles: 15
     - path: src/cohort_generation/
       hash: md5
@@ -111,7 +111,7 @@ stages:
     outs:
     - path: ./data//population/
       hash: md5
-      md5: 4737287d14624d9a8f8a53c9ddc7040f.dir
+      md5: c88357d7965fdb99ea6abfd21f88b30c.dir
       size: 880203827
       nfiles: 16
   clean_population:
@@ -119,7 +119,7 @@ stages:
     deps:
     - path: ./data//population/
       hash: md5
-      md5: 4737287d14624d9a8f8a53c9ddc7040f.dir
+      md5: c88357d7965fdb99ea6abfd21f88b30c.dir
       size: 880203827
       nfiles: 16
     - path: src/clean_population.py
@@ -131,7 +131,7 @@ stages:
         general_params.repo_data_folder: ./data/
         initial_clean_params:
           remove_without_cirrhosis: true
-          remove_hcc_without_cirrhosis: false
+          remove_hcc_without_cirrhosis: true
           remove_without_alpha1: false
           remove_with_previous_cancer: false
           remove_with_previous_transplant: false
@@ -140,16 +140,16 @@ stages:
     outs:
     - path: ./data//population_clean/
       hash: md5
-      md5: 3d1bab39dfc8f4f8bd47286d4900af51.dir
-      size: 880203904
+      md5: 8b887084afe9f31c39d480560ef4a3d1.dir
+      size: 880203903
       nfiles: 16
   set_history:
     cmd: pixi run python src/set_history.py
     deps:
     - path: ./data//population_clean/
       hash: md5
-      md5: 3d1bab39dfc8f4f8bd47286d4900af51.dir
-      size: 880203904
+      md5: 8b887084afe9f31c39d480560ef4a3d1.dir
+      size: 880203903
       nfiles: 16
     - path: src/set_history.py
       hash: md5
@@ -166,7 +166,7 @@ stages:
     outs:
     - path: ./data//history/
       hash: md5
-      md5: afca090871f5763da6d461d96dc742d2.dir
+      md5: e1cb12e43ccece12d51f4f5f9d7fd937.dir
       size: 652556313
       nfiles: 16
   featurize:
@@ -174,7 +174,7 @@ stages:
     deps:
     - path: ./data//history/
       hash: md5
-      md5: afca090871f5763da6d461d96dc742d2.dir
+      md5: e1cb12e43ccece12d51f4f5f9d7fd937.dir
       size: 652556313
       nfiles: 16
     - path: src/featurization/
@@ -212,7 +212,7 @@ stages:
       nfiles: 3
     - path: ./data//history/
       hash: md5
-      md5: afca090871f5763da6d461d96dc742d2.dir
+      md5: e1cb12e43ccece12d51f4f5f9d7fd937.dir
       size: 652556313
       nfiles: 16
     - path: src/models/
@@ -305,8 +305,8 @@ stages:
     deps:
     - path: ./data//population_clean/
       hash: md5
-      md5: 3d1bab39dfc8f4f8bd47286d4900af51.dir
-      size: 880203904
+      md5: 8b887084afe9f31c39d480560ef4a3d1.dir
+      size: 880203903
       nfiles: 16
     - path: src/gen_scores_data.py
       hash: md5
@@ -345,16 +345,16 @@ stages:
     outs:
     - path: ./data//scores_raw/
       hash: md5
-      md5: faf0be05ee35d14cb7f082b1de303395.dir
-      size: 8514755
+      md5: 3fcd9170cf8a149bad6263815d166b5c.dir
+      size: 8515817
       nfiles: 3
   gen_restricted_scores:
     cmd: pixi run python src/gen_restricted_scores.py
     deps:
     - path: ./data//scores_raw/
       hash: md5
-      md5: faf0be05ee35d14cb7f082b1de303395.dir
-      size: 8514755
+      md5: 3fcd9170cf8a149bad6263815d166b5c.dir
+      size: 8515817
       nfiles: 3
     - path: src/gen_restricted_scores.py
       hash: md5
