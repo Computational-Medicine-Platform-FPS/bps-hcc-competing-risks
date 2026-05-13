@@ -72,7 +72,6 @@ def get_split_data(rev_data, idx_split):
     }
 
 
-# Create a small function to map all cases
 def replace_all_features(text, names_dict):
     result = text
     for old, new in names_dict.items():
@@ -442,11 +441,16 @@ rev_dict = {
     "uveal-snug": [365, 1095],
 }
 
-# %%
-# -- Use All Cross Validation data ------------------------------------
-# Load Data
-rev = "brood-lure"
 
+# %%
+# -- Single split ------------------------------------
+# Rev and feature starter string
+rev = "brood-lure"
+start_str = "median albumin"
+# Define split number
+idx_split = 0
+
+# -- Load Data --
 # We need the concept table
 with dvc.api.open("data/raw/CONCEPT.parquet", rev=rev, mode="rb") as f:
     concept = pl.read_parquet(f)
@@ -455,24 +459,16 @@ with dvc.api.open("data/raw/CONCEPT.parquet", rev=rev, mode="rb") as f:
 rev_data = load_rev_data(rev)
 
 
-# %%
-# -- Get the data and model split --
-# Define split number
-idx_split = 0
 # data_dict = get_split_data(rev_data, idx_split)
 model_split = rev_data["cv_results"]["estimator"][idx_split]
 
 
-# %%
 # -- Get the features scores --
 feature_scores = get_feature_scores(model_split)
 feature_scores_clean = clean_feature_names(feature_scores, concept)
 
 
-# %%
 # -- Retrieve feature data --
-start_str = "median albumin"
-
 # Retrieve indexes
 if "age" in start_str.lower():
     feature_row = feature_scores_clean.filter(
@@ -485,7 +481,7 @@ feature_idx, feature_idx_scaler, scaler = resolve_feature_indices(
 )
 feature_name = feature_row["feature"].item()
 
-# Retrieve data
+# -- Retrieve data --
 # Use the EBM (last step) to access the global explanation if needed
 global_explanation = model_split[-1].explain_global()
 X_feature_transformed = global_explanation.data(key=feature_idx)["names"][:-1]
@@ -495,7 +491,6 @@ X_feature = inverse_transform_single_feature(
     X_feature_transformed, scaler, feature_idx_scaler
 )
 
-# %%
 # -- Plot --
 sns.set_style("whitegrid")
 
@@ -522,8 +517,23 @@ plt.show()
 
 # %%
 # -- Plot all splits and best model --
+# Rev and feature starter string
+rev = "brood-lure"
+start_str = "median albumin"
 
-# -- All splits --
+# -- Load Data --
+# We need the concept table
+with dvc.api.open("data/raw/CONCEPT.parquet", rev=rev, mode="rb") as f:
+    concept = pl.read_parquet(f)
+
+# All Cross Validation data
+rev_data = load_rev_data(rev)
+
+# Load the model fit to all data
+with dvc.api.open("data/train/best_model.pkl", rev=rev, mode="rb") as f:
+    best_model = joblib.load(f)
+
+# -- All splits computation --
 xp, yp = [], []
 for i_split in np.arange(len(rev_data["cv_results"]["estimator"])):
 
@@ -554,16 +564,10 @@ mean_y = ys_interp.mean(axis=0)
 std_y = ys_interp.std(axis=0)
 
 # -- Fit all data --
-# Load the model fit to all data
-with dvc.api.open("data/train/best_model.pkl", rev=rev, mode="rb") as f:
-    best_model = joblib.load(f)
-
-# Get the specific
-model_split = best_model
 
 # Retrieve data
 # Use the EBM (last step) to access the global explanation if needed
-global_explanation = model_split[-1].explain_global()
+global_explanation = best_model[-1].explain_global()
 X_feature_transformed = global_explanation.data(key=feature_idx)["names"][:-1]
 y_feature = global_explanation.data(key=feature_idx)["scores"]
 
@@ -571,7 +575,6 @@ X_feature = inverse_transform_single_feature(
     X_feature_transformed, scaler, feature_idx_scaler
 )
 
-# %%
 # Plot
 sns.set_style("whitegrid")
 fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 6))
