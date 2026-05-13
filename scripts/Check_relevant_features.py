@@ -647,15 +647,18 @@ for rev in rev_dict:
     )
     feature_name = feature_row["feature"].item()
 
-    # -- Retrieve data --
-    # Use the EBM (last step) to access the global explanation if needed
-    global_explanation = best_model[-1].explain_global()
-    X_feature_transformed = global_explanation.data(key=feature_idx)["names"][:-1]
-    y_feature = global_explanation.data(key=feature_idx)["scores"]
+    # # -- Retrieve data --
+    # # Use the EBM (last step) to access the global explanation if needed
+    # global_explanation = best_model[-1].explain_global()
+    # X_feature_transformed = global_explanation.data(key=feature_idx)["names"][:-1]
+    # y_feature = global_explanation.data(key=feature_idx)["scores"]
 
-    X_feature = inverse_transform_single_feature(
-        X_feature_transformed, scaler, feature_idx_scaler
-    )
+    # X_feature = inverse_transform_single_feature(
+    #     X_feature_transformed, scaler, feature_idx_scaler
+    # )
+    # # -- Plot --
+    # # plot fit_all
+    # ax1.plot(X_feature, y_feature, ls="-", alpha=0.8, label=f"{rev_dict[rev]} Fit all")
 
     # -- All splits computation --
     # All Cross Validation data
@@ -690,8 +693,6 @@ for rev in rev_dict:
     std_y = ys_interp.std(axis=0)
 
     # -- Plot --
-    # plot fit_all
-    ax1.plot(X_feature, y_feature, ls="-", alpha=0.8, label=f"{rev_dict[rev]} Fit all")
     # Plot all splits
     ax1.plot(common_x, mean_y, ls=":", alpha=0.8, label=f"{rev_dict[rev]} All splits")
     ax1.fill_between(
@@ -709,10 +710,17 @@ ax1.set_title(f"Score Function")
 ax1.grid(True)
 
 # ymin, ymax = nice_limits(min(mean_y - std_y), max(mean_y + std_y))
+# ax1.set_ylim(ymin, ymax)
 ax1.set_ylim(-0.1, 0.1)
-ax1.set_xlim(20, 45)
+ax1.set_xlim(20, 50)
 
-ax1.legend(title="[Horizon, History]")
+ax1.legend(
+    title="[Horizon, History]",
+    loc="center",
+    bbox_to_anchor=(1.25, 0.9),
+    bbox_transform=ax1.transAxes,
+    frameon=False,
+)
 
 fig.suptitle(f"{feature_name}s")
 
