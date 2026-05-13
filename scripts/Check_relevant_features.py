@@ -1,4 +1,5 @@
 # %%
+import math
 import os
 
 import dvc.api
@@ -418,9 +419,6 @@ def adapt_to_feature(fig, start_str):
     fig.suptitle(f"{supt}\n{rev_dict[rev]}")
 
     return fig
-
-
-import math
 
 
 def nice_limits(vmin, vmax):
