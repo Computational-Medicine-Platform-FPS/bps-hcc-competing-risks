@@ -526,14 +526,9 @@ start_str = "median albumin"
 with dvc.api.open("data/raw/CONCEPT.parquet", rev=rev, mode="rb") as f:
     concept = pl.read_parquet(f)
 
+# -- All splits computation --
 # All Cross Validation data
 rev_data = load_rev_data(rev)
-
-# Load the model fit to all data
-with dvc.api.open("data/train/best_model.pkl", rev=rev, mode="rb") as f:
-    best_model = joblib.load(f)
-
-# -- All splits computation --
 xp, yp = [], []
 for i_split in np.arange(len(rev_data["cv_results"]["estimator"])):
 
@@ -564,6 +559,9 @@ mean_y = ys_interp.mean(axis=0)
 std_y = ys_interp.std(axis=0)
 
 # -- Fit all data --
+# Load the model fit to all data
+with dvc.api.open("data/train/best_model.pkl", rev=rev, mode="rb") as f:
+    best_model = joblib.load(f)
 
 # Retrieve data
 # Use the EBM (last step) to access the global explanation if needed
@@ -627,6 +625,7 @@ fig, ax1 = plt.subplots(1, 1, figsize=(8, 5))
 
 for rev in rev_dict:
 
+    # -- Fit to all computation --
     # Load the model fit to all data
     with dvc.api.open("data/train/best_model.pkl", rev=rev, mode="rb") as f:
         best_model = joblib.load(f)
@@ -658,9 +657,50 @@ for rev in rev_dict:
         X_feature_transformed, scaler, feature_idx_scaler
     )
 
+    # -- All splits computation --
+    # All Cross Validation data
+    rev_data = load_rev_data(rev)
+    xp, yp = [], []
+    for i_split in np.arange(len(rev_data["cv_results"]["estimator"])):
+
+        # Get the model
+        model_split = rev_data["cv_results"]["estimator"][i_split]
+
+        # Retrieve data
+        # Use the EBM (last step) to access the global explanation if needed
+        global_explanation = model_split[-1].explain_global()
+        X_feature_transformed = global_explanation.data(key=feature_idx)["names"][:-1]
+        y_feature = global_explanation.data(key=feature_idx)["scores"]
+
+        X_feature = inverse_transform_single_feature(
+            X_feature_transformed, scaler, feature_idx_scaler
+        )
+
+        xp.append(X_feature)
+        yp.append(y_feature)
+
+    # Build common grid from the union of all x points
+    common_x = np.unique(np.concatenate(xp))
+
+    # Interpolate each iteration onto the common grid
+    ys_interp = np.array([np.interp(common_x, x_i, y_i) for x_i, y_i in zip(xp, yp)])
+
+    # Aggregate
+    mean_y = ys_interp.mean(axis=0)
+    std_y = ys_interp.std(axis=0)
+
     # -- Plot --
     # plot fit_all
-    ax1.plot(X_feature, y_feature, ls="-", alpha=0.8, label=f"{rev_dict[rev]}")
+    ax1.plot(X_feature, y_feature, ls="-", alpha=0.8, label=f"{rev_dict[rev]} Fit all")
+    # Plot all splits
+    ax1.plot(common_x, mean_y, ls=":", alpha=0.8, label=f"{rev_dict[rev]} All splits")
+    ax1.fill_between(
+        common_x,
+        mean_y - std_y,
+        mean_y + std_y,
+        alpha=0.3,
+        label=f"{rev_dict[rev]} All splits ±1 std",
+    )
 
 
 # Make plot nicer
