@@ -604,6 +604,77 @@ ax2.hist(np.concatenate(xp), bins="doane", density=True)
 ax2.set_ylabel("Counts")
 ax2.grid(True)
 
+# %%
+# -- Fit to all for several horizons ----------------------------------
+# Rev and feature starter string
+rev_dict = {
+    "brood-lure": [1, 1095],
+    "enate-hunt": [30, 1095],
+    "amber-many": [180, 1095],
+    "uveal-snug": [365, 1095],
+}
+start_str = "median albumin"
+
+# We need the concept table
+concept_rev = "brood-lure"
+with dvc.api.open("data/raw/CONCEPT.parquet", rev=concept_rev, mode="rb") as f:
+    concept = pl.read_parquet(f)
+
+# Prepare the plot
+sns.set_style("whitegrid")
+sns.set_palette("tab10")
+fig, ax1 = plt.subplots(1, 1, figsize=(8, 5))
+
+for rev in rev_dict:
+
+    # Load the model fit to all data
+    with dvc.api.open("data/train/best_model.pkl", rev=rev, mode="rb") as f:
+        best_model = joblib.load(f)
+
+    # -- Get the features scores --
+    feature_scores = get_feature_scores(best_model)
+    feature_scores_clean = clean_feature_names(feature_scores, concept)
+
+    # -- Retrieve feature data --
+    # Retrieve indexes
+    if "age" in start_str.lower():
+        feature_row = feature_scores_clean.filter(
+            pl.col("feature") == "Age at index (days)"
+        )
+    else:
+        feature_row = find_feature(start_str, feature_scores_clean)
+    feature_idx, feature_idx_scaler, scaler = resolve_feature_indices(
+        feature_row, best_model
+    )
+    feature_name = feature_row["feature"].item()
+
+    # -- Retrieve data --
+    # Use the EBM (last step) to access the global explanation if needed
+    global_explanation = best_model[-1].explain_global()
+    X_feature_transformed = global_explanation.data(key=feature_idx)["names"][:-1]
+    y_feature = global_explanation.data(key=feature_idx)["scores"]
+
+    X_feature = inverse_transform_single_feature(
+        X_feature_transformed, scaler, feature_idx_scaler
+    )
+
+    # -- Plot --
+    # plot fit_all
+    ax1.plot(X_feature, y_feature, ls="-", alpha=0.8, label=f"{rev_dict[rev]}")
+
+
+# Make plot nicer
+ax1.set_ylabel("Score")
+ax1.set_title(f"Score Function")
+ax1.grid(True)
+
+# ymin, ymax = nice_limits(min(mean_y - std_y), max(mean_y + std_y))
+ax1.set_ylim(-0.1, 0.1)
+ax1.set_xlim(20, 45)
+
+ax1.legend(title="[Horizon, History]")
+
+fig.suptitle(f"{feature_name}s")
 
 # %%
 # To test if our graph is the same as the one they draw
