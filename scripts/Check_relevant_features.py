@@ -549,7 +549,7 @@ for i_split in np.arange(len(rev_data["cv_results"]["estimator"])):
     yp.append(y_feature)
 
 # Build common grid from the union of all x points
-common_x = np.unique(np.concatenate(xp))
+common_x = np.linspace(np.concatenate(xp).min(), np.concatenate(xp).max(), 500)
 
 # Interpolate each iteration onto the common grid
 ys_interp = np.array([np.interp(common_x, x_i, y_i) for x_i, y_i in zip(xp, yp)])
@@ -683,7 +683,7 @@ for rev in rev_dict:
         yp.append(y_feature)
 
     # Build common grid from the union of all x points
-    common_x = np.unique(np.concatenate(xp))
+    common_x = np.linspace(np.concatenate(xp).min(), np.concatenate(xp).max(), 500)
 
     # Interpolate each iteration onto the common grid
     ys_interp = np.array([np.interp(common_x, x_i, y_i) for x_i, y_i in zip(xp, yp)])
