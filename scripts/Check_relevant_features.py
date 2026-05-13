@@ -387,7 +387,7 @@ def plot_feature_function(x_score, y_score, feature_name, bins="fd"):
     return fig
 
 
-def adapt_to_feature(fig):
+def adapt_to_feature(fig, start_str):
 
     if "alpha" in start_str.lower():
         max = 100
@@ -611,7 +611,7 @@ rev_dict = {
     "amber-many": [180, 1095],
     "uveal-snug": [365, 1095],
 }
-start_str = "median albumin"
+start_str = "median alpha"
 
 # We need the concept table
 concept_rev = "brood-lure"
@@ -709,10 +709,10 @@ ax1.set_ylabel("Score")
 ax1.set_title(f"Score Function")
 ax1.grid(True)
 
-# ymin, ymax = nice_limits(min(mean_y - std_y), max(mean_y + std_y))
-# ax1.set_ylim(ymin, ymax)
-ax1.set_ylim(-0.1, 0.1)
-ax1.set_xlim(20, 50)
+ymin, ymax = nice_limits(min(mean_y - std_y), max(mean_y + std_y))
+ax1.set_ylim(ymin, ymax)
+# ax1.set_ylim(-0.1, 0.1)
+# ax1.set_xlim(20, 50)
 
 ax1.legend(
     title="[Horizon, History]",
@@ -723,6 +723,8 @@ ax1.legend(
 )
 
 fig.suptitle(f"{feature_name}s")
+
+fig = adapt_to_feature(fig, start_str)
 
 # %%
 # To test if our graph is the same as the one they draw
