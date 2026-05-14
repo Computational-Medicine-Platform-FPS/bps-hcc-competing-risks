@@ -106,9 +106,27 @@ def load_and_prepare_data(rev, stage):
         .select("person_id", "measurement_date", "APRI_score")
         .filter(pl.col("APRI_score").is_not_null())
         .group_by("person_id")
-        .agg(pl.all().sort_by("measurement_date").first())
+        .agg(
+            # Max APRI score per person
+            pl.col("APRI_score")
+            .sort_by("APRI_score", descending=True)
+            .first()
+            .alias("max_APRI"),
+            pl.col("measurement_date")
+            .sort_by("APRI_score", descending=True)
+            .first()
+            .alias("max_APRI_date"),
+            # First APRI score by earliest date
+            pl.col("APRI_score")
+            .sort_by("measurement_date")
+            .first()
+            .alias("first_APRI"),
+            pl.col("measurement_date")
+            .sort_by("measurement_date")
+            .first()
+            .alias("first_APRI_date"),
+        )
         .drop_nulls()
-        .rename({"measurement_date": "APRI_date"})
     )
 
     # -- Prepare data -------------------------------------------------
@@ -406,20 +424,21 @@ def plot_results(
 if __name__ == "__main__":
 
     revs = [
-        "yolky-goos",  # Minimal run without any patient removal (only pregnant)
+        "lived-ages",  # Minimal run without any patient removal
+        "yolky-goos",  # Minimal run without pregnant
         "taunt-seep",  # Minimal run without pregnant or no-date cirrhotic
         "rummy-friz",  # without pregnant,no-date cirrhotic, hcc-without_cirrosis
-        "staid-daze",  # as rummy-friz, but without less than 6 month monitoring
-        "every-tosh",  # as rummy-friz, but without less than 3 month monitoring
+        # "staid-daze",  # as rummy-friz, but without less than 6 month monitoring
+        # "every-tosh",  # as rummy-friz, but without less than 3 month monitoring
         "hilly-envy",  # as as rummy-friz, but without cancer previos to hcc
-        "named-debs",  # as staid-daze, but without cancer previous to hcc
+        # "named-debs",  # as staid-daze, but without cancer previous to hcc
         "unlet-gude",  # as as hilly-envy, but without transplant previous to hcc
-        "biped-crag",  # as as unlet-gude, but without less than 6 month monitoring
         "pappy-pech",  # as as unlet-gude, but without less than 3 month monitoring
+        "biped-crag",  # as as unlet-gude, but without less than 6 month monitoring
     ]
 
     # RUN
-    for rev in revs:
+    for i, rev in enumerate(revs):
         # CONFIG
         # ─────────────────────────────────────────────
         CONFIG = {
@@ -429,7 +448,7 @@ if __name__ == "__main__":
             # Output CSV paths (set to None to skip saving)
             "out_prevalence_csv": f"data/analysis/prevalence/prevalence_results_{rev}.csv",
             "out_incidence_csv": f"data/analysis/prevalence/incidence_results_{rev}.csv",
-            "out_plot": f"data/analysis/prevalence/epidemiology_plot_{rev}.png",
+            "out_plot": f"data/analysis/prevalence/epidemiology_plot_{i}-{rev}.png",
         }
 
         # MAIN
@@ -449,7 +468,10 @@ if __name__ == "__main__":
         # if CONFIG["out_incidence_csv"]:
         #     inc_df.write_csv(CONFIG["out_incidence_csv"])
 
-        if rev == "yolky-goos":
+        if rev == "lived-ages":
+            unique_patients = df["person_id"].unique().len()
+            helper_txt = f"{unique_patients} patients - ALL PATIENTS"
+        elif rev == "yolky-goos":
             unique_patients = df["person_id"].unique().len()
             helper_txt = f"{unique_patients} patients:\n- Pregnant patients removed"
         elif rev == "taunt-seep":
@@ -521,29 +543,45 @@ if __name__ == "__main__":
 # Check the dx by code vs by APRI
 from tableone import TableOne
 
-rev = "yolky-goos"
+rev = "lived-ages"
 df = load_and_prepare_data(rev, stage="population")
 
-df_2 = df.with_columns(
-    pl.when(pl.col("APRI_score") >= 1.5)
-    .then(pl.lit("Yes"))
-    .when(pl.col("APRI_score") < 1.5)
-    .then(pl.lit("No"))
-    .otherwise(pl.lit("Missing"))
-    .alias("APRI >= 1.5")
+df_2 = (
+    df.with_columns(
+        pl.when(pl.col("max_APRI") >= 1.5)
+        .then(pl.lit("Yes"))
+        .when(pl.col("max_APRI") < 1.5)
+        .then(pl.lit("No"))
+        .otherwise(pl.lit("Missing"))
+        .alias("max_APRI >= 1.5"),
+        pl.when(pl.col("first_APRI") >= 1.5)
+        .then(pl.lit("Yes"))
+        .when(pl.col("first_APRI") < 1.5)
+        .then(pl.lit("No"))
+        .otherwise(pl.lit("Missing"))
+        .alias("first_APRI >= 1.5"),
+    )
+    .rename({"outcome": "hcc"})
+    .with_columns(pl.col("hcc").replace_strict({0: "non-hcc", 1: "hcc"}))
 )
 
 # Select relevant columns and its type
 columns = [
-    "outcome",
-    "APRI_score",
-    "APRI >= 1.5",
+    "hcc",
+    "first_APRI",
+    "first_APRI >= 1.5",
+    "max_APRI",
+    "max_APRI >= 1.5",
 ]
 categorical = [
     # "outcome",
-    "APRI >= 1.5",
+    "first_APRI >= 1.5",
+    "max_APRI >= 1.5",
 ]
-continuous = ["APRI_score"]
+continuous = [
+    "first_APRI",
+    "max_APRI",
+]
 
 table1 = TableOne(
     df_2.to_pandas(),
@@ -556,7 +594,9 @@ table1 = TableOne(
     # sort=True,
     # show_histograms=True,
     pval=True,
-    groupby="outcome",
+    groupby="hcc",
     # order = {"Albumin group":albumin_labels}
 )
 table1
+
+# %%
