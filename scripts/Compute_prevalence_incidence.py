@@ -424,6 +424,103 @@ def plot_results(
     return fig
 
 
+def read_log(rev: str, stage: str) -> list[str]:
+    path = f"data/{stage}/output.log"
+    with dvc.api.open(path, rev=rev, mode="r") as f:
+        return f.readlines()
+
+
+def capture_removed_lines(lines: list[str]) -> list[str]:
+    results, capturing = [], False
+    for line in lines:
+        if line.lstrip().startswith("- PERSON.parquet"):
+            capturing = True
+        elif capturing:
+            if line.lstrip().startswith("- Removed"):
+                results.append(" " + line.strip().replace("records", "patients"))
+            else:
+                break
+    return results
+
+
+def capture_count_after_trigger(
+    lines: list[str], trigger: str, target: str
+) -> int | None:
+    capturing = False
+    for line in lines:
+        if line.lstrip().startswith(trigger):
+            capturing = True
+        elif capturing:
+            if line.lstrip().startswith(target):
+                _, _, value = line.partition(":")
+                try:
+                    return int(value.strip())
+                except ValueError:
+                    return None
+            # else:
+            #     capturing = False
+    return None
+
+
+def build_n_history(rev: str) -> list[str]:
+    results = []
+
+    # --- Clean ---
+    try:
+        output = read_log(rev, "clean")
+    except Exception as e:
+        return [f"Error reading clean log: {e}"]
+
+    initial_count = capture_count_after_trigger(
+        output, "History of n", "Initial number"
+    )
+    initial_patients = (
+        f"{initial_count} initial patients"
+        if initial_count
+        else "Unknown initial patients"
+    )
+    removed = capture_removed_lines(output)
+
+    results.append(initial_patients)
+    results.append("- After initial clean:")
+    results.extend(removed or [" - No patients removed."])
+
+    # --- Population ---
+    try:
+        output = read_log(rev, "population")
+    except Exception as e:
+        return results + [f"Error reading population log: {e}"]
+
+    no_data_count = capture_count_after_trigger(
+        output, "History of n", "Number of people"
+    )
+    results.append("- After setting up study population:")
+    if no_data_count is not None:
+        results.append(f" - Removed {no_data_count} patients with no data")
+    else:
+        results.append(" - No patients removed.")
+
+    # --- Population clean ---
+    try:
+        output = read_log(rev, "population_clean")
+    except Exception as e:
+        return results + [f"Error reading population_clean log: {e}"]
+
+    removed = capture_removed_lines(output)
+    final_count = capture_count_after_trigger(
+        output, "History of n", "Remaining number"
+    )
+    final_patients = (
+        f"\n{final_count} final patients" if final_count else "\nUnknown final patients"
+    )
+
+    results.append("- After cleaning study population:")
+    results.extend(removed or [" - No patients removed."])
+    results.append(final_patients)
+
+    return results
+
+
 # %%
 if __name__ == "__main__":
 
@@ -431,7 +528,7 @@ if __name__ == "__main__":
         "lived-ages",  # Minimal run without any patient removal
         "yolky-goos",  # Minimal run without pregnant
         "taunt-seep",  # Minimal run without pregnant or no-date cirrhotic
-        # "rummy-friz",  # without pregnant,no-date cirrhotic, hcc-without_cirrosis
+        "rummy-friz",  # without pregnant,no-date cirrhotic, hcc-without_cirrosis
         "hilly-envy",  # as as rummy-friz, but without cancer previos to hcc
         "unlet-gude",  # as as hilly-envy, but without transplant previous to hcc
         "pappy-pech",  # as as unlet-gude, but without less than 3 month monitoring
@@ -447,120 +544,21 @@ if __name__ == "__main__":
                 # Study window
                 "study_start_year": 2019,
                 "study_end_year": 2023,
-                # Output CSV paths (set to None to skip saving)
-                "out_prevalence_csv": f"data/analysis/prevalence/prevalence_results_{rev}.csv",
-                "out_incidence_csv": f"data/analysis/prevalence/incidence_results_{rev}.csv",
+                # Output paths
                 "out_plot": f"data/analysis/prevalence/epidemiology_plot_{i}-{rev}.png",
             }
 
             # MAIN
             # ─────────────────────────────────────────────
-            df = load_and_prepare_data(rev, stage="population")
+            df = load_and_prepare_data(rev, stage="population_clean")
             prev_df = compute_annual_prevalence(df, CONFIG)
             inc_df = compute_annual_incidence(df, CONFIG)
+            print(df.height)
 
-            # print("── Annual Prevalence ──────────────────────────")
-            # print(prev_df)
+            n_history = build_n_history(rev)
+            n_history = "\n".join(n_history)
 
-            # print("\n── Annual Incidence ────────────────────────────")
-            # print(inc_df)
-
-            # if CONFIG["out_prevalence_csv"]:
-            #     prev_df.write_csv(CONFIG["out_prevalence_csv"])
-            # if CONFIG["out_incidence_csv"]:
-            #     inc_df.write_csv(CONFIG["out_incidence_csv"])
-
-            if rev == "lived-ages":
-                initial_patients = df["person_id"].unique().len()
-                helper_txt = f"{initial_patients} initial patients"
-            elif rev == "yolky-goos":
-                pregnant = initial_patients - df["person_id"].unique().len()
-                helper_txt = (
-                    f"{initial_patients} patients:"
-                    + f"\n- {pregnant} pregnant patients removed"
-                    + f"\n\n{df['person_id'].unique().len()} final patients"
-                )
-            elif rev == "taunt-seep":
-                non_cirrhosis = (
-                    initial_patients - pregnant - df["person_id"].unique().len()
-                )
-                helper_txt = (
-                    f"{initial_patients} patients:"
-                    + f"\n- {pregnant} pregnant patients removed"
-                    + f"\n- {non_cirrhosis} patients without cirrhosis date removed"
-                    + f"\n\n{df['person_id'].unique().len()} final patients"
-                )
-            elif rev == "rummy-friz":
-                unique_patients = df["person_id"].unique().len()
-                helper_txt = f"{initial_patients} patients:\n- Pregnant patients removed\n- hcc without cirrosis removed"
-            elif rev == "hilly-envy":
-                cancer = (
-                    initial_patients
-                    - pregnant
-                    - non_cirrhosis
-                    - df["person_id"].unique().len()
-                )
-                helper_txt = (
-                    f"{initial_patients} patients:"
-                    + f"\n- {pregnant} pregnant patients removed"
-                    + f"\n- {non_cirrhosis} patients without cirrhosis date removed"
-                    + f"\n- {cancer} Patients with cancer before index_date removed"
-                    + f"\n\n{df['person_id'].unique().len()} final patients"
-                )
-            elif rev == "unlet-gude":
-                transplant = (
-                    initial_patients
-                    - pregnant
-                    - non_cirrhosis
-                    - cancer
-                    - df["person_id"].unique().len()
-                )
-                helper_txt = (
-                    f"{initial_patients} patients:"
-                    + f"\n- {pregnant} pregnant patients removed"
-                    + f"\n- {non_cirrhosis} patients without cirrhosis date removed"
-                    + f"\n- {cancer} Patients with cancer before index_date removed"
-                    + f"\n- {transplant} Patients with transplant before index_date removed"
-                    + f"\n\n{df['person_id'].unique().len()} final patients"
-                )
-            elif rev == "pappy-pech":
-                unique_patients = (
-                    initial_patients
-                    - pregnant
-                    - non_cirrhosis
-                    - cancer
-                    - transplant
-                    - df["person_id"].unique().len()
-                )
-                helper_txt = (
-                    f"{initial_patients} patients:"
-                    + f"\n- {pregnant} pregnant patients removed"
-                    + f"\n- {non_cirrhosis} patients without cirrhosis date removed"
-                    + f"\n- {cancer} Patients with cancer before index_date removed"
-                    + f"\n- {transplant} Patients with transplant before index_date removed"
-                    + f"\n- {unique_patients} Patients monitored less than 90 days removed"
-                    + f"\n\n{df['person_id'].unique().len()} final patients"
-                )
-            elif rev == "biped-crag":
-                unique_patients = (
-                    initial_patients
-                    - pregnant
-                    - non_cirrhosis
-                    - cancer
-                    - transplant
-                    - df["person_id"].unique().len()
-                )
-                helper_txt = (
-                    f"{initial_patients} patients:"
-                    + f"\n- {pregnant} pregnant patients removed"
-                    + f"\n- {non_cirrhosis} patients without cirrhosis date removed"
-                    + f"\n- {cancer} Patients with cancer before index_date removed"
-                    + f"\n- {transplant} Patients with transplant before index_date removed"
-                    + f"\n- {unique_patients} Patients monitored less than 180 days removed"
-                    + f"\n\n{df['person_id'].unique().len()} final patients"
-                )
-
-            fig = plot_results(prev_df, inc_df, CONFIG, helper_txt)
+            fig = plot_results(prev_df, inc_df, CONFIG, n_history)
 
             pdf.savefig(fig)
 
@@ -626,3 +624,5 @@ table1 = TableOne(
 table1
 
 # %%
+results = build_n_history(rev)
+_ = [print(line) for line in results]
