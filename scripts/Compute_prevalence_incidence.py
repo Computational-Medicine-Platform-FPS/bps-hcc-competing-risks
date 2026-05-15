@@ -23,6 +23,7 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 import polars as pl
 from dotenv import find_dotenv
+from matplotlib.backends.backend_pdf import PdfPages
 
 from src.scores.dataprep import fix_measurements
 from src.scores.score_computation import calculate_apri_score
@@ -300,7 +301,7 @@ def plot_results(
     inc_df: pl.DataFrame,
     cfg: dict,
     helper_txt: str | None = None,
-) -> None:
+) -> plt.figure:
 
     # Unpack
     years_p = prev_df["year"].to_numpy()
@@ -407,6 +408,7 @@ def plot_results(
             f"{helper_txt}",
             fontsize=14,
             horizontalalignment="left",
+            verticalalignment="top",
             transform=ax3.transAxes,
         )
 
@@ -419,6 +421,8 @@ def plot_results(
         print(f"  Plot saved → {cfg['out_plot']}")
     plt.show()
 
+    return fig
+
 
 # %%
 if __name__ == "__main__":
@@ -427,116 +431,138 @@ if __name__ == "__main__":
         "lived-ages",  # Minimal run without any patient removal
         "yolky-goos",  # Minimal run without pregnant
         "taunt-seep",  # Minimal run without pregnant or no-date cirrhotic
-        "rummy-friz",  # without pregnant,no-date cirrhotic, hcc-without_cirrosis
-        # "staid-daze",  # as rummy-friz, but without less than 6 month monitoring
-        # "every-tosh",  # as rummy-friz, but without less than 3 month monitoring
+        # "rummy-friz",  # without pregnant,no-date cirrhotic, hcc-without_cirrosis
         "hilly-envy",  # as as rummy-friz, but without cancer previos to hcc
-        # "named-debs",  # as staid-daze, but without cancer previous to hcc
         "unlet-gude",  # as as hilly-envy, but without transplant previous to hcc
         "pappy-pech",  # as as unlet-gude, but without less than 3 month monitoring
         "biped-crag",  # as as unlet-gude, but without less than 6 month monitoring
     ]
 
     # RUN
-    for i, rev in enumerate(revs):
-        # CONFIG
-        # ─────────────────────────────────────────────
-        CONFIG = {
-            # Study window
-            "study_start_year": 2019,
-            "study_end_year": 2023,
-            # Output CSV paths (set to None to skip saving)
-            "out_prevalence_csv": f"data/analysis/prevalence/prevalence_results_{rev}.csv",
-            "out_incidence_csv": f"data/analysis/prevalence/incidence_results_{rev}.csv",
-            "out_plot": f"data/analysis/prevalence/epidemiology_plot_{i}-{rev}.png",
-        }
+    with PdfPages("data/analysis/prevalence/epidemiology_plots.pdf") as pdf:
+        for i, rev in enumerate(revs):
+            # CONFIG
+            # ─────────────────────────────────────────────
+            CONFIG = {
+                # Study window
+                "study_start_year": 2019,
+                "study_end_year": 2023,
+                # Output CSV paths (set to None to skip saving)
+                "out_prevalence_csv": f"data/analysis/prevalence/prevalence_results_{rev}.csv",
+                "out_incidence_csv": f"data/analysis/prevalence/incidence_results_{rev}.csv",
+                "out_plot": f"data/analysis/prevalence/epidemiology_plot_{i}-{rev}.png",
+            }
 
-        # MAIN
-        # ─────────────────────────────────────────────
-        df = load_and_prepare_data(rev, stage="population")
-        prev_df = compute_annual_prevalence(df, CONFIG)
-        inc_df = compute_annual_incidence(df, CONFIG)
+            # MAIN
+            # ─────────────────────────────────────────────
+            df = load_and_prepare_data(rev, stage="population")
+            prev_df = compute_annual_prevalence(df, CONFIG)
+            inc_df = compute_annual_incidence(df, CONFIG)
 
-        # print("── Annual Prevalence ──────────────────────────")
-        # print(prev_df)
+            # print("── Annual Prevalence ──────────────────────────")
+            # print(prev_df)
 
-        # print("\n── Annual Incidence ────────────────────────────")
-        # print(inc_df)
+            # print("\n── Annual Incidence ────────────────────────────")
+            # print(inc_df)
 
-        # if CONFIG["out_prevalence_csv"]:
-        #     prev_df.write_csv(CONFIG["out_prevalence_csv"])
-        # if CONFIG["out_incidence_csv"]:
-        #     inc_df.write_csv(CONFIG["out_incidence_csv"])
+            # if CONFIG["out_prevalence_csv"]:
+            #     prev_df.write_csv(CONFIG["out_prevalence_csv"])
+            # if CONFIG["out_incidence_csv"]:
+            #     inc_df.write_csv(CONFIG["out_incidence_csv"])
 
-        if rev == "lived-ages":
-            unique_patients = df["person_id"].unique().len()
-            helper_txt = f"{unique_patients} patients - ALL PATIENTS"
-        elif rev == "yolky-goos":
-            unique_patients = df["person_id"].unique().len()
-            helper_txt = f"{unique_patients} patients:\n- Pregnant patients removed"
-        elif rev == "taunt-seep":
-            unique_patients = df["person_id"].unique().len()
-            helper_txt = f"{unique_patients} patients:\n- Pregnant patients removed\n- Non cirrhosis date removed"
-        elif rev == "rummy-friz":
-            unique_patients = df["person_id"].unique().len()
-            helper_txt = f"{unique_patients} patients:\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
-        elif rev == "staid-daze":
-            unique_patients = df["person_id"].unique().len()
-            helper_txt = (
-                f"{unique_patients} patients:"
-                + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
-                + "\n- Patients monitored less than 180 days removed"
-            )
-        elif rev == "every-tosh":
-            unique_patients = df["person_id"].unique().len()
-            helper_txt = (
-                f"{unique_patients} patients:"
-                + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
-                + "\n- Patients monitored less than 90 days removed"
-            )
-        elif rev == "hilly-envy":
-            unique_patients = df["person_id"].unique().len()
-            helper_txt = (
-                f"{unique_patients} patients:"
-                + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
-                + "\n- Patients with cancer previous to index_date removed"
-            )
-        elif rev == "named-debs":
-            unique_patients = df["person_id"].unique().len()
-            helper_txt = (
-                f"{unique_patients} patients:"
-                + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
-                + "\n- Patients with cancer previous to index_date removed"
-                + "\n- Patients monitored less than 180 days removed"
-            )
-        elif rev == "unlet-gude":
-            unique_patients = df["person_id"].unique().len()
-            helper_txt = (
-                f"{unique_patients} patients:"
-                + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
-                + "\n- Patients with cancer previous to index_date removed"
-                + "\n- Patients with transplant previous to index_date removed"
-            )
-        elif rev == "biped-crag":
-            unique_patients = df["person_id"].unique().len()
-            helper_txt = (
-                f"{unique_patients} patients:"
-                + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
-                + "\n- Patients with cancer previous to index_date removed"
-                + "\n- Patients with transplant previous to index_date removed"
-                + "\n- Patients monitored less than 180 days removed"
-            )
-        elif rev == "pappy-pech":
-            unique_patients = df["person_id"].unique().len()
-            helper_txt = (
-                f"{unique_patients} patients:"
-                + "\n- Pregnant patients removed\n- Non cirrhosis date removed\n- hcc without cirrosis removed"
-                + "\n- Patients with cancer previous to index_date removed"
-                + "\n- Patients with transplant previous to index_date removed"
-                + "\n- Patients monitored less than 90 days removed"
-            )
+            if rev == "lived-ages":
+                initial_patients = df["person_id"].unique().len()
+                helper_txt = f"{initial_patients} initial patients"
+            elif rev == "yolky-goos":
+                pregnant = initial_patients - df["person_id"].unique().len()
+                helper_txt = (
+                    f"{initial_patients} patients:"
+                    + f"\n- {pregnant} pregnant patients removed"
+                    + f"\n\n{df['person_id'].unique().len()} final patients"
+                )
+            elif rev == "taunt-seep":
+                non_cirrhosis = (
+                    initial_patients - pregnant - df["person_id"].unique().len()
+                )
+                helper_txt = (
+                    f"{initial_patients} patients:"
+                    + f"\n- {pregnant} pregnant patients removed"
+                    + f"\n- {non_cirrhosis} patients without cirrhosis date removed"
+                    + f"\n\n{df['person_id'].unique().len()} final patients"
+                )
+            elif rev == "rummy-friz":
+                unique_patients = df["person_id"].unique().len()
+                helper_txt = f"{initial_patients} patients:\n- Pregnant patients removed\n- hcc without cirrosis removed"
+            elif rev == "hilly-envy":
+                cancer = (
+                    initial_patients
+                    - pregnant
+                    - non_cirrhosis
+                    - df["person_id"].unique().len()
+                )
+                helper_txt = (
+                    f"{initial_patients} patients:"
+                    + f"\n- {pregnant} pregnant patients removed"
+                    + f"\n- {non_cirrhosis} patients without cirrhosis date removed"
+                    + f"\n- {cancer} Patients with cancer before index_date removed"
+                    + f"\n\n{df['person_id'].unique().len()} final patients"
+                )
+            elif rev == "unlet-gude":
+                transplant = (
+                    initial_patients
+                    - pregnant
+                    - non_cirrhosis
+                    - cancer
+                    - df["person_id"].unique().len()
+                )
+                helper_txt = (
+                    f"{initial_patients} patients:"
+                    + f"\n- {pregnant} pregnant patients removed"
+                    + f"\n- {non_cirrhosis} patients without cirrhosis date removed"
+                    + f"\n- {cancer} Patients with cancer before index_date removed"
+                    + f"\n- {transplant} Patients with transplant before index_date removed"
+                    + f"\n\n{df['person_id'].unique().len()} final patients"
+                )
+            elif rev == "pappy-pech":
+                unique_patients = (
+                    initial_patients
+                    - pregnant
+                    - non_cirrhosis
+                    - cancer
+                    - transplant
+                    - df["person_id"].unique().len()
+                )
+                helper_txt = (
+                    f"{initial_patients} patients:"
+                    + f"\n- {pregnant} pregnant patients removed"
+                    + f"\n- {non_cirrhosis} patients without cirrhosis date removed"
+                    + f"\n- {cancer} Patients with cancer before index_date removed"
+                    + f"\n- {transplant} Patients with transplant before index_date removed"
+                    + f"\n- {unique_patients} Patients monitored less than 90 days removed"
+                    + f"\n\n{df['person_id'].unique().len()} final patients"
+                )
+            elif rev == "biped-crag":
+                unique_patients = (
+                    initial_patients
+                    - pregnant
+                    - non_cirrhosis
+                    - cancer
+                    - transplant
+                    - df["person_id"].unique().len()
+                )
+                helper_txt = (
+                    f"{initial_patients} patients:"
+                    + f"\n- {pregnant} pregnant patients removed"
+                    + f"\n- {non_cirrhosis} patients without cirrhosis date removed"
+                    + f"\n- {cancer} Patients with cancer before index_date removed"
+                    + f"\n- {transplant} Patients with transplant before index_date removed"
+                    + f"\n- {unique_patients} Patients monitored less than 180 days removed"
+                    + f"\n\n{df['person_id'].unique().len()} final patients"
+                )
 
-        plot_results(prev_df, inc_df, CONFIG, helper_txt)
+            fig = plot_results(prev_df, inc_df, CONFIG, helper_txt)
+
+            pdf.savefig(fig)
 
 
 # %%
