@@ -61,27 +61,27 @@ stages:
       params.yaml:
         general_params.repo_data_folder: ./data/
         initial_clean_params:
-          remove_without_cirrhosis: false
-          remove_hcc_without_cirrhosis: false
+          remove_without_cirrhosis: true
+          remove_hcc_without_cirrhosis: true
           remove_without_alpha1: false
-          remove_with_previous_cancer: false
-          remove_with_previous_transplant: false
-          patients_monitored_less_than: false
-          remove_with_pregnancy: false
-          remove_death_before_hcc: true
+          remove_with_previous_cancer: true
+          remove_with_previous_transplant: true
+          patients_monitored_less_than: 180
+          remove_with_pregnancy: true
+          remove_with_death_n_days_before_index: 90
     outs:
     - path: ./data//clean/
       hash: md5
-      md5: 632766b2ebe651824ee999ce0061ad13.dir
-      size: 1142413937
+      md5: 9450013d6ec26e8ec784025f0c09f5a1.dir
+      size: 981590868
       nfiles: 15
   set_population:
     cmd: pixi run python src/set_population.py
     deps:
     - path: ./data//clean/
       hash: md5
-      md5: 632766b2ebe651824ee999ce0061ad13.dir
-      size: 1142413937
+      md5: 9450013d6ec26e8ec784025f0c09f5a1.dir
+      size: 981590868
       nfiles: 15
     - path: src/cohort_generation/
       hash: md5
@@ -112,46 +112,46 @@ stages:
     outs:
     - path: ./data//population/
       hash: md5
-      md5: d02c3eb3e0565169bdc9c146fd65d25d.dir
-      size: 928933575
+      md5: e8de7e84c0f9b244768488ab02e9b1f1.dir
+      size: 861046649
       nfiles: 16
   clean_population:
     cmd: pixi run python src/clean_population.py
     deps:
     - path: ./data//population/
       hash: md5
-      md5: d02c3eb3e0565169bdc9c146fd65d25d.dir
-      size: 928933575
+      md5: e8de7e84c0f9b244768488ab02e9b1f1.dir
+      size: 861046649
       nfiles: 16
     - path: src/clean_population.py
       hash: md5
-      md5: ad2023e1017bb3a016082639fc73d6c0
-      size: 13386
+      md5: 6396216109757a48d6ef45976b43293f
+      size: 13592
     params:
       params.yaml:
         general_params.repo_data_folder: ./data/
         initial_clean_params:
-          remove_without_cirrhosis: false
-          remove_hcc_without_cirrhosis: false
+          remove_without_cirrhosis: true
+          remove_hcc_without_cirrhosis: true
           remove_without_alpha1: false
-          remove_with_previous_cancer: false
-          remove_with_previous_transplant: false
-          patients_monitored_less_than: false
-          remove_with_pregnancy: false
-          remove_death_before_hcc: true
+          remove_with_previous_cancer: true
+          remove_with_previous_transplant: true
+          patients_monitored_less_than: 180
+          remove_with_pregnancy: true
+          remove_with_death_n_days_before_index: 90
     outs:
     - path: ./data//population_clean/
       hash: md5
-      md5: 587caa03593461c45bd18431c3ab508b.dir
-      size: 928172016
+      md5: d4f9807879521cd80630ecb4088ab437.dir
+      size: 800658335
       nfiles: 16
   set_history:
     cmd: pixi run python src/set_history.py
     deps:
     - path: ./data//population_clean/
       hash: md5
-      md5: cc923ef4d4c97d0b674cd878dcaab76c.dir
-      size: 928933653
+      md5: d4f9807879521cd80630ecb4088ab437.dir
+      size: 800658335
       nfiles: 16
     - path: src/set_history.py
       hash: md5
@@ -168,16 +168,16 @@ stages:
     outs:
     - path: ./data//history/
       hash: md5
-      md5: 67c5a8ba4004f7e2f40151cb01810e18.dir
-      size: 661784186
+      md5: 72494a14e65a5ec1f1b78b53182e2818.dir
+      size: 631703786
       nfiles: 16
   featurize:
     cmd: pixi run python src/featurize.py
     deps:
     - path: ./data//history/
       hash: md5
-      md5: 67c5a8ba4004f7e2f40151cb01810e18.dir
-      size: 661784186
+      md5: 72494a14e65a5ec1f1b78b53182e2818.dir
+      size: 631703786
       nfiles: 16
     - path: src/featurization/
       hash: md5
@@ -196,26 +196,54 @@ stages:
               output_name: sociodemo_age
           - sociodemo_gender_features:
               output_name: sociodemo_gender
+          - flag_sliced_icd10cm_source_codes:
+              output_name: chronic_bps_flag
+              n_char: 3
+              included_type_concepts:
+              - 32840
+              prefix: chronic_
+          - measurements:
+              output_name: measurement
+              omop_measure: MEASUREMENT
+              col_analy_name: measurement_concept_id
+              col_analy_value: value_as_number
+              stats:
+              - mean
+              - median
+              - std
+              - max
+              - min
+              clc_deleted:
+              - '0'
+              included_concept_id:
+              - 3024929
+              - 3001123
+              - 3006923
+              - 3006140
+              - 3034426
+              - 3013721
+              - 3024561
+              - 3039783
         general_params.random_state: 42
         general_params.repo_data_folder: ./data/
     outs:
     - path: ./data//features/
       hash: md5
-      md5: 99422a4a29480726dda4fd6942f853f0.dir
-      size: 605344
-      nfiles: 3
+      md5: b21024249b1bdeeadc3062eef5fda6fe.dir
+      size: 2090448
+      nfiles: 5
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: 99422a4a29480726dda4fd6942f853f0.dir
-      size: 605344
-      nfiles: 3
+      md5: b21024249b1bdeeadc3062eef5fda6fe.dir
+      size: 2090448
+      nfiles: 5
     - path: ./data//history/
       hash: md5
-      md5: 67c5a8ba4004f7e2f40151cb01810e18.dir
-      size: 661784186
+      md5: 72494a14e65a5ec1f1b78b53182e2818.dir
+      size: 631703786
       nfiles: 16
     - path: src/models/
       hash: md5
@@ -243,6 +271,8 @@ stages:
           features_to_use:
             sociodemo_age: sociodemo_age_prep
             sociodemo_gender: sociodemo_gender_prep
+            chronic_bps_flag: count_num
+            measurement: num_median_robust
           feature_selection:
           model:
             name: ebm
@@ -250,16 +280,16 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: 88a89f56a41bde5c48fa931b1543a624.dir
-      size: 1438647
+      md5: 85dd47261f9bb34700f18a9b321e8026.dir
+      size: 179841124
       nfiles: 9
   predict_risk:
     cmd: pixi run python src/predict_risk.py
     deps:
     - path: ./data//train/
       hash: md5
-      md5: 88a89f56a41bde5c48fa931b1543a624.dir
-      size: 1438647
+      md5: 85dd47261f9bb34700f18a9b321e8026.dir
+      size: 179841124
       nfiles: 9
     - path: src/predict_risk.py
       hash: md5
@@ -285,8 +315,8 @@ stages:
     deps:
     - path: ./data//train/
       hash: md5
-      md5: 88a89f56a41bde5c48fa931b1543a624.dir
-      size: 1438647
+      md5: 85dd47261f9bb34700f18a9b321e8026.dir
+      size: 179841124
       nfiles: 9
     - path: src/compute_yearly_predictions.py
       hash: md5
@@ -307,8 +337,8 @@ stages:
     deps:
     - path: ./data//population_clean/
       hash: md5
-      md5: cc923ef4d4c97d0b674cd878dcaab76c.dir
-      size: 928933653
+      md5: d4f9807879521cd80630ecb4088ab437.dir
+      size: 800658335
       nfiles: 16
     - path: src/gen_scores_data.py
       hash: md5
@@ -347,16 +377,16 @@ stages:
     outs:
     - path: ./data//scores_raw/
       hash: md5
-      md5: 6e5490461dfe1bd9d52af31a0390450e.dir
-      size: 8545038
+      md5: 38f0e36d34174ffd307895026a415234.dir
+      size: 6144310
       nfiles: 3
   gen_restricted_scores:
     cmd: pixi run python src/gen_restricted_scores.py
     deps:
     - path: ./data//scores_raw/
       hash: md5
-      md5: 6e5490461dfe1bd9d52af31a0390450e.dir
-      size: 8545038
+      md5: 38f0e36d34174ffd307895026a415234.dir
+      size: 6144310
       nfiles: 3
     - path: src/gen_restricted_scores.py
       hash: md5
@@ -493,6 +523,34 @@ stages:
               output_name: sociodemo_age
           - sociodemo_gender_features:
               output_name: sociodemo_gender
+          - flag_sliced_icd10cm_source_codes:
+              output_name: chronic_bps_flag
+              n_char: 3
+              included_type_concepts:
+              - 32840
+              prefix: chronic_
+          - measurements:
+              output_name: measurement
+              omop_measure: MEASUREMENT
+              col_analy_name: measurement_concept_id
+              col_analy_value: value_as_number
+              stats:
+              - mean
+              - median
+              - std
+              - max
+              - min
+              clc_deleted:
+              - '0'
+              included_concept_id:
+              - 3024929
+              - 3001123
+              - 3006923
+              - 3006140
+              - 3034426
+              - 3013721
+              - 3024561
+              - 3039783
         general_params.repo_data_folder: ./data/
     outs:
     - path: ./data//scores_features/
