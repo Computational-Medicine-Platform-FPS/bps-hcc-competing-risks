@@ -209,6 +209,50 @@ def get_patients_with_previous_transplants():
     )
 
 
+def get_dead_patients():
+    """
+    Identify patients that have died before their index_date
+
+    Returns
+    -------
+    patient_ids : list
+        Person IDs of patients that have died before their index_date.
+    id_column : str
+        Column name for the identifiers ('person_id').
+    exclusion_reason : str
+        Description of exclusion criterion ('death before index_date').
+    """
+
+    # -- Read tables --------------------------------------------------
+    death: pl.DataFrame = read_population_table("DEATH", output_frame="polars")
+    outcome: pl.DataFrame = read_population_table("outcome", output_frame="polars")
+
+    # Join outcome and death by person_id
+    patients_dead = (
+        death.select("person_id", "death_date")
+        .join(
+            outcome.select("person_id", "index_date"),
+            left_on="person_id",
+            right_on="person_id",
+            how="left",
+        )
+        .filter(
+            # Remove if the death_date previous to index_date
+            (pl.col("death_date") < pl.col("index_date"))
+        )
+        .unique("person_id")
+    )
+    print(f" |-> removed {patients_dead.height} patients")
+
+    # Return the list of patients that need to be removed because they
+    # HAVE a previous transplant
+    return (
+        patients_dead["person_id"].to_list(),
+        "person_id",
+        "death before index_date",
+    )
+
+
 # %%
 def main(params_file: str = "./params.yaml"):
 
@@ -246,6 +290,9 @@ def main(params_file: str = "./params.yaml"):
     if clean_params.get("remove_with_previous_transplant", False):
         print(" - remove patients with transplant undefined or previous to index_date")
         codes_to_remove.append(get_patients_with_previous_transplants())
+    if clean_params.get("remove_death_before_index_date", False):
+        print(" - remove patients with death before index_date")
+        codes_to_remove.append(get_dead_patients())
 
     # -- Clean the files ----------------------------------------------
 

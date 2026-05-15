@@ -68,19 +68,20 @@ stages:
           remove_with_previous_transplant: false
           patients_monitored_less_than: false
           remove_with_pregnancy: false
+          remove_death_before_hcc: true
     outs:
     - path: ./data//clean/
       hash: md5
-      md5: ac52cbd8a042b1e5e339a1bc087981a0.dir
-      size: 1142413906
+      md5: 632766b2ebe651824ee999ce0061ad13.dir
+      size: 1142413937
       nfiles: 15
   set_population:
     cmd: pixi run python src/set_population.py
     deps:
     - path: ./data//clean/
       hash: md5
-      md5: ac52cbd8a042b1e5e339a1bc087981a0.dir
-      size: 1142413906
+      md5: 632766b2ebe651824ee999ce0061ad13.dir
+      size: 1142413937
       nfiles: 15
     - path: src/cohort_generation/
       hash: md5
@@ -111,7 +112,7 @@ stages:
     outs:
     - path: ./data//population/
       hash: md5
-      md5: 68e2986373933d5bdbb0d97f6f29c166.dir
+      md5: d02c3eb3e0565169bdc9c146fd65d25d.dir
       size: 928933575
       nfiles: 16
   clean_population:
@@ -119,13 +120,13 @@ stages:
     deps:
     - path: ./data//population/
       hash: md5
-      md5: 68e2986373933d5bdbb0d97f6f29c166.dir
+      md5: d02c3eb3e0565169bdc9c146fd65d25d.dir
       size: 928933575
       nfiles: 16
     - path: src/clean_population.py
       hash: md5
-      md5: 9e540ad1ccdd84c52fd2b2ce9d728420
-      size: 11805
+      md5: ad2023e1017bb3a016082639fc73d6c0
+      size: 13386
     params:
       params.yaml:
         general_params.repo_data_folder: ./data/
@@ -137,11 +138,12 @@ stages:
           remove_with_previous_transplant: false
           patients_monitored_less_than: false
           remove_with_pregnancy: false
+          remove_death_before_hcc: true
     outs:
     - path: ./data//population_clean/
       hash: md5
-      md5: cc923ef4d4c97d0b674cd878dcaab76c.dir
-      size: 928933653
+      md5: 587caa03593461c45bd18431c3ab508b.dir
+      size: 928172016
       nfiles: 16
   set_history:
     cmd: pixi run python src/set_history.py
