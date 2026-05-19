@@ -209,9 +209,9 @@ def get_patients_with_previous_transplants():
     )
 
 
-def get_dead_patients():
+def get_dead_patients_before(n_days):
     """
-    Identify patients that have died before their index_date
+    Identify patients that have died n_days before their index_date
 
     Returns
     -------
@@ -231,25 +231,31 @@ def get_dead_patients():
     patients_dead = (
         death.select("person_id", "death_date")
         .join(
-            outcome.select("person_id", "index_date"),
+            outcome,
             left_on="person_id",
             right_on="person_id",
             how="left",
         )
+        .with_columns(
+            (pl.col("death_date") - pl.col("index_date"))
+            .dt.total_days()
+            .alias("days_to_death")
+        )
         .filter(
             # Remove if the death_date previous to index_date
-            (pl.col("death_date") < pl.col("index_date"))
+            pl.col("days_to_death")
+            < n_days
         )
         .unique("person_id")
     )
     print(f" |-> removed {patients_dead.height} patients")
 
     # Return the list of patients that need to be removed because they
-    # HAVE a previous transplant
+    # HAVE died n_days before their index_date
     return (
         patients_dead["person_id"].to_list(),
         "person_id",
-        "death before index_date",
+        f"death {n_days} before index_date",
     )
 
 
@@ -290,9 +296,10 @@ def main(params_file: str = "./params.yaml"):
     if clean_params.get("remove_with_previous_transplant", False):
         print(" - remove patients with transplant undefined or previous to index_date")
         codes_to_remove.append(get_patients_with_previous_transplants())
-    if clean_params.get("remove_death_before_index_date", False):
-        print(" - remove patients with death before index_date")
-        codes_to_remove.append(get_dead_patients())
+    if clean_params.get("remove_with_death_n_days_before_index", False):
+        n_days = clean_params["remove_with_death_n_days_before_index"]
+        print(f" - remove patients with death {n_days} before index_date")
+        codes_to_remove.append(get_dead_patients_before(n_days))
 
     # -- Clean the files ----------------------------------------------
 
