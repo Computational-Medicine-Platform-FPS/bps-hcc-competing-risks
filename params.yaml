@@ -21,7 +21,7 @@ initial_clean_params:
   remove_with_previous_transplant: true
   patients_monitored_less_than: 180
   remove_with_pregnancy: true
-  remove_with_death_n_days_before_index: 180
+  remove_with_death_n_days_before_index: 730
 
 # -- set_population params --
 set_population_params:
@@ -82,7 +82,7 @@ featurize_params:
 
 train_params:
   fpr_target: 0.1
-  n_repeats: 50
+  n_repeats: 10
   test_size: 0.2
   calib_size: 0.2
   features_to_use: # Define the features file to use and which preprocessor to apply
