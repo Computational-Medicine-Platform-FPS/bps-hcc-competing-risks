@@ -604,12 +604,13 @@ ax2.grid(True)
 # -- Fit to all for several horizons ----------------------------------
 # Rev and feature starter string
 rev_dict = {
-    "brood-lure": [1, 1095],
-    "enate-hunt": [30, 1095],
-    "amber-many": [180, 1095],
+    # "brood-lure": [1, 1095],
+    # "enate-hunt": [30, 1095],
+    # "amber-many": [180, 1095],
     "uveal-snug": [365, 1095],
+    "toned-fids": [365, 2095],
 }
-start_str = "median alpha"
+start_str = "median albumin"
 
 # We need the concept table
 concept_rev = "brood-lure"
