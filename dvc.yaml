@@ -2,185 +2,186 @@ stages:
   retrieve_raw_bps_data:
     cmd: pixi run python src/retrieve_raw_bps_data.py
     deps:
-    - src/retrieve_raw_bps_data.py
+      - src/retrieve_raw_bps_data.py
     params:
-    - general_params.remote_raw_bps_data_folders
-    - general_params.repo_data_folder
+      - general_params.remote_raw_bps_data_folders
+      - general_params.repo_data_folder
     outs:
-    - ${general_params.repo_data_folder}/raw_bps/
+      - ${general_params.repo_data_folder}/raw_bps/
   retrieve_raw_data:
     cmd: pixi run python src/retrieve_raw_data.py
     deps:
-    - src/retrieve_raw_data.py
+      - src/retrieve_raw_data.py
     params:
-    - general_params.remote_raw_data_folders
-    - general_params.repo_data_folder
+      - general_params.remote_raw_data_folders
+      - general_params.repo_data_folder
     outs:
-    - ${general_params.repo_data_folder}/raw/
+      - ${general_params.repo_data_folder}/raw/
   initial_clean:
     cmd: pixi run python src/initial_clean.py
     deps:
-    - src/initial_clean.py
-    - src/utils/files.py
-    - ${general_params.repo_data_folder}/raw/
+      - src/initial_clean.py
+      - src/utils/files.py
+      - ${general_params.repo_data_folder}/raw/
     params:
-    - general_params.repo_data_folder
-    - initial_clean_params
+      - general_params.repo_data_folder
+      - initial_clean_params
     outs:
-    - ${general_params.repo_data_folder}/clean/
+      - ${general_params.repo_data_folder}/clean/
   set_population:
     cmd: pixi run python src/set_population.py
     deps:
-    - src/set_population.py
-    - src/cohort_generation/
-    - ${general_params.repo_data_folder}/clean/
+      - src/set_population.py
+      - src/cohort_generation/
+      - ${general_params.repo_data_folder}/clean/
     params:
-    - general_params.repo_data_folder
-    - set_population_params
-    - outcome_generation_params
+      - general_params.repo_data_folder
+      - set_population_params
+      - outcome_generation_params
     outs:
-    - ${general_params.repo_data_folder}/population/
+      - ${general_params.repo_data_folder}/population/
   clean_population:
     cmd: pixi run python src/clean_population.py
     deps:
-    - src/clean_population.py
-    - ${general_params.repo_data_folder}/population/
+      - src/clean_population.py
+      - ${general_params.repo_data_folder}/population/
     params:
-    - general_params.repo_data_folder
-    - initial_clean_params
+      - general_params.repo_data_folder
+      - initial_clean_params
     outs:
-    - ${general_params.repo_data_folder}/population_clean/
+      - ${general_params.repo_data_folder}/population_clean/
   set_history:
     cmd: pixi run python src/set_history.py
     deps:
-    - src/set_history.py
-    - ${general_params.repo_data_folder}/population_clean/
+      - src/set_history.py
+      - ${general_params.repo_data_folder}/population_clean/
     params:
-    - general_params.repo_data_folder
-    - set_population_params.static_type_concept_ids
-    - set_history_params
+      - general_params.repo_data_folder
+      - set_population_params.static_type_concept_ids
+      - set_history_params
     outs:
-    - ${general_params.repo_data_folder}/history/
+      - ${general_params.repo_data_folder}/history/
   featurize:
     cmd: pixi run python src/featurize.py
     deps:
-    - ${general_params.repo_data_folder}/history/
-    - src/featurize.py
-    - src/featurization/
+      - ${general_params.repo_data_folder}/history/
+      - src/featurize.py
+      - src/featurization/
     params:
-    - general_params.repo_data_folder
-    - general_params.random_state
-    - featurize_params
+      - general_params.repo_data_folder
+      - general_params.random_state
+      - featurize_params
     outs:
-    - ${general_params.repo_data_folder}/features/
+      - ${general_params.repo_data_folder}/features/
   train:
     cmd: pixi run python src/train.py
     deps:
-    - src/train.py
-    - src/preprocessors/
-    - src/models/
-    - ${general_params.repo_data_folder}/features/
-    - ${general_params.repo_data_folder}/history/
+      - src/train.py
+      - src/preprocessors/
+      - src/models/
+      - ${general_params.repo_data_folder}/features/
+      - ${general_params.repo_data_folder}/history/
     params:
-    - general_params.repo_data_folder
-    - general_params.random_state
-    - train_params
+      - general_params.repo_data_folder
+      - general_params.random_state
+      - train_params
     outs:
-    - ${general_params.repo_data_folder}/train/
+      - ${general_params.repo_data_folder}/train/
   predict_risk:
     cmd: pixi run python src/predict_risk.py
     deps:
-    - src/predict_risk.py
-    - src/survival/
-    - ${general_params.repo_data_folder}/train/
+      - src/predict_risk.py
+      - src/survival/
+      - ${general_params.repo_data_folder}/train/
     params:
-    - general_params.repo_data_folder
-    - predict_risk_params
+      - general_params.repo_data_folder
+      - predict_risk_params
     outs:
-    - ${general_params.repo_data_folder}/predict_risk/
+      - ${general_params.repo_data_folder}/predict_risk/
   compute_yearly_predictions:
-    # frozen: true
     cmd: pixi run python src/compute_yearly_predictions.py
     deps:
-    - src/compute_yearly_predictions.py
-    - ${general_params.repo_data_folder}/train/
+      - src/compute_yearly_predictions.py
+      - ${general_params.repo_data_folder}/train/
     params:
-    - general_params.repo_data_folder
+      - general_params.repo_data_folder
+      - yearly_predictions_params
     outs:
-    - ${general_params.repo_data_folder}/yearly_predictions/
+      - ${general_params.repo_data_folder}/yearly_predictions/
   gen_scores_data:
     cmd: pixi run python src/gen_scores_data.py
     deps:
-    - src/gen_scores_data.py
-    - src/scores/
-    - ${general_params.repo_data_folder}/population_clean/
+      - src/gen_scores_data.py
+      - src/scores/
+      - ${general_params.repo_data_folder}/population_clean/
     params:
-    - general_params.repo_data_folder
+      - general_params.repo_data_folder
+      - params_segmentation.yaml:
     outs:
-    - ${general_params.repo_data_folder}/scores_raw/
+      - ${general_params.repo_data_folder}/scores_raw/
   gen_restricted_scores:
     cmd: pixi run python src/gen_restricted_scores.py
     deps:
-    - src/gen_restricted_scores.py
-    - src/scores/
-    - ${general_params.repo_data_folder}/scores_raw/
+      - src/gen_restricted_scores.py
+      - src/scores/
+      - ${general_params.repo_data_folder}/scores_raw/
     params:
-    - general_params.repo_data_folder
-    - restricted_score_params
-    - params_segmentation.yaml:
+      - general_params.repo_data_folder
+      - restricted_score_params
+      - params_segmentation.yaml:
     outs:
-    - ${general_params.repo_data_folder}/scores_restricted/
+      - ${general_params.repo_data_folder}/scores_restricted/
   compute_survival:
     cmd: pixi run python src/compute_survival.py
     deps:
-    - ${general_params.repo_data_folder}/scores_restricted/
-    - src/compute_survival.py
+      - ${general_params.repo_data_folder}/scores_restricted/
+      - src/compute_survival.py
     params:
-    - general_params.repo_data_folder
-    - survival_analysis_params
-    - params_segmentation.yaml:
+      - general_params.repo_data_folder
+      - survival_analysis_params
+      - params_segmentation.yaml:
     outs:
-    - ${general_params.repo_data_folder}/survival_analysis/
+      - ${general_params.repo_data_folder}/survival_analysis/
   set_history_scores:
     cmd: pixi run python src/set_history_scores.py
     deps:
-    - src/set_history_scores.py
-    - ${general_params.repo_data_folder}/scores_restricted/
+      - src/set_history_scores.py
+      - ${general_params.repo_data_folder}/scores_restricted/
     params:
-    - general_params.repo_data_folder
-    - set_history_score_params
-    - set_population_params.static_type_concept_ids
-    - set_history_params.history
+      - general_params.repo_data_folder
+      - set_history_score_params
+      - set_population_params.static_type_concept_ids
+      - set_history_params.history
     outs:
-    - ${general_params.repo_data_folder}/scores_history/
+      - ${general_params.repo_data_folder}/scores_history/
   scores_featurize:
     cmd: pixi run python src/scores_featurize.py
     deps:
-    - ${general_params.repo_data_folder}/scores_history/
-    - src/scores_featurize.py
-    - src/featurization/
+      - ${general_params.repo_data_folder}/scores_history/
+      - src/scores_featurize.py
+      - src/featurization/
     params:
-    - general_params.repo_data_folder
-    - featurize_params
+      - general_params.repo_data_folder
+      - featurize_params
     outs:
-    - ${general_params.repo_data_folder}/scores_features/
+      - ${general_params.repo_data_folder}/scores_features/
   scores_predict_risk:
     cmd: pixi run python src/scores_predict_risk.py
     deps:
-    - ${general_params.repo_data_folder}/scores_features/
-    - src/scores_predict_risk.py
+      - ${general_params.repo_data_folder}/scores_features/
+      - src/scores_predict_risk.py
     params:
-    - general_params.repo_data_folder
-    - set_history_score_params
-    - predictor_segmentation
+      - general_params.repo_data_folder
+      - set_history_score_params
+      - predictor_segmentation
     outs:
-    - ${general_params.repo_data_folder}/scores_predict_risk/
+      - ${general_params.repo_data_folder}/scores_predict_risk/
 
 artifacts:
   best_model:
     path: data/train/best_model.pkl
     type: model
 plots:
-- data/train/plots/images
+  - data/train/plots/images
 metrics:
-- data/train/metrics.json
+  - data/train/metrics.json

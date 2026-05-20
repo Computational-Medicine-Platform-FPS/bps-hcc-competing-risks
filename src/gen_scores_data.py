@@ -173,17 +173,27 @@ def main(
     os.makedirs(save_dir, exist_ok=True)
 
     # %%
+    # -- Start TeeOutput ----------------------------------------------
+    original_stdout = sys.stdout
+    tee = TeeOutput(save_dir / "output.log")
+    sys.stdout = tee
+
+    # %%
+    # Early exit
+    if not segmentation_params:
+        print(" Stage parameters not defined. Closing up early.")
+        # -- Restore original stdout and close file -----------------------
+        sys.stdout = original_stdout
+        tee.close()
+
+        return
+
+    # %%
     print("Params used:", flush=True)
     for pname, pvalue in params["initial_clean_params"].items():
         print_params(pname, pvalue)
     for pname, pvalue in params["set_population_params"].items():
         print_params(pname, pvalue)
-
-    # %%
-    # -- Start TeeOutput ----------------------------------------------
-    original_stdout = sys.stdout
-    tee = TeeOutput(save_dir / "output.log")
-    sys.stdout = tee
 
     # %%
     print("Loading data... ", flush=True, end="")

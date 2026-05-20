@@ -50,6 +50,74 @@ def sociodemo_cat_features(input_dir: str = "data/history/") -> pd.DataFrame:
     return df.to_pandas()
 
 
+def sociodemo_gender_features(input_dir: str = "data/history/") -> pd.DataFrame:
+    """
+    Generate some features using age, gender and location.
+
+    Parameters
+    ----------
+    input_dir : str, default = "data/history/"
+        Path to the data directory. Path is relative from git main directory.
+
+    Returns
+    -------
+    pd.DataFrame
+        DataFrame with each person_id, gender, age and location
+    """
+    # Read the tables
+    person = pl.read_parquet(root_folder / input_dir / "PERSON.parquet")
+
+    # Leave only gender
+    df = person.with_columns(
+        pl.when(pl.col("gender_concept_id") == 8507)
+        .then(True)
+        .otherwise(False)
+        .alias("Male")
+    ).select("person_id", "Male")
+
+    return df.to_pandas()
+
+
+# %%
+def sociodemo_location_features(input_dir: str = "data/history/") -> pd.DataFrame:
+    """
+    Generate some features using age, gender and location.
+
+    Parameters
+    ----------
+    input_dir : str, default = "data/history/"
+        Path to the data directory. Path is relative from git main directory.
+
+    Returns
+    -------
+    pd.DataFrame
+        DataFrame with each person_id, gender, age and location
+    """
+    # Read the tables
+    person = pl.read_parquet(root_folder / input_dir / "PERSON.parquet")
+    location = pl.read_parquet(root_folder / input_dir / "LOCATION.parquet")
+
+    df = person
+    # Create the location
+    df = df.join(
+        location["location_id", "location_source_value"],
+        on="location_id",
+        how="left",
+    )
+
+    # Leave only location
+    df = df.select(
+        pl.col(
+            [
+                "person_id",
+                "location_source_value",
+            ]
+        )
+    )
+
+    return df.to_pandas()
+
+
 def sociodemo_age_features(input_dir: str = "data/history/") -> pd.DataFrame:
     """
     Generate a feature with the age at the index_point in days.

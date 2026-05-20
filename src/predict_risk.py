@@ -58,6 +58,16 @@ def main(params_file: str = "./params.yaml"):
     sys.stdout = tee
 
     # %%
+    # Early exit
+    if not predict_risk_params:
+        print(" Stage parameters not defined. Closing up early.")
+        # -- Restore original stdout and close file -----------------------
+        sys.stdout = original_stdout
+        tee.close()
+
+        return
+
+    # %%
     # -- Print params info --------------------------------------------
     print("Params used:", flush=True)
     for pname, pvalue in params["set_history_params"].items():

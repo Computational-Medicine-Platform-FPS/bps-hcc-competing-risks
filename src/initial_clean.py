@@ -176,12 +176,18 @@ def get_patients_without_alpha1_marker():
     return patients_without_alpha1, "person_id", "no alpha1"
 
 
-def get_patients_with_less_6month_monitoring():
+def get_patients_monitored_less_than(n_days: int = 180):
     """
-    Identify HCC patients with 6 month or less between cirrosis and hcc diagnosis.
+    Identify HCC patients with n_days days or less between cirrosis and hcc diagnosis.
 
     Since cancer doubles its size every 6 months on average, a diagnosis with only
-    6 months means the cancer was already there.
+    6 months means the cancer was already there. However, this can be modulated
+    depending on the context.
+
+    Parameters
+    ----------
+    n_days : int
+        Required number of days between cirrosis and hcc diagnosis.
 
     Returns
     -------
@@ -232,7 +238,7 @@ def get_patients_with_less_6month_monitoring():
 
     # Join both by person_id and discard those where cancer_start was
     # before hcc start
-    patients_with_less_6month_monitoring = (
+    patients_monitored_less_than = (
         cirrhosis.join(
             hcc,
             left_on="person_id",
@@ -242,7 +248,7 @@ def get_patients_with_less_6month_monitoring():
         .with_columns(
             monitor_time=(pl.col("hcc_date") - pl.col("cirrhosis_date")).dt.total_days()
         )
-        .filter(pl.col("monitor_time") <= 180)
+        .filter(pl.col("monitor_time") <= n_days)
         .unique(subset="person_id")
         .get_column("person_id")
         .to_list()
@@ -253,9 +259,9 @@ def get_patients_with_less_6month_monitoring():
     # Also return the column where these patients codes are
     # Also return a message to clarify why are they removed during processing
     return (
-        patients_with_less_6month_monitoring,
+        patients_monitored_less_than,
         "person_id",
-        "less than 6 month monitoring",
+        f"less than {n_days} days monitoring",
     )
 
 
@@ -354,9 +360,10 @@ def main(params_file: str = "./params.yaml"):
         print(" - remove patients with no alpha-1-fetoprotein marker")
         codes_to_remove.append(get_patients_without_alpha1_marker())
 
-    if clean_params.get("remove_less_6month_monitoring", False):
+    if clean_params.get("patients_monitored_less_than", False):
+        n_days = clean_params["patients_monitored_less_than"]
         print(" - remove patients with less than 6 months of monitoring")
-        codes_to_remove.append(get_patients_with_less_6month_monitoring())
+        codes_to_remove.append(get_patients_monitored_less_than(n_days))
 
     if clean_params.get("remove_with_pregnancy", False):
         print(" - remove patients with pregnancy-related icd10 codes")

@@ -59,6 +59,11 @@ coverage.xml
 .pytest_cache/
 cover/
 
+# pytest artifacts
+.pytest_cache/
+/tmp/
+pytest-*/
+
 # Translations
 *.mo
 *.pot

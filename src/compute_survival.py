@@ -51,17 +51,27 @@ def main(
     os.makedirs(output_dir, exist_ok=True)
 
     # %%
+    # -- Start TeeOutput ----------------------------------------------
+    original_stdout = sys.stdout
+    tee = TeeOutput(output_dir / "output.log")
+    sys.stdout = tee
+
+    # %%
+    # Early exit
+    if not surv_params:
+        print(" Stage parameters not defined. Closing up early.")
+        # -- Restore original stdout and close file -----------------------
+        sys.stdout = original_stdout
+        tee.close()
+
+        return
+
+    # %%
     print("Params used:", flush=True)
     for pname, pvalue in surv_params.items():
         print_params(pname, pvalue)
     for pname, pvalue in segmentation_params.items():
         print_params(pname, pvalue)
-
-    # %%
-    # -- Start TeeOutput ----------------------------------------------
-    original_stdout = sys.stdout
-    tee = TeeOutput(output_dir / "output.log")
-    sys.stdout = tee
 
     # %%
     # -- load relevant tables -----------------------------------------
