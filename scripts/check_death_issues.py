@@ -225,7 +225,12 @@ lo_pos_nodeath = prob_to_log_odds(prob_pos_nodeath)
 lo_neg_nodeath = prob_to_log_odds(prob_neg_nodeath)
 
 # Prevalence reference line (3.1% → log odds)
-prevalence_lo = prob_to_log_odds(np.array([0.031]))[0]
+prevalence_p = cv_results["test_PV"][idx_split]
+prevalence_lo = prob_to_log_odds(np.array([prevalence_p]))[0]
+
+# Optimal threshold line (from cv_results, in probability → log odds)
+optimal_threshold_p = cv_results["optimal_threshold"][idx_split]
+optimal_threshold_lo = prob_to_log_odds(np.array([optimal_threshold_p]))[0]
 
 # ── Plot ───────────────────────────────────────────────────────────────────────
 fig, axes = plt.subplots(1, 2, figsize=(15, 5))
@@ -270,14 +275,24 @@ for key, data, label in groups:
         label=label,
     )
 
-# axes[0].axvline(
-#     prevalence_lo, color="black", linestyle="--",
-#     linewidth=1.2, alpha=0.7, label=f"Prevalence reference ({prevalence_lo:.2f})"
-# )
-# axes[0].axvline(
-#     0, color="gray", linestyle=":",
-#     linewidth=1, alpha=0.5, label="Log-odds = 0 (p=0.5)"
-# )
+axes[0].axvline(
+    prevalence_lo,
+    color="black",
+    linestyle="--",
+    linewidth=1.2,
+    alpha=0.7,
+    label=f"Prevalence reference ({prevalence_lo:.2f})",
+)
+
+axes[0].axvline(
+    optimal_threshold_lo,
+    color="red",
+    linestyle="-",
+    linewidth=1.2,
+    alpha=0.7,
+    label=f"Optimal threshold ({optimal_threshold_lo:.2f})",
+)
+
 axes[0].set_title("KDE — Log Odds of Predicted Probability", fontsize=11)
 axes[0].set_xlabel("Log Odds")
 axes[0].set_ylabel("Density")
@@ -306,10 +321,22 @@ for i, (key, data, _) in enumerate(groups, start=1):
     x_jitter = np.random.normal(i, 0.06, size=len(data))
     axes[1].scatter(x_jitter, data, color=PALETTE[key], alpha=0.15, s=5, zorder=2)
 
-# axes[1].axhline(
-#     prevalence_lo, color="black", linestyle="--",
-#     linewidth=1.2, alpha=0.7, label=f"Prevalence reference ({prevalence_lo:.2f})"
-# )
+axes[1].axhline(
+    prevalence_lo,
+    color="black",
+    linestyle="--",
+    linewidth=1.2,
+    alpha=0.7,
+    label=f"Prevalence reference ({prevalence_lo:.2f})",
+)
+axes[1].axhline(
+    optimal_threshold_lo,
+    color="red",
+    linestyle="-",
+    linewidth=1.2,
+    alpha=0.7,
+    label=f"Optimal threshold ({optimal_threshold_lo:.2f})",
+)
 axes[1].set_title("Boxplot — Log Odds of Predicted Probability", fontsize=11)
 axes[1].set_xticks(range(1, 5))
 axes[1].set_xticklabels(box_labels, fontsize=8, rotation=15)
