@@ -21,7 +21,7 @@ initial_clean_params:
   remove_with_previous_transplant: true
   patients_monitored_less_than: 180
   remove_with_pregnancy: true
-  remove_with_death_n_days_before_index: 730
+  remove_with_death_n_days_before_index: 0
 
 # -- set_population params --
 set_population_params:
