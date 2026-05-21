@@ -46,9 +46,9 @@ with dvc.api.open("data/train/cv_results.pkl", rev=rev, mode="rb") as f:
 
 # Load features
 with dvc.api.open("data/train/X.parquet", rev=rev, mode="rb") as f:
-    X = pl.read_parquet(f)
+    X = pl.from_pandas(pd.read_parquet(f).reset_index())
 with dvc.api.open("data/train/X_original.parquet", rev=rev, mode="rb") as f:
-    X_original = pl.read_parquet(f)
+    X_original = pl.from_pandas(pd.read_parquet(f).reset_index())
 
 # Load outcome to classify by case vs control
 with dvc.api.open(f"data/{stage}/outcome.parquet", rev=rev, mode="rb") as f:
@@ -78,6 +78,11 @@ df_full
 # Retrieve the split probabilities
 idx_split = 0
 
+# Get the estimator
+estimator = cv_results["estimator"][idx_split][-1]
+# Optimal threshold line (from cv_results, in probability → log odds)
+optimal_threshold_p = cv_results["optimal_threshold"][idx_split]
+
 # Get the list of patients and their data
 train_patients = cv_results["indices"]["train"][idx_split]
 calib_patients = cv_results["indices"]["calib"][idx_split]
@@ -94,10 +99,21 @@ patients_used_in_train_calib_test = list(
 )
 
 # %%
-# Make sure all patients used in training do not die
+# Check presence of death in train and calib
 df_full.join(X, on="person_id", how="right").filter(
     pl.col("person_id").is_in(patients_used_in_train_calib_test)
 ).group_by("death", "outcome").len()
+
+# %%
+# Check predictions on test set
+pl.DataFrame(
+    estimator.predict_proba(X_test.drop("person_id")),
+    schema=["prob_hcc0", "prob_hcc1"],
+).with_columns(
+    (pl.col("prob_hcc1") >= optimal_threshold_p).alias("pred_hcc1")
+).group_by(
+    "pred_hcc1"
+).len()
 
 
 # %%
@@ -111,19 +127,20 @@ df_full.join(X_to_test, on="person_id", how="right").group_by("death", "outcome"
 
 # %%
 # Get the estimator and their probabilities
-estimator = cv_results["estimator"][idx_split][-1]
 proba = pl.DataFrame(
     estimator.predict_proba(X_to_test.drop("person_id")),
     schema=["prob_hcc0", "prob_hcc1"],
 )
 # Append the person_id
-proba = proba.with_columns(X_to_test)
+proba = proba.with_columns(X_to_test.select("person_id"))
+
 
 # Put the probabilities in df for later
 df = df_full.join(
     proba.select("person_id", "prob_hcc0", "prob_hcc1"), on="person_id", how="right"
-)
-df
+).with_columns((pl.col("prob_hcc1") >= optimal_threshold_p).alias("pred_hcc1"))
+
+df.group_by("pred_hcc1").len()
 
 
 # %%
@@ -224,12 +241,11 @@ lo_pos_death = prob_to_log_odds(prob_pos_death)
 lo_pos_nodeath = prob_to_log_odds(prob_pos_nodeath)
 lo_neg_nodeath = prob_to_log_odds(prob_neg_nodeath)
 
-# Prevalence reference line (3.1% → log odds)
+# Prevalence reference line
 prevalence_p = cv_results["test_PV"][idx_split]
 prevalence_lo = prob_to_log_odds(np.array([prevalence_p]))[0]
 
-# Optimal threshold line (from cv_results, in probability → log odds)
-optimal_threshold_p = cv_results["optimal_threshold"][idx_split]
+# Optimal threshold line
 optimal_threshold_lo = prob_to_log_odds(np.array([optimal_threshold_p]))[0]
 
 # ── Plot ───────────────────────────────────────────────────────────────────────
@@ -243,13 +259,13 @@ fig.suptitle(
 groups = [
     (
         0,
-        lo_neg_death,
-        f"HCC=0 | Death    (n={len(lo_neg_death)},   μ={lo_neg_death.mean():.2f})",
+        lo_pos_death,
+        f"HCC=1 | Death    (n={len(lo_pos_death)},   μ={lo_pos_death.mean():.2f})",
     ),
     (
         1,
-        lo_pos_death,
-        f"HCC=1 | Death    (n={len(lo_pos_death)},   μ={lo_pos_death.mean():.2f})",
+        lo_neg_death,
+        f"HCC=0 | Death    (n={len(lo_neg_death)},   μ={lo_neg_death.mean():.2f})",
     ),
     (
         2,
