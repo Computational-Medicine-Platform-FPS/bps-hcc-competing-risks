@@ -140,7 +140,12 @@ def main(
 
         # %%
         # Add durations columns
+        n_initial = restricted_score_tmp.shape[0]
         restricted_score_tmp = process_survival_data(restricted_score_tmp)
+        print(
+            f" {n_initial-restricted_score_tmp.shape[0]:>6} patients without",
+            "valid records before index_date were removed",
+        )
 
         # %%
         # -- Filter hcc patients at index_point (start of the study) ------
