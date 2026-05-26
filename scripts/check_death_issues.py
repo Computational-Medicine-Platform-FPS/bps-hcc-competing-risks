@@ -19,6 +19,9 @@ import polars as pl
 import seaborn as sns
 from dotenv import find_dotenv
 from interpret.glassbox import ExplainableBoostingClassifier
+from sklearn.metrics import confusion_matrix
+
+from src.utils.metrics import calculate_confusion_matrix_metrics
 
 # %%
 os.chdir(os.path.dirname(find_dotenv()))
@@ -38,6 +41,7 @@ print(os.getcwd())
 
 rev = "roman-zips"
 rev = "astir-vega"  # Removing all deaths in train
+
 stage = "population_clean"
 
 # Load cv_results
@@ -46,9 +50,17 @@ with dvc.api.open("data/train/cv_results.pkl", rev=rev, mode="rb") as f:
 
 # Load features
 with dvc.api.open("data/train/X.parquet", rev=rev, mode="rb") as f:
-    X = pl.from_pandas(pd.read_parquet(f).reset_index())
-with dvc.api.open("data/train/X_original.parquet", rev=rev, mode="rb") as f:
-    X_original = pl.from_pandas(pd.read_parquet(f).reset_index())
+    X = pd.read_parquet(f)
+
+try:
+    with dvc.api.open("data/train/X_original.parquet", rev=rev, mode="rb") as f:
+        X_original = pd.read_parquet(f)
+except Exception as e:
+    print(f"Could not load X_original.parquet: {e}")
+    X_original = None
+
+with dvc.api.open("data/train/y.parquet", rev=rev, mode="rb") as f:
+    y = pd.read_parquet(f)
 
 # Load outcome to classify by case vs control
 with dvc.api.open(f"data/{stage}/outcome.parquet", rev=rev, mode="rb") as f:
@@ -79,61 +91,64 @@ df_full
 idx_split = 0
 
 # Get the estimator
-estimator = cv_results["estimator"][idx_split][-1]
+pipeline = cv_results["estimator"][idx_split]
 # Optimal threshold line (from cv_results, in probability → log odds)
 optimal_threshold_p = cv_results["optimal_threshold"][idx_split]
 
 # Get the list of patients and their data
-train_patients = cv_results["indices"]["train"][idx_split]
-calib_patients = cv_results["indices"]["calib"][idx_split]
-test_patients = cv_results["indices"]["test"][idx_split]
+train_idx = cv_results["indices"]["train"][idx_split]
+calib_idx = cv_results["indices"]["calib"][idx_split]
+test_idx = cv_results["indices"]["test"][idx_split]
 
-X_train = pl.DataFrame(X[train_patients])
-X_calib = pl.DataFrame(X[calib_patients])
-X_test = pl.DataFrame(X[test_patients])
+# Take the actual patients for each split
+X_train, X_calib, X_test = X.iloc[train_idx], X.iloc[calib_idx], X.iloc[test_idx]
+y_train, y_calib, y_test = y.iloc[train_idx], y.iloc[calib_idx], y.iloc[test_idx]
 
 # Get all patients that are not in train or calib
-patients_used_in_train_calib = list(set(train_patients).union(set(calib_patients)))
+patients_used_in_train_calib = list(set(X_train.index).union(set(X_calib.index)))
 patients_used_in_train_calib_test = list(
-    set(train_patients).union(set(calib_patients)).union(set(test_patients))
+    set(X_train.index).union(set(X_calib.index)).union(set(X_test.index))
 )
 
 # %%
 # Check presence of death in train and calib
-df_full.join(X, on="person_id", how="right").filter(
-    pl.col("person_id").is_in(patients_used_in_train_calib_test)
+df_full.join(pl.from_pandas(X.reset_index()), on="person_id", how="right").filter(
+    pl.col("person_id").is_in(patients_used_in_train_calib)
 ).group_by("death", "outcome").len()
 
 # %%
 # Check predictions on test set
-pl.DataFrame(
-    estimator.predict_proba(X_test.drop("person_id")),
-    schema=["prob_hcc0", "prob_hcc1"],
-).with_columns(
+y_proba = pipeline.predict_proba(X_test)[:, 1]
+y_pred = (y_proba >= optimal_threshold_p).astype(int)
+
+pl.DataFrame({"prob_hcc1": y_proba, "pred_hcc1": y_pred}).with_columns(
     (pl.col("prob_hcc1") >= optimal_threshold_p).alias("pred_hcc1")
-).group_by(
-    "pred_hcc1"
-).len()
+).group_by("pred_hcc1").len()
 
 
 # %%
 # Now compute probabilities for all patients that are not in train or calib,
 # which includes test and all the rest of the population who actually died
-X_to_test = pl.DataFrame(X_original).filter(
-    ~pl.col("person_id").is_in(patients_used_in_train_calib)
+if X_original is None:
+    print("X_original not available, plotting for test population.")
+    X_to_test = pl.from_pandas(X_test.reset_index())
+else:
+    X_to_test = pl.DataFrame(X_original.reset_index()).filter(
+        ~pl.col("person_id").is_in(patients_used_in_train_calib)
+    )
+
+print(
+    df_full.join(X_to_test, on="person_id", how="right")
+    .group_by("death", "outcome")
+    .len()
 )
 
-df_full.join(X_to_test, on="person_id", how="right").group_by("death", "outcome").len()
-
-# %%
-# Get the estimator and their probabilities
 proba = pl.DataFrame(
-    estimator.predict_proba(X_to_test.drop("person_id")),
+    pipeline.predict_proba(X_to_test.drop("person_id")),
     schema=["prob_hcc0", "prob_hcc1"],
 )
 # Append the person_id
 proba = proba.with_columns(X_to_test.select("person_id"))
-
 
 # Put the probabilities in df for later
 df = df_full.join(
@@ -364,3 +379,5 @@ plt.savefig(
     "data/analysis/death/hcc_log_odds_distributions.png", dpi=150, bbox_inches="tight"
 )
 plt.show()
+
+# %%
