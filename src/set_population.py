@@ -17,6 +17,7 @@ defined in section set_population_params in params.yaml
     - outcome: Bool indicating if the patient has the main diagnosis (1) or not (0).
 """
 
+# %%
 import argparse
 import os
 import pathlib
@@ -38,6 +39,7 @@ from src.utils.tables import (
 from src.utils.TeeOutput import TeeOutput, print_params
 
 
+# %%
 def filter_population(
     df: pd.DataFrame | pl.DataFrame,
     start_date: str,
@@ -102,6 +104,7 @@ def filter_population(
     return filtered_df
 
 
+# %%
 def main(params):
 
     # -- Parameters ---------------------------------------------------
@@ -280,6 +283,55 @@ def main(params):
     # -> Some patients might not have an index_date assigned. (e.g. controls)
     #    without any visits) We want to remove these.
     ppl_outcome = outcome.get_column("person_id").unique().to_list()
+
+    # Assign deaths
+    print("Processing deaths...")
+    # Make sure we only see death that occurred before the end of the study period
+    deaths_tmp = deaths.with_columns(
+        pl.when(
+            pl.col("death_date")
+            > datetime.strptime(population_params["end_date"], "%Y-%m-%d")
+        )
+        .then(None)
+        .otherwise(pl.col("death_date"))
+        .alias("death_date")
+    ).drop_nulls("death_date")
+
+    # Control that has died, just needs to change index_date to death_date
+    case_A = (pl.col("outcome") == 0) & (pl.col("death_date").is_not_null())
+    # For cases, if death happened before hcc, then change it
+    case_B = (pl.col("outcome") == 1) & (pl.col("death_date") < pl.col("index_date"))
+    # Otherwise, leave it as is.
+
+    outcome = (
+        outcome.join(
+            deaths_tmp.select("person_id", "death_date"), on="person_id", how="left"
+        )
+        .with_columns((pl.col("death_date").is_not_null()).alias("death"))
+        .with_columns(
+            # Outcome column
+            # If CASE A or B, change the outcome
+            pl.when(case_A | case_B)
+            .then(pl.lit(2))
+            .otherwise(pl.col("outcome"))
+            .alias("outcome"),
+            # index_date column
+            # If death_date is null, leave as is
+            pl.when(pl.col("death_date").is_null()).then(pl.col("index_date"))
+            # If CASE A or B, change the index_date
+            .when(case_A | case_B)
+            .then(pl.col("death_date"))
+            .otherwise(pl.col("index_date"))
+            .alias("index_date"),
+        )
+    )
+    with pl.Config(
+        set_tbl_formatting="MARKDOWN",
+        set_float_precision=4,
+        set_tbl_hide_column_data_types=True,
+        set_tbl_hide_dataframe_shape=True,
+    ):
+        print(outcome["outcome"].value_counts(normalize=True).sort("outcome"))
 
     # -- Save outcome
     outcome.write_parquet(output_dir / "outcome.parquet")
