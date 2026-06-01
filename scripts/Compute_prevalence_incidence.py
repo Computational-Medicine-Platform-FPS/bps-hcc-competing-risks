@@ -624,5 +624,6 @@ table1 = TableOne(
 table1
 
 # %%
+rev = "biped-crag"
 results = build_n_history(rev)
 _ = [print(line) for line in results]

@@ -39,8 +39,8 @@ print(os.getcwd())
 # "pappy-pech",  # as as unlet-gude, but without less than 3 month monitoring
 # "biped-crag",  # as as unlet-gude, but without less than 6 month monitoring
 
-rev = "roman-zips"
-rev = "astir-vega"  # Removing all deaths in train
+rev = "roman-zips"  # Training normally,
+# rev = "astir-vega"  # Removing all deaths in train, testing on test (without train) and all dead patients
 
 stage = "population_clean"
 
@@ -324,6 +324,8 @@ axes[0].axvline(
     label=f"Optimal threshold ({optimal_threshold_lo:.2f})",
 )
 
+axes[0].set_xticks(range(-10, 2))
+axes[0].set_xlim(-10, 2)
 axes[0].set_title("KDE — Log Odds of Predicted Probability", fontsize=11)
 axes[0].set_xlabel("Log Odds")
 axes[0].set_ylabel("Density")
