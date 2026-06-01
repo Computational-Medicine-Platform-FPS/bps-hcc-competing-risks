@@ -197,6 +197,22 @@ def resolve_model_params(model_params: dict | None, scoring: dict) -> dict:
     return model_params
 
 
+def compute_sample_weights(y_train):
+    "Compute sample weights for the model"
+    # Sample Weights
+    # HCC is usually around 4%, force the model to pay attention
+    clases, conteos = np.unique(y_train, return_counts=True)
+    total_muestras = len(y_train)
+
+    # Formula: Total / (Num_Clases * Muestras_de_esa_clase)
+    pesos_dic = {
+        c: total_muestras / (len(clases) * conteo) for c, conteo in zip(clases, conteos)
+    }
+    pesos_train = np.array([pesos_dic[clase] for clase in y_train])
+
+    return pesos_train
+
+
 def build_pipeline(
     train_params: dict,
     gen_params: dict,
@@ -298,9 +314,16 @@ def train_cv_folds(
         cv_results["indices"]["calib"].append(np.array(original_calib_idx))
         cv_results["indices"]["train"].append(np.array(original_train_idx))
 
+        # Compute the weights so we pay more attention to underrepresented classes
+        pesos_score = compute_sample_weights(y_train)
+
+        # Define dictionary to run at fit time
+        fit_params = {}
+        fit_params["classifier__sample_weight"] = pesos_score
+
         # Train and save fitted pipeline
         clf_tmp = clone(clf)
-        clf_tmp.fit(X_train, y_train)
+        clf_tmp.fit(X_train, y_train, **fit_params)
         cv_results["estimator"].append(clf_tmp)
 
         # # Find threshold on calibration set
