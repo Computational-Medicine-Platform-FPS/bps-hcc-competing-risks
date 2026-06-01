@@ -303,45 +303,45 @@ def train_cv_folds(
         clf_tmp.fit(X_train, y_train)
         cv_results["estimator"].append(clf_tmp)
 
-        # Find threshold on calibration set
-        y_calib_proba = clf_tmp.predict_proba(X_calib)[:, 1]
-        optimal_threshold = find_threshold_for_fpr(
-            y_calib,
-            y_calib_proba,
-            fpr_target=train_params["fpr_target"],
-        )
-        cv_results["optimal_threshold"].append(optimal_threshold)
+        # # Find threshold on calibration set
+        # y_calib_proba = clf_tmp.predict_proba(X_calib)[:, 1]
+        # optimal_threshold = find_threshold_for_fpr(
+        #     y_calib,
+        #     y_calib_proba,
+        #     fpr_target=train_params["fpr_target"],
+        # )
+        # cv_results["optimal_threshold"].append(optimal_threshold)
 
-        # Compute fold metrics
-        splits_dict = {
-            "train": (X_train, y_train),
-            "calib": (X_calib, y_calib),
-            "test": (X_test, y_test),
-        }
-        metrics_fold = {}
-        for split, (X_split, y_split) in splits_dict.items():
-            # Compute confusion matrix
-            y_proba = clf_tmp.predict_proba(X_split)[:, 1]
-            y_pred = (y_proba >= optimal_threshold).astype(int)
-            cm_split = confusion_matrix(y_split, y_pred)
-            metrics_split = calculate_confusion_matrix_metrics(cm_split)
-            # Save metrics from confusion matrix
-            metrics_fold.update(
-                {f"{split}_{key}": value for key, value in metrics_split.items()}
-            )
-            # Add the area under the curves
-            split_roc_auc = roc_auc_score(y_split, y_proba)
-            split_pr_auc = average_precision_score(y_split, y_proba)
-            metrics_fold.update(
-                {f"{split}_AUROC": split_roc_auc, f"{split}_AVG_PREC": split_pr_auc}
-            )
+        # # Compute fold metrics
+        # splits_dict = {
+        #     "train": (X_train, y_train),
+        #     "calib": (X_calib, y_calib),
+        #     "test": (X_test, y_test),
+        # }
+        # metrics_fold = {}
+        # for split, (X_split, y_split) in splits_dict.items():
+        #     # Compute confusion matrix
+        #     y_proba = clf_tmp.predict_proba(X_split)[:, 1]
+        #     y_pred = (y_proba >= optimal_threshold).astype(int)
+        #     cm_split = confusion_matrix(y_split, y_pred)
+        #     metrics_split = calculate_confusion_matrix_metrics(cm_split)
+        #     # Save metrics from confusion matrix
+        #     metrics_fold.update(
+        #         {f"{split}_{key}": value for key, value in metrics_split.items()}
+        #     )
+        #     # Add the area under the curves
+        #     split_roc_auc = roc_auc_score(y_split, y_proba)
+        #     split_pr_auc = average_precision_score(y_split, y_proba)
+        #     metrics_fold.update(
+        #         {f"{split}_AUROC": split_roc_auc, f"{split}_AVG_PREC": split_pr_auc}
+        #     )
 
-        # Save fold metrics
-        for key, value in metrics_fold.items():
-            if key not in cv_results:
-                cv_results[key] = [value]
-            else:
-                cv_results[key].append(value)
+        # # Save fold metrics
+        # for key, value in metrics_fold.items():
+        #     if key not in cv_results:
+        #         cv_results[key] = [value]
+        #     else:
+        #         cv_results[key].append(value)
 
     return cv_results
 
@@ -395,14 +395,14 @@ def save_results(
     pd.DataFrame(X).to_parquet(save_dir / "X.parquet")
     pd.DataFrame(y).to_parquet(save_dir / "y.parquet")
 
-    # Create and save the figure with the aucs
-    plt.style.use("seaborn-v0_8-whitegrid")
-    axes = plot_cv_aucs(cv_results, X, y)
-    fig = axes[0, 0].get_figure()
-    plt.close()
+    # # Create and save the figure with the aucs
+    # plt.style.use("seaborn-v0_8-whitegrid")
+    # axes = plot_cv_aucs(cv_results, X, y)
+    # fig = axes[0, 0].get_figure()
+    # plt.close()
 
-    # Save figure
-    fig.savefig(save_dir / "aucs.png")
+    # # Save figure
+    # fig.savefig(save_dir / "aucs.png")
 
     # Save cv_results
     with open(save_dir / "cv_results.pkl", "wb") as f:
@@ -419,8 +419,8 @@ def save_results(
             str(save_dir / "best_model.pkl"),
             type="model",
         )
-        # Log the aucs image
-        live.log_image("aucs.png", fig)
+        # # Log the aucs image
+        # live.log_image("aucs.png", fig)
         # Log the metrics
         for key, value in cv_results.items():
             if key.startswith("test"):
@@ -522,9 +522,9 @@ def main(params_file: str = "./params.yaml"):
 
     # %%
     # -- Metrics ------------------------------------------------------
-    print("Computing metrics... ", flush=True, end="")
-    compute_final_metrics(cv_results)
-    print("Done!", flush=True)
+    # print("Computing metrics... ", flush=True, end="")
+    # compute_final_metrics(cv_results)
+    # print("Done!", flush=True)
 
     # %%
     # -- Save ---------------------------------------------------------
