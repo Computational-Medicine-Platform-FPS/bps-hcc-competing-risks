@@ -26,7 +26,7 @@ from dotenv import find_dotenv
 from matplotlib.backends.backend_pdf import PdfPages
 
 from src.scores.dataprep import fix_measurements
-from src.scores.score_computation import calculate_apri_score
+from src.scores.score_computation import calculate_a3b_score_3, calculate_apri_score
 from src.utils.tables import add_concept_name_column
 
 # Switch to workspace, just in case
@@ -567,8 +567,8 @@ if __name__ == "__main__":
 # Check the dx by code vs by APRI
 from tableone import TableOne
 
-rev = "lived-ages"
-df = load_and_prepare_data(rev, stage="population")
+rev = "biped-crag"
+df = load_and_prepare_data(rev, stage="population_clean")
 
 df_2 = (
     df.with_columns(
@@ -626,3 +626,53 @@ table1
 # %%
 results = build_n_history(rev)
 _ = [print(line) for line in results]
+
+# %%
+# Compute mean follow up for a3G ppl.
+rev = "biped-crag"
+stage = "population_clean"
+
+# Load outcome
+with dvc.api.open(f"data/{stage}/outcome.parquet", rev=rev, mode="rb") as f:
+    outcome = pl.read_parquet(f)
+    hcc_cases = outcome.filter(pl.col("outcome") == 1).select("person_id", "index_date")
+
+# OBSERVATION_PERIOD
+# Load
+with dvc.api.open(f"data/{stage}/OBSERVATION_PERIOD.parquet", rev=rev, mode="rb") as f:
+    observation_period = pl.read_parquet(f)
+
+    # Get last observation period
+    obs_periods = (
+        observation_period.group_by("person_id")
+        .agg(
+            [
+                pl.col("observation_period_start_date").min().alias("obs_start"),
+                pl.col("observation_period_end_date").max().alias("obs_end"),
+            ]
+        )
+        .with_columns(
+            [
+                pl.col("obs_start").cast(pl.Date),
+                pl.col("obs_end").cast(pl.Date),
+            ]
+        )
+    )
+
+with dvc.api.open(f"data/scores_raw/scores.parquet", rev=rev, mode="rb") as f:
+    scores_raw = pl.read_parquet(f)
+    A3G = (
+        calculate_a3b_score_3(scores_raw)
+        .filter(pl.col("A3B_score_3").is_not_null())
+        .group_by("person_id")
+        .agg(pl.all().sort_by("measurement_date").first())
+        .select("person_id", "measurement_date", "A3B_score_3")
+    )
+
+# join everything
+follow_up = (
+    A3G.join(hcc_cases, on="person_id", how="left")
+    .join(obs_periods, on="person_id", how="left")
+    .drop_nulls()
+)
+follow_up
