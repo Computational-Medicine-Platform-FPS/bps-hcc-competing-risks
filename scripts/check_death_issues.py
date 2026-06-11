@@ -22,6 +22,7 @@ from interpret.glassbox import ExplainableBoostingClassifier
 from sklearn.metrics import confusion_matrix
 
 from src.utils.metrics import calculate_confusion_matrix_metrics
+from src.utils.tables import add_concept_name_column
 
 # %%
 os.chdir(os.path.dirname(find_dotenv()))
@@ -71,6 +72,17 @@ with dvc.api.open(f"data/{stage}/DEATH.parquet", rev=rev, mode="rb") as f:
     death = pl.read_parquet(f)
 death = death.select("person_id", "death_date")
 
+with dvc.api.open(
+    f"data/{stage}/CONDITION_OCCURRENCE.parquet", rev=rev, mode="rb"
+) as f:
+    cond = pl.read_parquet(f)
+with dvc.api.open(f"data/{stage}/CONCEPT.parquet", rev=rev, mode="rb") as f:
+    concept = pl.read_parquet(f)
+cond = add_concept_name_column(
+    cond, "condition_source_concept_id", concept, output_frame="polars"
+)
+with dvc.api.open(f"data/{stage}/PERSON.parquet", rev=rev, mode="rb") as f:
+    person = pl.read_parquet(f)
 
 # %%
 # Load full data
@@ -329,6 +341,7 @@ axes[0].set_xlim(-10, 2)
 axes[0].set_title("KDE — Log Odds of Predicted Probability", fontsize=11)
 axes[0].set_xlabel("Log Odds")
 axes[0].set_ylabel("Density")
+axes[1].set_ylim(0, 0.5)
 axes[0].legend(fontsize=8)
 
 # ── Right: Boxplot ─────────────────────────────────────────────────────────────
@@ -374,6 +387,7 @@ axes[1].set_title("Boxplot — Log Odds of Predicted Probability", fontsize=11)
 axes[1].set_xticks(range(1, 5))
 axes[1].set_xticklabels(box_labels, fontsize=8, rotation=15)
 axes[1].set_ylabel("Log Odds")
+axes[1].set_ylim(-12, 2)
 axes[1].legend(fontsize=8)
 
 plt.tight_layout()
@@ -382,4 +396,84 @@ plt.savefig(
 )
 plt.show()
 
+# %%
+# What happens to FP patients with HCC=0 | Death=1
+
+# Retrieve the False Positive patients that died
+df_FP = df.filter(
+    (pl.col("pred_hcc1") == 1) & (pl.col("outcome") == 0) & (pl.col("death") == "Yes")
+)
+patients_FP = df_FP.select("person_id").unique().get_column("person_id").to_list()
+print(f"{len(patients_FP)} unique FP patients that died in test split")
+
+# Death table does not provide cause of death.
+# Let's try mix it with Condition_Occurrence to see
+
+tmp = (
+    death.filter(pl.col("person_id").is_in(patients_FP))
+    .join(cond, on="person_id", how="left")
+    .with_columns(
+        (pl.col("death_date") - pl.col("condition_start_date"))
+        .dt.total_days()
+        .alias("time_to_death")
+    )
+    .filter(pl.col("time_to_death") <= 7)
+    .group_by("condition_source_value", "condition_source_concept_name")
+    .agg(
+        pl.col("condition_source_concept_name").count().alias("count"),
+        pl.col("condition_source_concept_name").count().alias("count"),
+    )
+    .sort("count", descending=True)
+)
+tmp
+
+# %%
+# Cause of death of FP
+hosp = pl.read_csv(
+    "data/raw_bps/Hepatocarcinoma Hospitalizaciones_v2.txt", separator="|"
+)
+FP_deaths = (
+    death.filter(pl.col("person_id").is_in(patients_FP))
+    .join(person.select("person_id", "person_source_value"), on="person_id", how="left")
+    .join(hosp, left_on="person_source_value", right_on="COD_NUHSA_ENC", how="left")
+    .filter(pl.col("COD_TIPO_ALTA") == 5)
+    .group_by("COD_CIE", "DESC_CIE_NORMALIZADO")
+    .agg(
+        pl.col("DESC_CIE_NORMALIZADO").count().alias("count"),
+        # pl.col("person_id").n_unique().alias("unique_patients"),
+    )
+    .sort("count", descending=True)
+)
+
+print(f"{len(patients_FP)} unique FP patients that died in test split")
+FP_deaths
+
+# %%
+# Cause of death of TP
+patients_TP = (
+    df.filter(
+        (pl.col("pred_hcc1") == 1)
+        & (pl.col("outcome") == 1)
+        & (pl.col("death") == "Yes")
+    )
+    .select("person_id")
+    .unique()
+    .get_column("person_id")
+    .to_list()
+)
+print(f"{len(patients_TP)} unique TP patients that died in test split")
+
+TP_deaths = (
+    death.filter(pl.col("person_id").is_in(patients_TP))
+    .join(person.select("person_id", "person_source_value"), on="person_id", how="left")
+    .join(hosp, left_on="person_source_value", right_on="COD_NUHSA_ENC", how="left")
+    .filter(pl.col("COD_TIPO_ALTA") == 5)
+    .group_by("COD_CIE", "DESC_CIE_NORMALIZADO")
+    .agg(
+        pl.col("person_id").n_unique().alias("unique_patients"),
+    )
+    .with_columns((pl.col("unique_patients") / total_patients).alias("proportion"))
+    .sort("proportion", descending=True)
+)
+TP_deaths
 # %%
