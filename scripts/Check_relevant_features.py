@@ -437,14 +437,15 @@ rev_dict = {
     "enate-hunt": [30, 1095],
     "amber-many": [180, 1095],
     "uveal-snug": [365, 1095],
+    "gulfy-slob": [365, 1095],
 }
 
 
 # %%
 # -- Single split ------------------------------------
 # Rev and feature starter string
-rev = "brood-lure"
-start_str = "median albumin"
+rev = "gulfy-slob"
+start_str = "median platelets"
 # Define split number
 idx_split = 0
 
@@ -456,7 +457,7 @@ with dvc.api.open("data/raw/CONCEPT.parquet", rev=rev, mode="rb") as f:
 # Use All Cross Validation data
 rev_data = load_rev_data(rev)
 
-
+# %%
 # data_dict = get_split_data(rev_data, idx_split)
 model_split = rev_data["cv_results"]["estimator"][idx_split]
 
@@ -504,7 +505,6 @@ fig = plot_feature_function(X_feature, y_feature, feature_name, bins)
 
 fig = adapt_to_feature(fig)
 
-
 plt.tight_layout()
 plt.show()
 
@@ -512,6 +512,29 @@ plt.show()
 #     f"./sandbox/report_2026-03-27/{feature_row['original_feature'].item()}.png",
 #     dpi=300,
 # )
+
+# %%
+# For the three case outcome
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 6))
+
+fig.suptitle(feature_name)
+
+# Plot score function
+ax1.plot(X_feature, y_feature[:, 0], ls="-", marker=".", label="Controls")
+ax1.plot(X_feature, y_feature[:, 1], ls="-", marker=".", label="HCC")
+ax1.plot(X_feature, y_feature[:, 2], ls="-", marker=".", label="Deaths")
+ax1.set_ylabel("Score")
+ax1.set_title(f"Score Function")
+ax1.grid(True)
+
+ax2.hist(X_feature, bins=bins, density=True)
+ax2.set_ylabel("Counts")
+# ax2.set_title(f"Distribution")
+ax2.grid(True)
+
+fig.legend()
+plt.tight_layout()
+plt.show()
 
 # %%
 # -- Plot all splits and best model --
@@ -728,10 +751,16 @@ fig = adapt_to_feature(fig, start_str)
 # %%
 # To test if our graph is the same as the one they draw
 if False:
+
     from interpret import set_visualize_provider, show
     from interpret.provider import InlineProvider
 
     set_visualize_provider(InlineProvider())
+
+    rev = "gulfy-slob"
+    i_split = 0
+    rev_data = load_rev_data(rev)
+    model_split = rev_data["cv_results"]["estimator"][i_split]
 
     global_explanation = model_split[-1].explain_global()
     show(global_explanation)
