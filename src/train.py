@@ -314,12 +314,13 @@ def train_cv_folds(
             "train": np.array(original_train_idx),
         }
 
-        # Compute the weights so we pay more attention to underrepresented classes
-        pesos_score = compute_sample_weights(y_train)
-
         # Define dictionary to run at fit time
         fit_params = {}
-        fit_params["classifier__sample_weight"] = pesos_score
+        if train_params.get("train_with_class_weight", False):
+            # Compute the weights so we pay more attention to underrepresented classes
+            fit_params["classifier__sample_weight"] = compute_sample_weights(y_train)
+        else:
+            pass
 
         # Train and save fitted pipeline
         clf_tmp = clone(clf)
@@ -394,7 +395,7 @@ def train_cv_folds(
 
 def save_results(
     clf: Pipeline,
-    cv_results: Dict[str, Any],
+    cv_results_all: List,
     save_dir: pathlib.Path,
     X: pd.DataFrame,
     y: pd.Series,
@@ -408,8 +409,8 @@ def save_results(
         Feature and outcome table
     clf : Pipeline
         Trained model
-    cv_results : dict
-        Cross-validation results
+    cv_results_all : List
+        Cross-validation results for every fold
     save_dir : pathlib.Path
         Directory to save results
     X : pd.DataFrame
@@ -432,7 +433,7 @@ def save_results(
 
     # Save cv_results
     os.makedirs(save_dir / "models/")
-    for n_exp in range(cv_results["estimator"]):
+    for n_exp, cv_results in enumerate(cv_results_all):
         with open(save_dir / f"models/cv_results_{n_exp}.pkl", "wb") as f:
             dump(cv_results, f, protocol=5)
 
@@ -541,7 +542,7 @@ def main(params_file: str = "./params.yaml"):
     # %%
     # -- Train with cross_validate strategy ---------------------------
     print("Training model...", flush=True)
-    cv_results = train_cv_folds(clf, X, y, train_params, gen_params)
+    cv_results_all = train_cv_folds(clf, X, y, train_params, gen_params)
     print(" Done!...", flush=True)
 
     # Refit to all data
@@ -557,7 +558,7 @@ def main(params_file: str = "./params.yaml"):
     # %%
     # -- Save ---------------------------------------------------------
     print(f"Saving to {save_dir}", flush=True)
-    save_results(clf, cv_results, save_dir, X, y)
+    save_results(clf, cv_results_all, save_dir, X, y)
 
     # %%
     # -- Restore original stdout and close file -----------------------
