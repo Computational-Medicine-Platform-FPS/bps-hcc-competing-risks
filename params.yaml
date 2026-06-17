@@ -81,18 +81,18 @@ featurize_params:
           - 3039783
 
 train_params:
-  fpr_target: 0.1
-  n_repeats: 10
+  n_repeats: 2
   test_size: 0.2
   calib_size: 0.2
+  train_with_class_weight: True
   features_to_use: # Define the features file to use and which preprocessor to apply
     sociodemo_age: sociodemo_age_prep
     sociodemo_gender: sociodemo_gender_prep
-    chronic_bps_flag: count_num
+    # chronic_bps_flag: count_num
     # chronic_bps_flag_group: count_num
     # chronic_bps_count: count_num
     # condition_count_source_icd10: count_num
-    measurement: num_median_robust
+    # measurement: num_median_robust
     # measurement_slope: num_median
     # drug_ingredient_count: count_num
     # visit_count: count_num
@@ -111,6 +111,12 @@ train_params:
     # -- EBM
     name: ebm
     params:
+
+# -- Validation params --
+validate_params:
+  fpr_target: 0.1
+  target_class: 1
+
 
 # -- Predict risk params --
 predict_risk_params:

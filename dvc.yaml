@@ -87,6 +87,17 @@ stages:
     - train_params
     outs:
     - ${general_params.repo_data_folder}/train/
+  validate:
+    cmd: pixi run python src/validate.py
+    deps:
+    - src/validate.py
+    - ${general_params.repo_data_folder}/train/
+    params:
+    - general_params.repo_data_folder
+    - general_params.random_state
+    - validate_params
+    outs:
+    - ${general_params.repo_data_folder}/validate/
   predict_risk:
     cmd: pixi run python src/predict_risk.py
     deps:
