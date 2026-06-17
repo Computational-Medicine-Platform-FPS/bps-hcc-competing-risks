@@ -316,7 +316,7 @@ def train_cv_folds(
         # Save indices
         cv_results["indices"] = {
             "train": np.array(original_train_idx),
-            "validation": np.array(original_validate_idx),
+            "validate": np.array(original_validate_idx),
             "test": np.array(test_idx),
         }
 
