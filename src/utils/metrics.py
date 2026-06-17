@@ -463,9 +463,7 @@ def find_threshold_for_fpr_binary(y_true, y_proba, fpr_target=0.01, verbose=0):
     return optimal_threshold
 
 
-def find_threshold_for_fpr(
-    y_true, y_proba, fpr_target=0.01, target_class=None, verbose=0
-):
+def find_threshold_for_fpr(y_true, y_proba, fpr_target=0.01, target_class=1, verbose=0):
     """
     Finds the probability threshold for a specific class in a multiclass setting
     that achieves a target False Positive Rate (FPR) using a One-vs-Rest approach.
@@ -483,22 +481,13 @@ def find_threshold_for_fpr(
     y_true = np.array(y_true)
     y_proba = np.array(y_proba)
 
-    # --- One-vs-Rest binarization ---
-    if len(np.unique(y_true)) != 2:
-
-        assert (
-            target_class is not None
-        ), "For multiclass problems a target class must be defined"
-
-        # Positive  = target_class
-        # Negative  = everything else
-        y_true_binary = (y_true == target_class).astype(int)
-        y_proba_class = y_proba[:, target_class]
+    y_true = (y_true == target_class).astype(int)
+    y_proba = y_proba[:, target_class]
 
     # Reuse the original binary logic
     return find_threshold_for_fpr_binary(
-        y_true_binary,
-        y_proba_class,
+        y_true,
+        y_proba,
         fpr_target=fpr_target,
         verbose=verbose,
     )
