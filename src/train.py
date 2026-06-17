@@ -336,15 +336,6 @@ def train_cv_folds(
         # Save
         cv_results_all.append(cv_results)
 
-        # # Find threshold on calibration set
-        # y_calib_proba = clf_tmp.predict_proba(X_calib)[:, 1]
-        # optimal_threshold = find_threshold_for_fpr(
-        #     y_calib,
-        #     y_calib_proba,
-        #     fpr_target=train_params["fpr_target"],
-        # )
-        # cv_results["optimal_threshold"].append(optimal_threshold)
-
         # # Compute fold metrics
         # splits_dict = {
         #     "train": (X_train, y_train),
