@@ -35,51 +35,8 @@ from src.models.models import models
 from src.preprocessors.columnvalidator import ColumnValidator
 from src.preprocessors.preprocessors import preprocessors
 from src.utils.files import read_params
-from src.utils.metrics import (
-    calculate_confusion_matrix_metrics,
-    find_threshold_for_fpr,
-    plot_cv_aucs,
-)
+from src.utils.metrics import find_threshold_for_fpr, get_splits
 from src.utils.TeeOutput import TeeOutput, print_params
-
-
-# %%
-# -- Function definitions --
-def get_splits(cv_results, X, y):
-    """
-    Get the data for all splits (train, validate, test)
-    """
-    # Get data splits
-    train_idx = cv_results["indices"]["train"]
-    validate_idx = cv_results["indices"]["validate"]
-    test_idx = cv_results["indices"]["test"]
-
-    X_train, y_train = X.iloc[train_idx], y.iloc[train_idx]
-    X_validate, y_validate = X.iloc[validate_idx], y.iloc[validate_idx]
-    X_test, y_test = X.iloc[test_idx], y.iloc[test_idx]
-
-    # Get person_id
-    X_train = X_train.reset_index().rename({"index": "person_id"}, axis=1)
-    y_train = y_train.reset_index().rename({"index": "person_id"}, axis=1)
-    X_validate = X_validate.reset_index().rename({"index": "person_id"}, axis=1)
-    y_validate = y_validate.reset_index().rename({"index": "person_id"}, axis=1)
-    X_test = X_test.reset_index().rename({"index": "person_id"}, axis=1)
-    y_test = y_test.reset_index().rename({"index": "person_id"}, axis=1)
-
-    return {
-        "train": (
-            X_train.drop("person_id", axis=1),
-            y_train["outcome"],
-        ),
-        "validate": (
-            X_validate.drop("person_id", axis=1),
-            y_validate["outcome"],
-        ),
-        "test": (
-            X_test.drop("person_id", axis=1),
-            y_test["outcome"],
-        ),
-    }
 
 
 # %%
