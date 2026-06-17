@@ -551,10 +551,6 @@ def main(params_file: str = "./params.yaml"):
     cv_results_all = train_cv_folds(clf, X, y, train_params, gen_params)
     print(" Done!...", flush=True)
 
-    # Refit to all data
-    clf = clone(clf)
-    clf.fit(X, y)
-
     # %%
     # -- Metrics ------------------------------------------------------
     # print("Computing metrics... ", flush=True, end="")
