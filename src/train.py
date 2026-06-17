@@ -253,7 +253,7 @@ def train_cv_folds(
     y: pd.Series,
     train_params: Dict[str, Any],
     gen_params: Dict[str, Any],
-) -> Dict[str, Any]:
+) -> List:
     """
     Train model using cross-validation strategy and return results.
 
@@ -272,19 +272,21 @@ def train_cv_folds(
 
     Returns
     -------
-    dict
-        Cross-validation results
+    List
+        Cross-validation results in a list. Each item is a fold
     """
     # Store results for each iteration
-    cv_results = {
-        "estimator": [],
-        "indices": {"train": [], "calib": [], "test": []},
-        "optimal_threshold": [],
-    }
+    cv_results_all = []
 
     random_state = gen_params["random_state"]
 
     for fold_idx in tqdm(range(train_params["n_repeats"]), desc="Training..."):
+        # Initialize the dict to store the cv data
+        cv_results = {
+            "estimator": [],
+            "indices": {"train": [], "calib": [], "test": []},
+            "optimal_threshold": [],
+        }
         # Split into train+calibration vs test
         train_calib_idx, test_idx = train_test_split(
             range(len(X)),
@@ -292,8 +294,8 @@ def train_cv_folds(
             stratify=y,
             random_state=random_state + fold_idx,
         )
-        X_train_calib, X_test = X.iloc[train_calib_idx], X.iloc[test_idx]
-        y_train_calib, y_test = y.iloc[train_calib_idx], y.iloc[test_idx]
+        X_train_calib, _X_test = X.iloc[train_calib_idx], X.iloc[test_idx]
+        y_train_calib, _y_test = y.iloc[train_calib_idx], y.iloc[test_idx]
 
         # Further split train_calib into train and calibration
         train_idx, calib_idx = train_test_split(
@@ -302,8 +304,8 @@ def train_cv_folds(
             stratify=y_train_calib,
             random_state=random_state + fold_idx,
         )
-        X_train, X_calib = X_train_calib.iloc[train_idx], X_train_calib.iloc[calib_idx]
-        y_train, y_calib = y_train_calib.iloc[train_idx], y_train_calib.iloc[calib_idx]
+        X_train, _X_calib = X_train_calib.iloc[train_idx], X_train_calib.iloc[calib_idx]
+        y_train, _y_calib = y_train_calib.iloc[train_idx], y_train_calib.iloc[calib_idx]
 
         # Map indices back to original X
         original_calib_idx = [train_calib_idx[i] for i in calib_idx]
@@ -325,6 +327,9 @@ def train_cv_folds(
         clf_tmp = clone(clf)
         clf_tmp.fit(X_train, y_train, **fit_params)
         cv_results["estimator"].append(clf_tmp)
+
+        # Save
+        cv_results_all.append(cv_results)
 
         # # Find threshold on calibration set
         # y_calib_proba = clf_tmp.predict_proba(X_calib)[:, 1]
@@ -366,7 +371,7 @@ def train_cv_folds(
         #     else:
         #         cv_results[key].append(value)
 
-    return cv_results
+    return cv_results_all
 
 
 def compute_final_metrics(cv_results: Dict[str, Any]) -> None:
@@ -428,8 +433,10 @@ def save_results(
     # fig.savefig(save_dir / "aucs.png")
 
     # Save cv_results
-    with open(save_dir / "cv_results.pkl", "wb") as f:
-        dump(cv_results, f, protocol=5)
+    os.makedirs(save_dir / "models/")
+    for n_exp in range(cv_results["estimator"]):
+        with open(save_dir / f"models/cv_results_{n_exp}.pkl", "wb") as f:
+            dump(cv_results, f, protocol=5)
 
     # Save model
     with open(save_dir / "best_model.pkl", "wb") as f:
