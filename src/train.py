@@ -372,24 +372,24 @@ def train_cv_folds(
     return cv_results_all
 
 
-def compute_final_metrics(cv_results: Dict[str, Any]) -> None:
-    """
-    Compute and print final metrics from cross-validation results.
+# def compute_final_metrics(cv_results: Dict[str, Any]) -> None:
+#     """
+#     Compute and print final metrics from cross-validation results.
 
-    Parameters
-    ----------
-    cv_results : dict
-        Cross-validation results
-    """
-    print("Computing relevant metrics...", flush=True)
-    for key, value in cv_results.items():
-        if key.startswith("test"):
-            value = np.array(value)
-            print(
-                f" {key:<25}",
-                f"{value.mean():>6.3f}  +/- {value.std():>6.3f}  ",
-                f"({value.max():>6.3f}, {value.min():>6.3f})",
-            )
+#     Parameters
+#     ----------
+#     cv_results : dict
+#         Cross-validation results
+#     """
+#     print("Computing relevant metrics...", flush=True)
+#     for key, value in cv_results.items():
+#         if key.startswith("test"):
+#             value = np.array(value)
+#             print(
+#                 f" {key:<25}",
+#                 f"{value.mean():>6.3f}  +/- {value.std():>6.3f}  ",
+#                 f"({value.max():>6.3f}, {value.min():>6.3f})",
+#             )
 
 
 def save_results(
