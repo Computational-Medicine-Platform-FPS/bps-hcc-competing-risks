@@ -181,7 +181,7 @@ stages:
       nfiles: 16
     - path: src/featurization/
       hash: md5
-      md5: e739030e85153cc6675c19e96f295a95.dir
+      md5: 647a847f1424058badb344da7253af2d.dir
       size: 99143
       nfiles: 22
     - path: src/featurize.py
@@ -229,16 +229,16 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: d88d452b455e2dd1560cdb3b17748945.dir
-      size: 2314652
+      md5: 171e494798086f11da78653ebdf71961.dir
+      size: 2313918
       nfiles: 5
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: d88d452b455e2dd1560cdb3b17748945.dir
-      size: 2314652
+      md5: 171e494798086f11da78653ebdf71961.dir
+      size: 2313918
       nfiles: 5
     - path: ./data//history/
       hash: md5
@@ -257,22 +257,20 @@ stages:
       nfiles: 16
     - path: src/train.py
       hash: md5
-      md5: 8e1691325996bd3d46e0e52f2a9f16f1
-      size: 17508
+      md5: 29237b620aea1d4c71cb182560023a2f
+      size: 18616
     params:
       params.yaml:
         general_params.random_state: 42
         general_params.repo_data_folder: ./data/
         train_params:
-          fpr_target: 0.1
-          n_repeats: 10
+          n_repeats: 2
           test_size: 0.2
           calib_size: 0.2
+          train_with_class_weight: true
           features_to_use:
             sociodemo_age: sociodemo_age_prep
             sociodemo_gender: sociodemo_gender_prep
-            chronic_bps_flag: count_num
-            measurement: num_median_robust
           feature_selection:
           model:
             name: ebm
@@ -280,16 +278,16 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: f5118bc0ff322af0e7953ae63e0d44f7.dir
-      size: 5848416313
-      nfiles: 10
+      md5: f677fcfa1ef465f38bdfb56843b69f60.dir
+      size: 2470951
+      nfiles: 11
   predict_risk:
     cmd: pixi run python src/predict_risk.py
     deps:
     - path: ./data//train/
       hash: md5
-      md5: f5118bc0ff322af0e7953ae63e0d44f7.dir
-      size: 5848416313
+      md5: 6cd8c58faf464187667b547142873426.dir
+      size: 6773033977
       nfiles: 10
     - path: src/predict_risk.py
       hash: md5
@@ -315,8 +313,8 @@ stages:
     deps:
     - path: ./data//train/
       hash: md5
-      md5: f5118bc0ff322af0e7953ae63e0d44f7.dir
-      size: 5848416313
+      md5: 6cd8c58faf464187667b547142873426.dir
+      size: 6773033977
       nfiles: 10
     - path: src/compute_yearly_predictions.py
       hash: md5
@@ -581,3 +579,28 @@ stages:
       md5: 684398fce31ce55a2494c4c5f7a27f06.dir
       size: 49
       nfiles: 1
+  validate:
+    cmd: pixi run python src/validate.py
+    deps:
+    - path: ./data//train/
+      hash: md5
+      md5: f677fcfa1ef465f38bdfb56843b69f60.dir
+      size: 2470951
+      nfiles: 11
+    - path: src/validate.py
+      hash: md5
+      md5: da0c3646e10e2ddc0512564f7465c119
+      size: 5379
+    params:
+      params.yaml:
+        general_params.random_state: 42
+        general_params.repo_data_folder: ./data/
+        validate_params:
+          fpr_target: 0.1
+          target_class: 1
+    outs:
+    - path: ./data//validate/
+      hash: md5
+      md5: d23cd05be8ce19ab65de779652111f97.dir
+      size: 203
+      nfiles: 2
