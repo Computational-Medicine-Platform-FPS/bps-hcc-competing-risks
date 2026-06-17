@@ -284,34 +284,40 @@ def train_cv_folds(
         # Initialize the dict to store the cv data
         cv_results = {}
         # Split into train+calibration vs test
-        train_calib_idx, test_idx = train_test_split(
+        train_validate_idx, test_idx = train_test_split(
             range(len(X)),
             test_size=train_params["test_size"],
             stratify=y,
             random_state=random_state + fold_idx,
         )
-        X_train_calib, _X_test = X.iloc[train_calib_idx], X.iloc[test_idx]
-        y_train_calib, _y_test = y.iloc[train_calib_idx], y.iloc[test_idx]
+        X_train_calib, _X_test = X.iloc[train_validate_idx], X.iloc[test_idx]
+        y_train_calib, _y_test = y.iloc[train_validate_idx], y.iloc[test_idx]
 
         # Further split train_calib into train and calibration
-        train_idx, calib_idx = train_test_split(
+        train_idx, validate_idx = train_test_split(
             range(len(X_train_calib)),
             test_size=train_params["calib_size"],
             stratify=y_train_calib,
             random_state=random_state + fold_idx,
         )
-        X_train, _X_calib = X_train_calib.iloc[train_idx], X_train_calib.iloc[calib_idx]
-        y_train, _y_calib = y_train_calib.iloc[train_idx], y_train_calib.iloc[calib_idx]
+        X_train, _X_calib = (
+            X_train_calib.iloc[train_idx],
+            X_train_calib.iloc[validate_idx],
+        )
+        y_train, _y_calib = (
+            y_train_calib.iloc[train_idx],
+            y_train_calib.iloc[validate_idx],
+        )
 
         # Map indices back to original X
-        original_calib_idx = [train_calib_idx[i] for i in calib_idx]
-        original_train_idx = [train_calib_idx[i] for i in train_idx]
+        original_validate_idx = [train_validate_idx[i] for i in validate_idx]
+        original_train_idx = [train_validate_idx[i] for i in train_idx]
 
         # Save indices
         cv_results["indices"] = {
-            "test": np.array(test_idx),
-            "calib": np.array(original_calib_idx),
             "train": np.array(original_train_idx),
+            "validation": np.array(original_validate_idx),
+            "test": np.array(test_idx),
         }
 
         # Define dictionary to run at fit time
