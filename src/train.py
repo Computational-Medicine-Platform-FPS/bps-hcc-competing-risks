@@ -282,11 +282,7 @@ def train_cv_folds(
 
     for fold_idx in tqdm(range(train_params["n_repeats"]), desc="Training..."):
         # Initialize the dict to store the cv data
-        cv_results = {
-            "estimator": [],
-            "indices": {"train": [], "calib": [], "test": []},
-            "optimal_threshold": [],
-        }
+        cv_results = {}
         # Split into train+calibration vs test
         train_calib_idx, test_idx = train_test_split(
             range(len(X)),
@@ -312,9 +308,11 @@ def train_cv_folds(
         original_train_idx = [train_calib_idx[i] for i in train_idx]
 
         # Save indices
-        cv_results["indices"]["test"].append(np.array(test_idx))
-        cv_results["indices"]["calib"].append(np.array(original_calib_idx))
-        cv_results["indices"]["train"].append(np.array(original_train_idx))
+        cv_results["indices"] = {
+            "test": np.array(test_idx),
+            "calib": np.array(original_calib_idx),
+            "train": np.array(original_train_idx),
+        }
 
         # Compute the weights so we pay more attention to underrepresented classes
         pesos_score = compute_sample_weights(y_train)
@@ -326,7 +324,7 @@ def train_cv_folds(
         # Train and save fitted pipeline
         clf_tmp = clone(clf)
         clf_tmp.fit(X_train, y_train, **fit_params)
-        cv_results["estimator"].append(clf_tmp)
+        cv_results["estimator"] = clf_tmp
 
         # Save
         cv_results_all.append(cv_results)
