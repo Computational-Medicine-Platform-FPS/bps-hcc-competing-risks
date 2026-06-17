@@ -117,6 +117,8 @@ validate_params:
   fpr_target: 0.1
   target_class: 1
 
+# -- Evaluate params --
+evaluate_params:
 
 # -- Predict risk params --
 predict_risk_params:
