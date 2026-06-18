@@ -54,6 +54,10 @@ def calculate_confusion_matrix_metrics(cm):
 
     # Return metrics as dictionary
     return {
+        "tn": tn,
+        "fp": fp,
+        "fn": fn,
+        "tp": tp,
         "TNR": TNR,
         "TPR": TPR,
         "NPV": NPV,
@@ -491,3 +495,55 @@ def find_threshold_for_fpr(y_true, y_proba, fpr_target=0.01, target_class=1, ver
         fpr_target=fpr_target,
         verbose=verbose,
     )
+
+
+def compute_classification_metrics(y_true, y_proba):
+    """
+    Compute AUC and related metrics for binary classification.
+
+    Parameters:
+    -----------
+    y_true : array-like
+        True binary labels
+    y_proba : array-like
+        Predicted probabilities for positive class
+
+    Returns:
+    --------
+    dict : Dictionary containing all computed metrics
+    """
+    from lifelines.utils import concordance_index
+    from sklearn.metrics import (
+        auc,
+        average_precision_score,
+        brier_score_loss,
+        log_loss,
+        precision_recall_curve,
+        roc_curve,
+    )
+
+    # Compute ROC curve and AUC
+    fpr_curve, tpr_curve, _ = roc_curve(y_true, y_proba)
+    auc_value = auc(fpr_curve, tpr_curve)
+
+    # Compute precision-recall curve and AUPRC
+    precision_curve, recall_curve, _ = precision_recall_curve(y_true, y_proba)
+    auprc = average_precision_score(y_true, y_proba)
+
+    # Compute calibration metrics
+    brier_score = brier_score_loss(y_true, y_proba)
+    log_loss_value = log_loss(y_true, y_proba)
+
+    # Compute ranking metric
+    concordance_idx = concordance_index(y_true, y_proba)
+
+    return {
+        # Discrimination
+        "auc": auc_value,
+        "auprc": auprc,
+        # Calibration
+        "brier_score": brier_score,
+        "log_loss": log_loss_value,
+        # Ranking
+        "concordance_index": concordance_idx,
+    }
