@@ -184,170 +184,6 @@ def get_splits(cv_results, X, y):
     }
 
 
-def plot_cv_aucs(cv_results, X, y):
-    """
-    Plot ROC and Precision-Recall curves for cross-validation folds.
-
-    Visualizes training and test performance metrics across all folds from
-    cross-validation results, displaying ROC curves, Precision-Recall curves,
-    and mean AUC scores with standard deviations.
-
-    Parameters
-    ----------
-    cv_results : dict
-        Cross-validation results containing 'estimator' (list of fitted models)
-        and 'indices' (dict with 'train' and 'test' fold indices).
-    X : pd.DataFrame
-        Feature matrix with samples as rows and features as columns.
-    y : pd.Series
-        Binary target labels corresponding to rows in X.
-
-    Returns
-    -------
-    axes : np.ndarray of matplotlib.axes.Axes
-        2x2 array of subplots with ROC and PR curves for train/test sets.
-    """
-    # Prepare plots
-    if "calib" in cv_results["indices"]:
-        fig, axes = plt.subplots(3, 2, figsize=(12, 10))
-        ax_roc_train = axes[0, 0]  # ROC Curves - Training
-        ax_pr_train = axes[0, 1]  # Precision-Recall Curves - Training
-        ax_roc_calib = axes[1, 0]  # ROC Curves - Calibration
-        ax_pr_calib = axes[1, 1]  # Precision-Recall Curves - Calibration
-        ax_roc_test = axes[2, 0]  # ROC Curves - Test
-        ax_pr_test = axes[2, 1]  # Precision-Recall Curves - Test
-    else:
-        fig, axes = plt.subplots(2, 2, figsize=(12, 10))
-        ax_roc_train = axes[0, 0]  # ROC Curves - Training
-        ax_pr_train = axes[0, 1]  # Precision-Recall Curves - Training
-        ax_roc_calib = None
-        ax_pr_calib = None
-        ax_roc_test = axes[1, 0]  # ROC Curves - Test
-        ax_pr_test = axes[1, 1]  # Precision-Recall Curves - Test
-
-    # Store AUC values for summary
-    train_roc_aucs, calib_roc_aucs, test_roc_aucs = [], [], []
-    train_pr_aucs, calib_pr_aucs, test_pr_aucs = [], [], []
-
-    for i, model in enumerate(cv_results["estimator"]):
-        # Get data splits
-        train_idx = cv_results["indices"]["train"][i]
-        test_idx = cv_results["indices"]["test"][i]
-
-        X_train, y_train = X.iloc[train_idx], y.iloc[train_idx]
-        X_test, y_test = X.iloc[test_idx], y.iloc[test_idx]
-
-        # Get probability predictions
-        y_train_proba = model.predict_proba(X_train)[:, 1]
-        y_test_proba = model.predict_proba(X_test)[:, 1]
-
-        # Calculate curves
-        # Training curves
-        fpr_train, tpr_train, _ = roc_curve(y_train, y_train_proba)
-        prec_train, rec_train, _ = precision_recall_curve(y_train, y_train_proba)
-
-        # Test curves
-        fpr_test, tpr_test, _ = roc_curve(y_test, y_test_proba)
-        prec_test, rec_test, _ = precision_recall_curve(y_test, y_test_proba)
-
-        # Calculate AUCs
-        train_roc_auc = auc(fpr_train, tpr_train)
-        train_pr_auc = auc(rec_train, prec_train)
-        test_roc_auc = auc(fpr_test, tpr_test)
-        test_pr_auc = auc(rec_test, prec_test)
-
-        # Store AUCs
-        train_roc_aucs.append(train_roc_auc)
-        train_pr_aucs.append(train_pr_auc)
-        test_roc_aucs.append(test_roc_auc)
-        test_pr_aucs.append(test_pr_auc)
-
-        # Plot curves
-        ax_roc_train.plot(fpr_train, tpr_train, color="gray", alpha=0.6, linewidth=1)
-        ax_pr_train.plot(rec_train, prec_train, color="gray", alpha=0.6, linewidth=1)
-        ax_roc_test.plot(fpr_test, tpr_test, color="gray", alpha=0.6, linewidth=1)
-        ax_pr_test.plot(rec_test, prec_test, color="gray", alpha=0.6, linewidth=1)
-
-        if ax_roc_calib:
-            # Get split
-            calib_idx = cv_results["indices"]["calib"][i]
-            X_calib, y_calib = X.iloc[calib_idx], y.iloc[calib_idx]
-            # Get predictions
-            y_calib_proba = model.predict_proba(X_calib)[:, 1]
-            # Calibration curves
-            fpr_calib, tpr_calib, _ = roc_curve(y_calib, y_calib_proba)
-            prec_calib, rec_calib, _ = precision_recall_curve(y_calib, y_calib_proba)
-            # Calculate AUCs
-            calib_roc_auc = auc(fpr_calib, tpr_calib)
-            calib_pr_auc = auc(rec_calib, prec_calib)
-            # Store AUCs
-            calib_roc_aucs.append(calib_roc_auc)
-            calib_pr_aucs.append(calib_pr_auc)
-            # Plot curves
-            ax_roc_calib.plot(
-                fpr_calib, tpr_calib, color="gray", alpha=0.6, linewidth=1
-            )
-            ax_pr_calib.plot(
-                rec_calib, prec_calib, color="gray", alpha=0.6, linewidth=1
-            )
-
-    # Add chance level lines
-    ax_roc_train.plot([0, 1], [0, 1], "k--", alpha=0.5)
-    ax_roc_test.plot([0, 1], [0, 1], "k--", alpha=0.5)
-
-    # Add mean AUC to titles
-    ax_roc_train.set_title(
-        f"ROC - Train (Mean AUC: {np.mean(train_roc_aucs):.3f}±{np.std(train_roc_aucs):.3f})"
-    )
-    ax_pr_train.set_title(
-        f"PR - Train (Mean AUC: {np.mean(train_pr_aucs):.3f}±{np.std(train_pr_aucs):.3f})"
-    )
-    ax_roc_test.set_title(
-        f"ROC - Test (Mean AUC: {np.mean(test_roc_aucs):.3f}±{np.std(test_roc_aucs):.3f})"
-    )
-    ax_pr_test.set_title(
-        f"PR - Test (Mean AUC: {np.mean(test_pr_aucs):.3f}±{np.std(test_pr_aucs):.3f})"
-    )
-
-    # Set labels
-    ax_roc_train.set_xlabel("False Positive Rate")
-    ax_roc_train.set_ylabel("True Positive Rate")
-    ax_pr_train.set_xlabel("Recall")
-    ax_pr_train.set_ylabel("Precision")
-    ax_roc_test.set_xlabel("False Positive Rate")
-    ax_roc_test.set_ylabel("True Positive Rate")
-    ax_pr_test.set_xlabel("Recall")
-    ax_pr_test.set_ylabel("Precision")
-
-    if ax_roc_calib:
-        # Add chance level lines
-        ax_roc_calib.plot([0, 1], [0, 1], "k--", alpha=0.5)
-        # Add mean AUC to titles
-        ax_roc_calib.set_title(
-            f"ROC - Calibration (Mean AUC: {np.mean(calib_roc_aucs):.3f}±{np.std(calib_roc_aucs):.3f})"
-        )
-        ax_pr_calib.set_title(
-            f"PR - Calibration (Mean AUC: {np.mean(calib_pr_aucs):.3f}±{np.std(calib_pr_aucs):.3f})"
-        )
-        # Set labels
-        ax_roc_calib.set_xlabel("False Positive Rate")
-        ax_roc_calib.set_ylabel("True Positive Rate")
-        ax_pr_calib.set_xlabel("Recall")
-        ax_pr_calib.set_ylabel("Precision")
-
-    # Set grid
-    for ax in fig.axes:
-        ax.set_xticks(np.arange(0, 1.05, 0.1), minor=False)
-        ax.set_yticks(np.arange(0, 1.05, 0.1), minor=False)
-        ax.set_xticks(np.arange(0.05, 1.05, 0.1), minor=True)
-        ax.set_yticks(np.arange(0.05, 1.05, 0.1), minor=True)
-
-    plt.tight_layout()
-    plt.show()
-
-    return axes
-
-
 def compute_metrics_summary(cv_results):
     """
     Compute summary statistics for cross-validation metrics.
@@ -547,3 +383,90 @@ def compute_classification_metrics(y_true, y_proba):
         # Ranking
         "concordance_index": concordance_idx,
     }
+
+
+def plot_roc_pr_curves(folds_aucs_points, folds_metrics, classes_to_loop, CLASS_COLORS):
+    """
+    Plot ROC and Precision-Recall curves for train/validate/test splits across folds.
+
+    Args:
+        folds_aucs_points: List of dicts containing curve points per fold/split/class.
+        folds_metrics:     List of dicts containing AUC metrics per fold/split/class.
+        classes_to_loop:   Dict mapping class index to class name.
+        CLASS_COLORS:      Dict mapping class index to plot color.
+
+    Returns:
+        fig: Matplotlib figure with 3x2 grid of ROC and PR curve subplots.
+    """
+    # Define axes
+    fig, axes = plt.subplots(3, 2, figsize=(12, 10))
+    axes_dict = {
+        "train": (axes[0, 0], axes[0, 1]),
+        "validate": (axes[1, 0], axes[1, 1]),
+        "test": (axes[2, 0], axes[2, 1]),
+    }
+    common_plot_params = {"alpha": 0.4, "linewidth": 1.5}
+
+    for split_name, (ax_roc, ax_pr) in axes_dict.items():
+        auroc = {class_name: [] for class_name in classes_to_loop.values()}
+        auprc = {class_name: [] for class_name in classes_to_loop.values()}
+
+        for fold_idx in range(len(folds_aucs_points)):
+            for i_class, class_name in classes_to_loop.items():
+                tmp_metrics = folds_metrics[fold_idx][split_name][class_name]
+                auroc[class_name].append(tmp_metrics["auc"])
+                auprc[class_name].append(tmp_metrics["auprc"])
+
+                tmp_points = folds_aucs_points[fold_idx][split_name][class_name]
+                ax_roc.plot(
+                    tmp_points["fpr_roc"],
+                    tmp_points["tpr_roc"],
+                    color=CLASS_COLORS[i_class],
+                    **common_plot_params,
+                )
+                ax_pr.plot(
+                    tmp_points["tpr_pr"],
+                    tmp_points["ppv_pr"],
+                    color=CLASS_COLORS[i_class],
+                    **common_plot_params,
+                )
+
+        # Chance line, titles, labels
+        ax_roc.plot([0, 1], [0, 1], "k--", alpha=0.5, linewidth=1)
+        ax_roc.set_title(f"ROC - {split_name.capitalize()}")
+        ax_pr.set_title(f"PR - {split_name.capitalize()}")
+        ax_roc.set_xlabel("False Positive Rate")
+        ax_roc.set_ylabel("True Positive Rate")
+        ax_pr.set_xlabel("Recall")
+        ax_pr.set_ylabel("Precision")
+
+        # Legend with mean ± std AUC
+        for i_class, class_name in classes_to_loop.items():
+            mean_roc = np.array(auroc[class_name])
+            mean_pr = np.array(auprc[class_name])
+            ax_roc.plot(
+                [0],
+                [0],
+                color=CLASS_COLORS[i_class],
+                label=f"{class_name} mean AUC = {mean_roc.mean():.3f}±{mean_roc.std():.3f}",
+                **common_plot_params,
+            )
+            ax_pr.plot(
+                [0],
+                [0],
+                color=CLASS_COLORS[i_class],
+                label=f"{class_name} mean AUC = {mean_pr.mean():.3f}±{mean_pr.std():.3f}",
+                **common_plot_params,
+            )
+        ax_roc.legend()
+        ax_pr.legend()
+
+        # Grid ticks
+        for ax in (ax_roc, ax_pr):
+            ax.set_xticks(np.arange(0, 1.05, 0.1))
+            ax.set_yticks(np.arange(0, 1.05, 0.1))
+            ax.set_xticks(np.arange(0.05, 1.05, 0.1), minor=True)
+            ax.set_yticks(np.arange(0.05, 1.05, 0.1), minor=True)
+
+    plt.tight_layout()
+    return fig
