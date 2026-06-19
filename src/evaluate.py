@@ -85,7 +85,7 @@ def main(params_file: str = "./params.yaml"):
     N_FOLDS = train_params["n_repeats"]
 
     # Generate variables relevant to class loops for binary and multiclass
-    clases_available = {c: CLASSES[c] for c in sorted(y["outcome"].unique())}
+    classes_available = {c: CLASSES[c] for c in sorted(y["outcome"].unique())}
     classes_to_loop = {0: CLASSES[1]} if N_CLASSES == 2 else CLASSES
 
     # %%
@@ -108,7 +108,7 @@ def main(params_file: str = "./params.yaml"):
         splits_aucs_points = {}
         for split, (X_split, y_split) in splits_data.items():
 
-            y_bin = label_binarize(y_split, classes=list(clases_available.keys()))
+            y_bin = label_binarize(y_split, classes=list(classes_available.keys()))
             y_proba = estimator.predict_proba(X_split)
 
             classes_aucs_points = {}
