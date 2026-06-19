@@ -74,12 +74,14 @@ def main(params_file: str = "./params.yaml"):
 
     # %%
     # -- Read data ----------------------------------------------------
-    print("Reading data...", flush=True)
+    print("Reading data...", flush=True, end="")
     X = pd.read_parquet(input_dir / "X.parquet")
     y = pd.read_parquet(input_dir / "y.parquet")
+    print(" Done!", flush=True)
 
     # %%
     # -- Find threshold on validation set -----------------------------
+    print("Computing threshold...", flush=True, end="")
     # Iterate over the data
     optimal_threshold = []
     for fold_idx in range(train_params["n_repeats"]):
@@ -104,10 +106,14 @@ def main(params_file: str = "./params.yaml"):
         )
 
     df = pd.DataFrame.from_records(optimal_threshold)
+    print(" Done!", flush=True)
 
     # %%
     # -- Save ---------------------------------------------------------
-    print(f"Saving to {save_dir}", flush=True)
+    print(
+        f"Saving to {save_dir}",
+        flush=True,
+    )
     df.to_csv(save_dir / "optimal_thresholds.csv", index=False)
 
     # %%
