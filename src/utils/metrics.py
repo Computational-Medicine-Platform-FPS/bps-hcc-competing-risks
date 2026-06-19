@@ -143,6 +143,80 @@ def confusion_matrix_breakdown(cm):
     return metrics
 
 
+def print_metrics_summary(results, splits=("test",)):
+    """
+    Print a summary of scalar metrics aggregated across folds,
+    formatted as mean ± std.
+
+    Args:
+        results: list of dicts, each with structure:
+                {split: {class: {metric: value}}}
+    """
+    classes = list(results[0][splits[0]].keys())
+
+    def agg(metric, split, cls):
+        vals = [fold[split][cls][metric] for fold in results]
+        return np.mean(vals), np.std(vals)
+
+    for split in splits:
+        for cls in classes:
+            print(
+                f"\nSplit: {split.upper()}  |  Class: {cls}  |  Folds: {len(results)}"
+            )
+            print(f"\nConfusion Matrix Breakdown: \n{'-'*72}")
+            m, s = agg("TNR", split, cls)
+            print(
+                f"{'True Negative Rate (TNR)':<33}: {m:>7.4f} ± {s:.4f} (Specificity)"
+            )
+            m, s = agg("TPR", split, cls)
+            print(
+                f"{'True Positive Rate (TPR)':<33}: {m:>7.4f} ± {s:.4f} (Recall, Sensitivity)"
+            )
+            m, s = agg("NPV", split, cls)
+            print(f"{'Negative Predictive Value (NPV)':<33}: {m:>7.4f} ± {s:.4f}")
+            m, s = agg("PPV", split, cls)
+            print(
+                f"{'Positive Predictive Value (PPV)':<33}: {m:>7.4f} ± {s:.4f} (Precision)"
+            )
+            m, s = agg("FPR", split, cls)
+            print(
+                f"{'False Positive Rate (FPR)':<33}: {m:>7.4f} ± {s:.4f} (Fall-out, Type I Error)"
+            )
+            m, s = agg("FNR", split, cls)
+            print(
+                f"{'False Negative Rate (FNR)':<33}: {m:>7.4f} ± {s:.4f} (Miss Rate, Type II Error)"
+            )
+            print(f"{'-'*72}")
+            m, s = agg("PV", split, cls)
+            print(f"{'Class Proportion':<33}: {m:>7.4f} ± {s:.4f}")
+            m, s = agg("ACC", split, cls)
+            print(f"{'Accuracy':<33}: {m:>7.4f} ± {s:.4f}")
+            m, s = agg("BA_ACC", split, cls)
+            print(f"{'Balanced Accuracy':<33}: {m:>7.4f} ± {s:.4f}")
+            m, s = agg("auc", split, cls)
+            print(f"{'AUC-ROC':<33}: {m:>7.4f} ± {s:.4f}")
+            m, s = agg("auprc", split, cls)
+            print(f"{'AUC-PR':<33}: {m:>7.4f} ± {s:.4f}")
+            m, s = agg("brier_score", split, cls)
+            print(f"{'Brier Score':<33}: {m:>7.4f} ± {s:.4f}")
+            m, s = agg("log_loss", split, cls)
+            print(f"{'Log Loss':<33}: {m:>7.4f} ± {s:.4f}")
+            m, s = agg("F1", split, cls)
+            print(f"{'F1-Score':<33}: {m:>7.4f} ± {s:.4f}")
+            m, s = agg("J", split, cls)
+            print(f"{'Informedness':<33}: {m:>7.4f} ± {s:.4f} (Youden's J Statistic)")
+            m, s = agg("MCC", split, cls)
+            print(f"{'MCC - Phi Coefficient':<33}: {m:>7.4f} ± {s:.4f}")
+            print(f"{'-'*72}")
+            m, s = agg("LR_plus", split, cls)
+            print(f"{'Positive Likelihood Ratio (LR+)':<33}: {m:>7.4f} ± {s:.4f}")
+            m, s = agg("LR_minus", split, cls)
+            print(f"{'Negative Likelihood Ratio (LR-)':<33}: {m:>7.4f} ± {s:.4f}")
+            m, s = agg("DOR", split, cls)
+            print(f"{'Diagnostic Odds Ratio (DOR)':<33}: {m:>7.4f} ± {s:.4f}")
+            print(f"{'-'*72}\n")
+
+
 def get_splits(cv_results, X, y):
     """
     Get the data for all splits (train, validate, test)
