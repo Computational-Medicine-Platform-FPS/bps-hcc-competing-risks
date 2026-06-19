@@ -85,7 +85,10 @@ def main(params_file: str = "./params.yaml"):
 
     # Generate variables relevant to class loops for binary and multiclass
     classes_available = {c: CLASSES[c] for c in sorted(y["outcome"].unique())}
-    classes_to_loop = {0: CLASSES[1]} if N_CLASSES == 2 else CLASSES
+    # In the binary case, we add a fake class so labelbinarize always return a proper vector
+    if N_CLASSES == 2:
+        classes_available.update({99: "fake"})
+    classes_to_loop = {1: CLASSES[1]} if N_CLASSES == 2 else CLASSES
 
     # %%
     # -- Collect metrics per fold -------------------------------------
@@ -163,7 +166,8 @@ def main(params_file: str = "./params.yaml"):
     )
     metrics_df.write_parquet(save_dir / "metrics.parquet")
     print(" Done!", flush=True)
-    print_metrics_summary(metrics_df)
+
+    metric_order = print_metrics_summary(metrics_df)
 
     # %%
     # -- Plot aucs ------------------------------------------------
@@ -182,7 +186,7 @@ def main(params_file: str = "./params.yaml"):
         logged_metrics = metrics_df.filter(pl.col("split") == "test").drop("split")
 
         for class_name in logged_metrics["class"].unique().to_list():
-            for metric in logged_metrics["metric"].unique().to_list():
+            for metric in metric_order:
                 values = (
                     logged_metrics.filter(
                         (pl.col("class") == class_name) & (pl.col("metric") == metric)

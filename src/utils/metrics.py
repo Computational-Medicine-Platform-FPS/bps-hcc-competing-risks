@@ -217,13 +217,22 @@ def compute_metrics_summary(cv_results):
     return metrics_summary
 
 
-def print_metrics_summary(df: pl.DataFrame):
+def print_metrics_summary(df: pl.DataFrame, splits=("test",)):
     """
     Print a formatted summary of metrics from the DataFrame produced by
     compute_metrics_summary().
 
-    Args:
-        df: Polars DataFrame with columns: split, class, metric, mean, std
+    Parameters
+    ----------
+    df : pl.DataFrame
+        Polars DataFrame with columns: split, class, metric, mean, std.
+    splits : tuple of str, optional
+        The dataset splits to summarise. Defaults to ``("test",)``.
+
+    Returns
+    -------
+    list of str
+        Metric keys in the order they are printed.
     """
 
     def get(split, cls, metric):
@@ -238,7 +247,28 @@ def print_metrics_summary(df: pl.DataFrame):
         )
         return values.mean(), values.std()
 
-    splits = df["split"].unique(maintain_order=True).to_list()
+    metric_order = [
+        "TNR",
+        "TPR",
+        "NPV",
+        "PPV",
+        "FPR",
+        "FNR",
+        "PV",
+        "ACC",
+        "BA_ACC",
+        "auroc",
+        "auprc",
+        "brier_score",
+        "log_loss",
+        "F1",
+        "J",
+        "MCC",
+        "LR_plus",
+        "LR_minus",
+        "DOR",
+    ]
+
     classes = df["class"].unique(maintain_order=True).to_list()
     n_folds = df["fold"].max() + 1
 
@@ -275,7 +305,7 @@ def print_metrics_summary(df: pl.DataFrame):
             print(f"{'Accuracy':<33}: {m:>7.4f} ± {s:.4f}")
             m, s = get(split, cls, "BA_ACC")
             print(f"{'Balanced Accuracy':<33}: {m:>7.4f} ± {s:.4f}")
-            m, s = get(split, cls, "auc")
+            m, s = get(split, cls, "auroc")
             print(f"{'AUC-ROC':<33}: {m:>7.4f} ± {s:.4f}")
             m, s = get(split, cls, "auprc")
             print(f"{'AUC-PR':<33}: {m:>7.4f} ± {s:.4f}")
@@ -297,6 +327,8 @@ def print_metrics_summary(df: pl.DataFrame):
             m, s = get(split, cls, "DOR")
             print(f"{'Diagnostic Odds Ratio (DOR)':<33}: {m:>7.4f} ± {s:.4f}")
             print(f"{'-'*72}\n")
+
+    return metric_order
 
 
 def get_splits(cv_results, X, y):
@@ -441,7 +473,6 @@ def compute_classification_metrics(y_true, y_proba):
     auc_value = auc(fpr_curve, tpr_curve)
 
     # Compute precision-recall curve and AUPRC
-    precision_curve, recall_curve, _ = precision_recall_curve(y_true, y_proba)
     auprc = average_precision_score(y_true, y_proba)
 
     # Compute calibration metrics
