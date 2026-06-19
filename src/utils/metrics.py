@@ -453,7 +453,7 @@ def compute_classification_metrics(y_true, y_proba):
 
     return {
         # Discrimination
-        "auc": auc_value,
+        "auroc": auc_value,
         "auprc": auprc,
         # Calibration
         "brier_score": brier_score,
@@ -463,13 +463,13 @@ def compute_classification_metrics(y_true, y_proba):
     }
 
 
-def plot_roc_pr_curves(folds_aucs_points, folds_metrics, classes_to_loop, CLASS_COLORS):
+def plot_roc_pr_curves(folds_aucs_points, metrics_df, classes_to_loop, CLASS_COLORS):
     """
     Plot ROC and Precision-Recall curves for train/validate/test splits across folds.
 
     Args:
         folds_aucs_points: List of dicts containing curve points per fold/split/class.
-        folds_metrics:     List of dicts containing AUC metrics per fold/split/class.
+        metrics_df:        Polars dataframe with all metrics per fold/split/class.
         classes_to_loop:   Dict mapping class index to class name.
         CLASS_COLORS:      Dict mapping class index to plot color.
 
@@ -486,14 +486,8 @@ def plot_roc_pr_curves(folds_aucs_points, folds_metrics, classes_to_loop, CLASS_
     common_plot_params = {"alpha": 0.4, "linewidth": 1.5}
 
     for split_name, (ax_roc, ax_pr) in axes_dict.items():
-        auroc = {class_name: [] for class_name in classes_to_loop.values()}
-        auprc = {class_name: [] for class_name in classes_to_loop.values()}
-
-        for fold_idx in range(len(folds_aucs_points)):
+        for fold_idx, _ in enumerate(folds_aucs_points):
             for i_class, class_name in classes_to_loop.items():
-                tmp_metrics = folds_metrics[fold_idx][split_name][class_name]
-                auroc[class_name].append(tmp_metrics["auc"])
-                auprc[class_name].append(tmp_metrics["auprc"])
 
                 tmp_points = folds_aucs_points[fold_idx][split_name][class_name]
                 ax_roc.plot(
@@ -519,21 +513,44 @@ def plot_roc_pr_curves(folds_aucs_points, folds_metrics, classes_to_loop, CLASS_
         ax_pr.set_ylabel("Precision")
 
         # Legend with mean ± std AUC
+        auc_df = (
+            metrics_df.filter(pl.col("metric").is_in(["auroc", "auprc"]))
+            .group_by("split", "class", "metric")
+            .agg(
+                [
+                    pl.col("value").mean().alias("mean"),
+                    pl.col("value").std().alias("std"),
+                ]
+            )
+        )
         for i_class, class_name in classes_to_loop.items():
-            mean_roc = np.array(auroc[class_name])
-            mean_pr = np.array(auprc[class_name])
+            class_df = auc_df.filter(
+                (pl.col("split") == split_name) & (pl.col("class") == class_name)
+            )
+            mean_roc = (
+                class_df.filter(pl.col("metric") == "auroc").get_column("mean").item()
+            )
+            mean_pr = (
+                class_df.filter(pl.col("metric") == "auprc").get_column("mean").item()
+            )
+            std_roc = (
+                class_df.filter(pl.col("metric") == "auprc").get_column("std").item()
+            )
+            std_pr = (
+                class_df.filter(pl.col("metric") == "auprc").get_column("std").item()
+            )
             ax_roc.plot(
                 [0],
                 [0],
                 color=CLASS_COLORS[i_class],
-                label=f"{class_name} mean AUC = {mean_roc.mean():.3f}±{mean_roc.std():.3f}",
+                label=f"{class_name} mean AUC = {mean_roc:.3f}±{std_roc:.3f}",
                 **common_plot_params,
             )
             ax_pr.plot(
                 [0],
                 [0],
                 color=CLASS_COLORS[i_class],
-                label=f"{class_name} mean AUC = {mean_pr.mean():.3f}±{mean_pr.std():.3f}",
+                label=f"{class_name} mean AUC = {mean_pr:.3f}±{std_pr:.3f}",
                 **common_plot_params,
             )
         ax_roc.legend()

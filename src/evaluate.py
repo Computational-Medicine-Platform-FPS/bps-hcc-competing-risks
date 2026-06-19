@@ -179,15 +179,13 @@ def main(params_file: str = "./params.yaml"):
     )
 
     print(" Done!", flush=True)
-
-    # %%
     print_metrics_summary(metrics_df)
 
     # %%
     # -- Plot aucs ------------------------------------------------
     print("Generating aucs panel...", flush=True, end="")
     fig = plot_roc_pr_curves(
-        folds_aucs_points, folds_metrics, classes_to_loop, CLASS_COLORS
+        folds_aucs_points, metrics_df, classes_to_loop, CLASS_COLORS
     )
 
     fig.savefig(save_dir / "auc_curves.png", dpi=300, bbox_inches="tight")
