@@ -9,36 +9,16 @@ import argparse
 import os
 import pathlib
 import sys
-import warnings
-from typing import Any, Dict, List, Tuple
 
-import dvc.api
 import matplotlib
 import matplotlib.pyplot as plt
-from dvclive import Live
-from joblib import load as joblib_load
-from matplotlib.lines import Line2D
-
-matplotlib.use("Agg")  # Use non-interactive backend
 import numpy as np
 import pandas as pd
 import polars as pl
-from lifelines.utils import concordance_index
-from matplotlib import cm
-from sklearn.metrics import (
-    auc,
-    average_precision_score,
-    balanced_accuracy_score,
-    brier_score_loss,
-    classification_report,
-    confusion_matrix,
-    log_loss,
-    precision_recall_curve,
-    roc_auc_score,
-    roc_curve,
-)
+from dvclive import Live
+from joblib import load as joblib_load
+from sklearn.metrics import confusion_matrix, precision_recall_curve, roc_curve
 from sklearn.preprocessing import label_binarize
-from tqdm import tqdm
 
 from src.utils.files import read_params
 from src.utils.metrics import (
@@ -74,13 +54,18 @@ def main(params_file: str = "./params.yaml"):
 
     # Address randomness
     random_state = gen_params["random_state"]
-    rng = np.random.RandomState(random_state)
 
     # %%
     # -- Start TeeOutput ----------------------------------------------
     original_stdout = sys.stdout
     tee = TeeOutput(save_dir / "output.log")
     sys.stdout = tee
+
+    # %%
+    # -- Print params info --------------------------------------------
+    print("Params used:", flush=True)
+    for pname, pvalue in evaluate_params.items():
+        print_params(pname, pvalue)
 
     # %%
     # -- Read data ----------------------------------------------------
@@ -210,8 +195,6 @@ def main(params_file: str = "./params.yaml"):
                 live.log_metric(
                     f"{class_name}/avg_{metric}", float(values.mean()), plot=False
                 )
-
-        # live.make_summary()  # Flushes metrics to metric_summary.json
 
     # %%
     # -- Restore original stdout and close file -----------------------
