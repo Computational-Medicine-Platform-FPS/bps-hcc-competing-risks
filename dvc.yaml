@@ -203,3 +203,5 @@ artifacts:
   best_model:
     path: data/train/best_model.pkl
     type: model
+metrics:
+- data/evaluate/metrics.json
