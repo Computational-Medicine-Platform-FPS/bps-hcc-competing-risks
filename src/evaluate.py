@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Tuple
 import dvc.api
 import matplotlib
 import matplotlib.pyplot as plt
+from dvclive import Live
 from joblib import load as joblib_load
 from matplotlib.lines import Line2D
 
@@ -106,8 +107,9 @@ def main(params_file: str = "./params.yaml"):
     # -- Collect metrics per fold -------------------------------------
     print("Computing metrics...", flush=True, end="")
     # Go over the folds collecting metrics
-    folds_metrics = []
+    metrics_rows = []  # one row per (fold, split, class, metric)
     folds_aucs_points = []
+
     for fold_idx in range(N_FOLDS):
 
         # Retrieve fold params
@@ -118,23 +120,14 @@ def main(params_file: str = "./params.yaml"):
         estimator = cv_results["estimator"]
         splits_data = get_splits(cv_results, X, y)
 
-        # Iterate over the splits
-        splits_metrics = {}
         splits_aucs_points = {}
         for split, (X_split, y_split) in splits_data.items():
 
-            # Get the data for the class
             y_bin = label_binarize(y_split, classes=list(clases_available.keys()))
             y_proba = estimator.predict_proba(X_split)
 
-            classes_metrics = {}
             classes_aucs_points = {}
-            # In the binary case, we only care about class 1, BUT!
-            # it will be in the first column of y_bin
             for i_class, class_name in classes_to_loop.items():
-
-                classes_metrics[class_name] = {}
-                classes_aucs_points[class_name] = {}
 
                 # -- 0. Define class variables ------------------------
                 y_true_class = y_bin[:, i_class]
@@ -143,43 +136,52 @@ def main(params_file: str = "./params.yaml"):
                 # -- 1. Compute the ROC and PR curves points ----------
                 fpr_roc, tpr_roc, _ = roc_curve(y_true_class, y_proba_class)
                 ppv_pr, tpr_pr, _ = precision_recall_curve(y_true_class, y_proba_class)
-                classes_aucs_points[class_name].update(
-                    {
-                        "fpr_roc": fpr_roc,
-                        "tpr_roc": tpr_roc,
-                        "ppv_pr": ppv_pr,
-                        "tpr_pr": tpr_pr,
-                    }
-                )
+                classes_aucs_points[class_name] = {
+                    "fpr_roc": fpr_roc,
+                    "tpr_roc": tpr_roc,
+                    "ppv_pr": ppv_pr,
+                    "tpr_pr": tpr_pr,
+                }
 
-                # -- 2. Get threshold independent metrics -------------
+                # -- 2. Threshold-independent metrics -----------------
                 classification_metrics = compute_classification_metrics(
                     y_true_class, y_proba_class
                 )
 
-                classes_metrics[class_name].update(classification_metrics)
-
-                # -- 3. Threshold dependent metrics ------------------------
-                # Compute predictions based on the treshold
+                # -- 3. Threshold-dependent metrics -------------------
                 y_pred_class = (y_proba_class >= fold_threshold).astype(int)
-                # Compute confusion matrix and metrics
                 cm = confusion_matrix(y_true_class, y_pred_class)
                 cm_metrics = calculate_confusion_matrix_metrics(cm)
 
-                classes_metrics[class_name].update(cm_metrics)
+                # One row per metric for this (fold, split, class)
+                for metric_name, metric_value in {
+                    **classification_metrics,
+                    **cm_metrics,
+                }.items():
+                    metrics_rows.append(
+                        {
+                            "fold": fold_idx,
+                            "split": split,
+                            "class": class_name,
+                            "metric": metric_name,
+                            "value": metric_value,
+                        }
+                    )
 
-            # Store classes loop
-            splits_metrics[split] = classes_metrics
             splits_aucs_points[split] = classes_aucs_points
 
-        # Store splits loop
-        folds_metrics.append(splits_metrics)
         folds_aucs_points.append(splits_aucs_points)
 
+    # Build the dataframe once, outside the loop
+    metrics_df = pl.DataFrame(metrics_rows).with_columns(
+        pl.col("fold").cast(pl.Int32),
+        pl.col("value").cast(pl.Float64),
+    )
+
     print(" Done!", flush=True)
-    print_metrics_summary(folds_metrics)
 
     # %%
+    print_metrics_summary(metrics_df)
 
     # %%
     # -- Plot aucs ------------------------------------------------
@@ -191,6 +193,18 @@ def main(params_file: str = "./params.yaml"):
     fig.savefig(save_dir / "auc_curves.png", dpi=300, bbox_inches="tight")
     plt.close()
     print(" Done!", flush=True)
+
+    # %%
+    # -- Log for dvc --------------------------------------------------
+    # Save the log for dvc
+    with Live(dir=str(save_dir), report="md") as live:
+        # Log the aucs image
+        live.log_image("auc_curves.png", fig)
+        # Log the metrics
+        for key, value in cv_results.items():
+            if key.startswith("test"):
+                value = np.array(value)
+                live.log_metric(f"avg_{key}", value.mean(), plot=False)
 
     # %%
     # -- Restore original stdout and close file -----------------------
