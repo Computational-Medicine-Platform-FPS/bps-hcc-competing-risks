@@ -43,9 +43,9 @@ from src.utils.files import read_params
 from src.utils.metrics import (
     calculate_confusion_matrix_metrics,
     compute_classification_metrics,
-    find_threshold_for_fpr,
     get_splits,
     plot_roc_pr_curves,
+    print_metrics_summary,
 )
 from src.utils.TeeOutput import TeeOutput, print_params
 
@@ -177,15 +177,20 @@ def main(params_file: str = "./params.yaml"):
         folds_aucs_points.append(splits_aucs_points)
 
     print(" Done!", flush=True)
+    print_metrics_summary(folds_metrics)
+
+    # %%
 
     # %%
     # -- Plot aucs ------------------------------------------------
+    print("Generating aucs panel...", flush=True, end="")
     fig = plot_roc_pr_curves(
         folds_aucs_points, folds_metrics, classes_to_loop, CLASS_COLORS
     )
 
     fig.savefig(save_dir / "auc_curves.png", dpi=300, bbox_inches="tight")
     plt.close()
+    print(" Done!", flush=True)
 
     # %%
     # -- Restore original stdout and close file -----------------------
