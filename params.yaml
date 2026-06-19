@@ -38,6 +38,7 @@ outcome_generation_params:
   negative_outcome_params:
     method: random_from_cases
     date_seed: 42
+  compete_with_death: True
 
 # -- set_history params --
 set_history_params:
@@ -81,18 +82,18 @@ featurize_params:
           - 3039783
 
 train_params:
-  n_repeats: 2
+  n_repeats: 10
   test_size: 0.2
-  calib_size: 0.2
+  validate_size: 0.2
   train_with_class_weight: True
   features_to_use: # Define the features file to use and which preprocessor to apply
     sociodemo_age: sociodemo_age_prep
     sociodemo_gender: sociodemo_gender_prep
-    # chronic_bps_flag: count_num
+    chronic_bps_flag: count_num
     # chronic_bps_flag_group: count_num
     # chronic_bps_count: count_num
     # condition_count_source_icd10: count_num
-    # measurement: num_median_robust
+    measurement: num_median_robust
     # measurement_slope: num_median
     # drug_ingredient_count: count_num
     # visit_count: count_num
@@ -119,6 +120,10 @@ validate_params:
 
 # -- Evaluate params --
 evaluate_params:
+  classes:
+    0: controls
+    1: hcc
+    2: deaths
 
 # -- Predict risk params --
 predict_risk_params:
