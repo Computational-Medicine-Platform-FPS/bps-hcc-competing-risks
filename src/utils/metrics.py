@@ -54,10 +54,6 @@ def calculate_confusion_matrix_metrics(cm):
 
     # Return metrics as dictionary
     return {
-        "tn": tn,
-        "fp": fp,
-        "fn": fn,
-        "tp": tp,
         "TNR": TNR,
         "TPR": TPR,
         "NPV": NPV,
