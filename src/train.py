@@ -269,30 +269,30 @@ def train_cv_folds(
     for fold_idx in tqdm(range(train_params["n_repeats"]), desc="Training..."):
         # Initialize the dict to store the cv data
         cv_results = {}
-        # Split into train+calibration vs test
+        # Split into train+validate vs test
         train_validate_idx, test_idx = train_test_split(
             range(len(X)),
             test_size=train_params["test_size"],
             stratify=y,
             random_state=random_state + fold_idx,
         )
-        X_train_calib, _X_test = X.iloc[train_validate_idx], X.iloc[test_idx]
-        y_train_calib, _y_test = y.iloc[train_validate_idx], y.iloc[test_idx]
+        X_train_validate, _X_test = X.iloc[train_validate_idx], X.iloc[test_idx]
+        y_train_validate, _y_test = y.iloc[train_validate_idx], y.iloc[test_idx]
 
-        # Further split train_calib into train and calibration
+        # Further split train_validate into train and validate
         train_idx, validate_idx = train_test_split(
-            range(len(X_train_calib)),
-            test_size=train_params["calib_size"],
-            stratify=y_train_calib,
+            range(len(X_train_validate)),
+            test_size=train_params["validate_size"],
+            stratify=y_train_validate,
             random_state=random_state + fold_idx,
         )
-        X_train, _X_calib = (
-            X_train_calib.iloc[train_idx],
-            X_train_calib.iloc[validate_idx],
+        X_train, _X_validate = (
+            X_train_validate.iloc[train_idx],
+            X_train_validate.iloc[validate_idx],
         )
-        y_train, _y_calib = (
-            y_train_calib.iloc[train_idx],
-            y_train_calib.iloc[validate_idx],
+        y_train, _y_validate = (
+            y_train_validateb.iloc[train_idx],
+            y_train_validate.iloc[validate_idx],
         )
 
         # Map indices back to original X
