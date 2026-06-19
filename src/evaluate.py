@@ -177,7 +177,7 @@ def main(params_file: str = "./params.yaml"):
         pl.col("fold").cast(pl.Int32),
         pl.col("value").cast(pl.Float64),
     )
-
+    metrics_df.write_parquet(save_dir / "metrics.parquet")
     print(" Done!", flush=True)
     print_metrics_summary(metrics_df)
 
@@ -194,15 +194,24 @@ def main(params_file: str = "./params.yaml"):
 
     # %%
     # -- Log for dvc --------------------------------------------------
-    # Save the log for dvc
     with Live(dir=str(save_dir), report="md") as live:
-        # Log the aucs image
-        live.log_image("auc_curves.png", fig)
-        # Log the metrics
-        for key, value in cv_results.items():
-            if key.startswith("test"):
-                value = np.array(value)
-                live.log_metric(f"avg_{key}", value.mean(), plot=False)
+        logged_metrics = metrics_df.filter(pl.col("split") == "test").drop("split")
+
+        for class_name in logged_metrics["class"].unique().to_list():
+            for metric in logged_metrics["metric"].unique().to_list():
+                values = (
+                    logged_metrics.filter(
+                        (pl.col("class") == class_name) & (pl.col("metric") == metric)
+                    )
+                    .get_column("value")
+                    .to_numpy()
+                )
+
+                live.log_metric(
+                    f"{class_name}/avg_{metric}", float(values.mean()), plot=False
+                )
+
+        # live.make_summary()  # Flushes metrics to metric_summary.json
 
     # %%
     # -- Restore original stdout and close file -----------------------
