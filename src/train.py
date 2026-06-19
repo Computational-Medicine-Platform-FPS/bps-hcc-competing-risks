@@ -291,7 +291,7 @@ def train_cv_folds(
             X_train_validate.iloc[validate_idx],
         )
         y_train, _y_validate = (
-            y_train_validateb.iloc[train_idx],
+            y_train_validate.iloc[train_idx],
             y_train_validate.iloc[validate_idx],
         )
 
