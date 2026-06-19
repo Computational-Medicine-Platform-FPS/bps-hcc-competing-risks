@@ -11,22 +11,13 @@ import sys
 import warnings
 from typing import Any, Dict, List, Tuple
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from dvclive import Live
 from joblib import dump
 from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
 from sklearn.feature_selection import SelectKBest, SelectPercentile
-from sklearn.metrics import (
-    average_precision_score,
-    confusion_matrix,
-    make_scorer,
-    matthews_corrcoef,
-    recall_score,
-    roc_auc_score,
-)
+from sklearn.metrics import make_scorer, matthews_corrcoef, recall_score
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from tqdm import tqdm
@@ -35,11 +26,6 @@ from src.models.models import models
 from src.preprocessors.columnvalidator import ColumnValidator
 from src.preprocessors.preprocessors import preprocessors
 from src.utils.files import read_params
-from src.utils.metrics import (
-    calculate_confusion_matrix_metrics,
-    find_threshold_for_fpr,
-    plot_cv_aucs,
-)
 from src.utils.TeeOutput import TeeOutput, print_params
 
 warnings.filterwarnings("ignore", category=UserWarning)
@@ -336,58 +322,7 @@ def train_cv_folds(
         # Save
         cv_results_all.append(cv_results)
 
-        # # Compute fold metrics
-        # splits_dict = {
-        #     "train": (X_train, y_train),
-        #     "calib": (X_calib, y_calib),
-        #     "test": (X_test, y_test),
-        # }
-        # metrics_fold = {}
-        # for split, (X_split, y_split) in splits_dict.items():
-        #     # Compute confusion matrix
-        #     y_proba = clf_tmp.predict_proba(X_split)[:, 1]
-        #     y_pred = (y_proba >= optimal_threshold).astype(int)
-        #     cm_split = confusion_matrix(y_split, y_pred)
-        #     metrics_split = calculate_confusion_matrix_metrics(cm_split)
-        #     # Save metrics from confusion matrix
-        #     metrics_fold.update(
-        #         {f"{split}_{key}": value for key, value in metrics_split.items()}
-        #     )
-        #     # Add the area under the curves
-        #     split_roc_auc = roc_auc_score(y_split, y_proba)
-        #     split_pr_auc = average_precision_score(y_split, y_proba)
-        #     metrics_fold.update(
-        #         {f"{split}_AUROC": split_roc_auc, f"{split}_AVG_PREC": split_pr_auc}
-        #     )
-
-        # # Save fold metrics
-        # for key, value in metrics_fold.items():
-        #     if key not in cv_results:
-        #         cv_results[key] = [value]
-        #     else:
-        #         cv_results[key].append(value)
-
     return cv_results_all
-
-
-# def compute_final_metrics(cv_results: Dict[str, Any]) -> None:
-#     """
-#     Compute and print final metrics from cross-validation results.
-
-#     Parameters
-#     ----------
-#     cv_results : dict
-#         Cross-validation results
-#     """
-#     print("Computing relevant metrics...", flush=True)
-#     for key, value in cv_results.items():
-#         if key.startswith("test"):
-#             value = np.array(value)
-#             print(
-#                 f" {key:<25}",
-#                 f"{value.mean():>6.3f}  +/- {value.std():>6.3f}  ",
-#                 f"({value.max():>6.3f}, {value.min():>6.3f})",
-#             )
 
 
 def save_results(
@@ -419,15 +354,6 @@ def save_results(
     pd.DataFrame(X).to_parquet(save_dir / "X.parquet")
     pd.DataFrame(y).to_parquet(save_dir / "y.parquet")
 
-    # # Create and save the figure with the aucs
-    # plt.style.use("seaborn-v0_8-whitegrid")
-    # axes = plot_cv_aucs(cv_results, X, y)
-    # fig = axes[0, 0].get_figure()
-    # plt.close()
-
-    # # Save figure
-    # fig.savefig(save_dir / "aucs.png")
-
     # Save cv_results
     os.makedirs(save_dir / "models/")
     for n_exp, cv_results in enumerate(cv_results_all):
@@ -437,21 +363,6 @@ def save_results(
     # Save model
     with open(save_dir / "best_model.pkl", "wb") as f:
         dump(clf, f, protocol=5)
-
-    # Save the log for dvc
-    with Live(dir=save_dir, report="md") as live:
-        # Log the model
-        live.log_artifact(
-            str(save_dir / "best_model.pkl"),
-            type="model",
-        )
-        # # Log the aucs image
-        # live.log_image("aucs.png", fig)
-        # Log the metrics
-        for key, value in cv_results.items():
-            if key.startswith("test"):
-                value = np.array(value)
-                live.log_metric(f"avg_{key}", value.mean(), plot=False)
 
 
 # %%
@@ -541,12 +452,6 @@ def main(params_file: str = "./params.yaml"):
     print("Training model...", flush=True)
     cv_results_all = train_cv_folds(clf, X, y, train_params, gen_params)
     print(" Done!...", flush=True)
-
-    # %%
-    # -- Metrics ------------------------------------------------------
-    # print("Computing metrics... ", flush=True, end="")
-    # compute_final_metrics(cv_results)
-    # print("Done!", flush=True)
 
     # %%
     # -- Save ---------------------------------------------------------
