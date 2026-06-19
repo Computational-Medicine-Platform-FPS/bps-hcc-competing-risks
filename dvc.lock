@@ -90,8 +90,8 @@ stages:
       nfiles: 6
     - path: src/set_population.py
       hash: md5
-      md5: 1a371d839063b4b4b9ccbfe68aae6a8b
-      size: 15276
+      md5: 564c5ffaf285f62e04f837ff9213ffe3
+      size: 15551
     params:
       params.yaml:
         general_params.repo_data_folder: ./data/
@@ -104,6 +104,7 @@ stages:
           negative_outcome_params:
             method: random_from_cases
             date_seed: 42
+          compete_with_death: true
         set_population_params:
           start_date: '2019-01-01'
           end_date: '2023-12-31'
@@ -112,16 +113,16 @@ stages:
     outs:
     - path: ./data//population/
       hash: md5
-      md5: 810815b624a03dad009d40daac7dcd2c.dir
-      size: 861073521
+      md5: 464b0222a713df88d0fe72498f1b1091.dir
+      size: 861073539
       nfiles: 16
   clean_population:
     cmd: pixi run python src/clean_population.py
     deps:
     - path: ./data//population/
       hash: md5
-      md5: 810815b624a03dad009d40daac7dcd2c.dir
-      size: 861073521
+      md5: 464b0222a713df88d0fe72498f1b1091.dir
+      size: 861073539
       nfiles: 16
     - path: src/clean_population.py
       hash: md5
@@ -142,7 +143,7 @@ stages:
     outs:
     - path: ./data//population_clean/
       hash: md5
-      md5: 8e4613d18930c3d59b6c45cb756d85af.dir
+      md5: 168091da573219ad72b09e43020b948b.dir
       size: 794831198
       nfiles: 16
   set_history:
@@ -150,7 +151,7 @@ stages:
     deps:
     - path: ./data//population_clean/
       hash: md5
-      md5: 8e4613d18930c3d59b6c45cb756d85af.dir
+      md5: 168091da573219ad72b09e43020b948b.dir
       size: 794831198
       nfiles: 16
     - path: src/set_history.py
@@ -168,7 +169,7 @@ stages:
     outs:
     - path: ./data//history/
       hash: md5
-      md5: 4196a64073004311b45a02df4b671741.dir
+      md5: ee41afed4d608f4a60daca2560ddad9e.dir
       size: 644690878
       nfiles: 16
   featurize:
@@ -176,7 +177,7 @@ stages:
     deps:
     - path: ./data//history/
       hash: md5
-      md5: 4196a64073004311b45a02df4b671741.dir
+      md5: ee41afed4d608f4a60daca2560ddad9e.dir
       size: 644690878
       nfiles: 16
     - path: src/featurization/
@@ -229,20 +230,20 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: 171e494798086f11da78653ebdf71961.dir
-      size: 2313918
+      md5: 4518fe72cbd0b401a1583a2c6c29fb07.dir
+      size: 2314499
       nfiles: 5
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: 171e494798086f11da78653ebdf71961.dir
-      size: 2313918
+      md5: 4518fe72cbd0b401a1583a2c6c29fb07.dir
+      size: 2314499
       nfiles: 5
     - path: ./data//history/
       hash: md5
-      md5: 4196a64073004311b45a02df4b671741.dir
+      md5: ee41afed4d608f4a60daca2560ddad9e.dir
       size: 644690878
       nfiles: 16
     - path: src/models/
@@ -257,8 +258,8 @@ stages:
       nfiles: 16
     - path: src/train.py
       hash: md5
-      md5: 29237b620aea1d4c71cb182560023a2f
-      size: 18616
+      md5: 58d99486e9aa39bea271b1a18e3f5175
+      size: 15069
     params:
       params.yaml:
         general_params.random_state: 42
@@ -278,9 +279,9 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: f677fcfa1ef465f38bdfb56843b69f60.dir
-      size: 2470951
-      nfiles: 11
+      md5: c06b754518b8eb54eabd12df893b8663.dir
+      size: 2470919
+      nfiles: 9
   predict_risk:
     cmd: pixi run python src/predict_risk.py
     deps:
@@ -584,13 +585,13 @@ stages:
     deps:
     - path: ./data//train/
       hash: md5
-      md5: f677fcfa1ef465f38bdfb56843b69f60.dir
-      size: 2470951
-      nfiles: 11
+      md5: c06b754518b8eb54eabd12df893b8663.dir
+      size: 2470919
+      nfiles: 9
     - path: src/validate.py
       hash: md5
-      md5: da0c3646e10e2ddc0512564f7465c119
-      size: 5379
+      md5: 217d19eddf3c3cd8d63292e07c6ac0d3
+      size: 4145
     params:
       params.yaml:
         general_params.random_state: 42
@@ -601,6 +602,33 @@ stages:
     outs:
     - path: ./data//validate/
       hash: md5
-      md5: d23cd05be8ce19ab65de779652111f97.dir
-      size: 203
+      md5: 753cb625b337be4fe214f63b907a4a73.dir
+      size: 238
       nfiles: 2
+  evaluate:
+    cmd: pixi run python src/evaluate.py
+    deps:
+    - path: ./data//validate/
+      hash: md5
+      md5: 753cb625b337be4fe214f63b907a4a73.dir
+      size: 238
+      nfiles: 2
+    - path: src/evaluate.py
+      hash: md5
+      md5: 87c011656271bb5cc4549a4936add949
+      size: 7917
+    params:
+      params.yaml:
+        evaluate_params:
+          classes:
+            0: controls
+            1: hcc
+            2: deaths
+        general_params.random_state: 42
+        general_params.repo_data_folder: ./data/
+    outs:
+    - path: ./data//evaluate/
+      hash: md5
+      md5: f37ccf81b475670527b28679ab69749b.dir
+      size: 1114923
+      nfiles: 5
