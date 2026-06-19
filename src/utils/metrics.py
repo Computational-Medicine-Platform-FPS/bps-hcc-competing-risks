@@ -565,7 +565,7 @@ def plot_roc_pr_curves(folds_aucs_points, metrics_df, classes_to_loop, CLASS_COL
                 class_df.filter(pl.col("metric") == "auprc").get_column("mean").item()
             )
             std_roc = (
-                class_df.filter(pl.col("metric") == "auprc").get_column("std").item()
+                class_df.filter(pl.col("metric") == "auroc").get_column("std").item()
             )
             std_pr = (
                 class_df.filter(pl.col("metric") == "auprc").get_column("std").item()
