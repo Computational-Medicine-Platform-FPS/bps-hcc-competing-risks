@@ -1,22 +1,12 @@
 #!/bin/bash
 
-# --> Predict outcome with 1 day horizon, sensitivity for 6, 12 and 36 months
-dvc exp run -S "set_history_params.horizon=1" -S "set_history_params.history=180"
-dvc exp run -S "set_history_params.horizon=1" -S "set_history_params.history=365"
-dvc exp run -S "set_history_params.horizon=1" -S "set_history_params.history=1095"
+# --> Predict outcome with 1, 30, 180 and 365 day horizon, with history locked at 1095 days
+dvc exp run -S "set_history_params.horizon=1" -S "set_history_params.history=1095" -S "outcome_generation_params.compete_with_death=True"
+dvc exp run -S "set_history_params.horizon=30" -S "set_history_params.history=1095" -S "outcome_generation_params.compete_with_death=True"
+dvc exp run -S "set_history_params.horizon=180" -S "set_history_params.history=1095" -S "outcome_generation_params.compete_with_death=True"
+dvc exp run -S "set_history_params.horizon=365" -S "set_history_params.history=1095" -S "outcome_generation_params.compete_with_death=True"
 
-# --> Predict outcome with 30 day horizon, sensitivity for 6, 12 and 36 months
-dvc exp run -S "set_history_params.horizon=30" -S "set_history_params.history=180"
-dvc exp run -S "set_history_params.horizon=30" -S "set_history_params.history=365"
-dvc exp run -S "set_history_params.horizon=30" -S "set_history_params.history=1095"
-
-# --> Predict outcome with 180 day horizon, sensitivity for 6, 12 and 36 months
-dvc exp run -S "set_history_params.horizon=180" -S "set_history_params.history=180"
-dvc exp run -S "set_history_params.horizon=180" -S "set_history_params.history=365"
-dvc exp run -S "set_history_params.horizon=180" -S "set_history_params.history=1095"
-
-# --> Predict outcome with 365 day horizon, sensitivity for 6, 12 and 36 months
-dvc exp run -S "set_history_params.horizon=365" -S "set_history_params.history=180"
-dvc exp run -S "set_history_params.horizon=365" -S "set_history_params.history=365"
-dvc exp run -S "set_history_params.horizon=365" -S "set_history_params.history=1095"
+# Repeat for 180 and 365 days with binary case
+dvc exp run -S "set_history_params.horizon=180" -S "set_history_params.history=1095" -S "outcome_generation_params.compete_with_death=False"
+dvc exp run -S "set_history_params.horizon=365" -S "set_history_params.history=1095" -S "outcome_generation_params.compete_with_death=False"
 
