@@ -1,14 +1,14 @@
 # -- General params --
 general_params:
   remote_raw_data_folders: # relative to REMOTE_DATA_DIR @ REMOTE_HOST
-    - omop/20260123/
+  - omop/20260123/
   remote_raw_bps_data_folders:
-    - 20250403/
-    - 20250407/
-    - 20250409/
-    - 20250623_Farmacia_calle/
-    - 20250707/
-    - 20250716/
+  - 20250403/
+  - 20250407/
+  - 20250409/
+  - 20250623_Farmacia_calle/
+  - 20250707/
+  - 20250716/
   repo_data_folder: ./data/
   random_state: 42
 
@@ -25,16 +25,16 @@ initial_clean_params:
 
 # -- set_population params --
 set_population_params:
-  start_date: "2019-01-01"
-  end_date: "2023-12-31"
+  start_date: '2019-01-01'
+  end_date: '2023-12-31'
   static_type_concept_ids:
-    - 32840
+  - 32840
 outcome_generation_params:
   positive_outcome_params:
     target_table: CONDITION_OCCURRENCE # Name of the OMOP table to check
     target_column: condition_concept_id # Name of the column to check
     target_concept_ids: # each code that will be assigned as case
-      - 4001171
+    - 4001171
   negative_outcome_params:
     method: random_from_cases
     date_seed: 42
@@ -48,58 +48,77 @@ set_history_params:
 # -- Feature generation params --
 featurize_params:
   apply_func:
-    - sociodemo_age_features:
-        output_name: sociodemo_age
-    - sociodemo_gender_features:
-        output_name: sociodemo_gender
-    - flag_icd10cm_groups:
-        output_name: chronic_bps_flag_group
-        target: block
-        groups_to_separate: 
-          - K70-K77
-        included_type_concepts:
-          - 32840
-        prefix: chronic_
-    - measurements:
-        output_name: measurement
-        omop_measure: MEASUREMENT
-        col_analy_name: measurement_concept_id
-        col_analy_value: value_as_number
-        stats:
-          - mean
-          - median
-          - std
-          - max
-          - min
-        clc_deleted:
-          - "0"
-        included_concept_id:
-          - 3024929
-          - 3001123
-          - 3006923
-          - 3006140
-          - 3034426
-          - 3013721
-          - 3024561
-          - 3039783
-
+  - sociodemo_age_features:
+      output_name: sociodemo_age
+  - sociodemo_gender_features:
+      output_name: sociodemo_gender
+  - flag_icd10cm_groups:
+      output_name: chronic_bps_flag_group
+      target: block
+      groups_to_separate:
+      - K70-K77
+      included_type_concepts:
+      - 32840
+      prefix: chronic_
+  - flag_icd10cm_groups:
+      output_name: condition_flag
+      target: block
+      excluded_type_concepts:
+      - 32840
+      prefix: chronic_
+  - measurements:
+      output_name: measurement
+      omop_measure: MEASUREMENT
+      col_analy_name: measurement_concept_id
+      col_analy_value: value_as_number
+      stats:
+      - mean
+      - median
+      - std
+      - max
+      - min
+      clc_deleted:
+      - '0'
+  - measurement_slope:
+      output_name: measurement_slope
+      included_concept_id:
+        - 3024929
+        - 3001123
+        - 3006923
+        - 3006140
+        - 3034426
+        - 3013721
+        - 3024561
+        - 3039783
+  - count_active_ingredient:
+      output_name: drug_ingredient_count
+      included_type_concepts:
+        - 32825
+        - 32838
+      max_depth: 5
+  - count_visit_concepts:
+      output_name: visit_count
+  - count_sliced_icd10pcs_source_codes:
+      output_name: procedure_count_source_icd10
+      n_char: 3
+      prefix: proc_
 train_params:
   n_repeats: 50
   test_size: 0.2
   validate_size: 0.2
-  train_with_class_weight: True
+  train_with_class_weight: true
   features_to_use: # Define the features file to use and which preprocessor to apply
     sociodemo_age: sociodemo_age_prep
     sociodemo_gender: sociodemo_gender_prep
     # chronic_bps_flag: count_num
     chronic_bps_flag_group: count_num
     # chronic_bps_count: count_num
-    # condition_count_source_icd10: count_num
+    condition_flag: count_num
     measurement: num_median_robust
-    # measurement_slope: num_median
-    # drug_ingredient_count: count_num
-    # visit_count: count_num
-    # procedure_count_source_icd10: count_num
+    measurement_slope: num_median_robust
+    drug_ingredient_count: count_num
+    visit_count: count_num
+    procedure_count_source_icd10: count_num
   feature_selection:
     # SelectKBest:
     #   k: 1000
