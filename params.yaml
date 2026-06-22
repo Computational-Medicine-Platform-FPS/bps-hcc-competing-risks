@@ -65,7 +65,7 @@ featurize_params:
       target: block
       excluded_type_concepts:
       - 32840
-      prefix: chronic_
+      prefix: nonchronic_
   - measurements:
       output_name: measurement
       omop_measure: MEASUREMENT
