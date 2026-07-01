@@ -18,7 +18,7 @@ from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
 from sklearn.feature_selection import SelectKBest, SelectPercentile
 from sklearn.metrics import make_scorer, matthews_corrcoef, recall_score
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedKFold, train_test_split
 from sklearn.pipeline import Pipeline
 from tqdm import tqdm
 
@@ -265,62 +265,69 @@ def train_cv_folds(
     cv_results_all = []
 
     random_state = gen_params["random_state"]
+    n_splits = train_params.get("n_splits", 5)
 
-    for fold_idx in tqdm(range(train_params["n_repeats"]), desc="Training..."):
-        # Initialize the dict to store the cv data
-        cv_results = {}
-        # Split into train+validate vs test
-        train_validate_idx, test_idx = train_test_split(
-            range(len(X)),
-            test_size=train_params["test_size"],
-            stratify=y,
-            random_state=random_state + fold_idx,
-        )
-        X_train_validate, _X_test = X.iloc[train_validate_idx], X.iloc[test_idx]
-        y_train_validate, _y_test = y.iloc[train_validate_idx], y.iloc[test_idx]
+    for repeat_idx in tqdm(range(train_params["n_repeats"]), desc="Repeats"):
 
-        # Further split train_validate into train and validate
-        train_idx, validate_idx = train_test_split(
-            range(len(X_train_validate)),
-            test_size=train_params["validate_size"],
-            stratify=y_train_validate,
-            random_state=random_state + fold_idx,
-        )
-        X_train, _X_validate = (
-            X_train_validate.iloc[train_idx],
-            X_train_validate.iloc[validate_idx],
-        )
-        y_train, _y_validate = (
-            y_train_validate.iloc[train_idx],
-            y_train_validate.iloc[validate_idx],
+        # Here we do a StratifiedKFold so folds are different each repetition
+        skf = StratifiedKFold(
+            n_splits=n_splits,
+            shuffle=True,
+            random_state=random_state + repeat_idx,
         )
 
-        # Map indices back to original X
-        original_validate_idx = [train_validate_idx[i] for i in validate_idx]
-        original_train_idx = [train_validate_idx[i] for i in train_idx]
+        for fold_idx, (train_validate_idx, test_idx) in enumerate(skf.split(X, y)):
+            cv_results = {}
 
-        # Save indices
-        cv_results["indices"] = {
-            "train": np.array(original_train_idx),
-            "validate": np.array(original_validate_idx),
-            "test": np.array(test_idx),
-        }
+            X_train_validate = X.iloc[train_validate_idx]
+            y_train_validate = y.iloc[train_validate_idx]
 
-        # Define dictionary to run at fit time
-        fit_params = {}
-        if train_params.get("train_with_class_weight", False):
-            # Compute the weights so we pay more attention to underrepresented classes
-            fit_params["classifier__sample_weight"] = compute_sample_weights(y_train)
-        else:
-            pass
+            # Further split train_validate into train and validate
+            train_idx, validate_idx = train_test_split(
+                range(len(X_train_validate)),
+                test_size=train_params["validate_size"],
+                stratify=y_train_validate,
+                random_state=random_state + fold_idx,
+            )
+            X_train, _X_validate = (
+                X_train_validate.iloc[train_idx],
+                X_train_validate.iloc[validate_idx],
+            )
+            y_train, _y_validate = (
+                y_train_validate.iloc[train_idx],
+                y_train_validate.iloc[validate_idx],
+            )
 
-        # Train and save fitted pipeline
-        clf_tmp = clone(clf)
-        clf_tmp.fit(X_train, y_train, **fit_params)
-        cv_results["estimator"] = clf_tmp
+            # Map indices back to original X
+            original_validate_idx = [train_validate_idx[i] for i in validate_idx]
+            original_train_idx = [train_validate_idx[i] for i in train_idx]
 
-        # Save
-        cv_results_all.append(cv_results)
+            # Save indices and bookkeeping
+            cv_results["repeat"] = repeat_idx
+            cv_results["fold"] = fold_idx
+            cv_results["indices"] = {
+                "train": np.array(original_train_idx),
+                "validate": np.array(original_validate_idx),
+                "test": np.array(test_idx),
+            }
+
+            # Define dictionary to run at fit time
+            fit_params = {}
+            if train_params.get("train_with_class_weight", False):
+                # Compute the weights so we pay more attention to underrepresented classes
+                fit_params["classifier__sample_weight"] = compute_sample_weights(
+                    y_train
+                )
+            else:
+                pass
+
+            # Train and save fitted pipeline
+            clf_tmp = clone(clf)
+            clf_tmp.fit(X_train, y_train, **fit_params)
+            cv_results["estimator"] = clf_tmp
+
+            # Save
+            cv_results_all.append(cv_results)
 
     return cv_results_all
 
