@@ -38,11 +38,11 @@ outcome_generation_params:
   negative_outcome_params:
     method: random_from_cases
     date_seed: 42
-  compete_with_death: True
+  compete_with_death: true
 
 # -- set_history params --
 set_history_params:
-  horizon: 365
+  horizon: 30
   history: 1095
 
 # -- Feature generation params --
@@ -60,12 +60,6 @@ featurize_params:
       included_type_concepts:
       - 32840
       prefix: chronic_
-  - flag_icd10cm_groups:
-      output_name: condition_flag
-      target: block
-      excluded_type_concepts:
-      - 32840
-      prefix: nonchronic_
   - measurements:
       output_name: measurement
       omop_measure: MEASUREMENT
@@ -79,35 +73,21 @@ featurize_params:
       - min
       clc_deleted:
       - '0'
-  - measurement_slope:
-      output_name: measurement_slope
       included_concept_id:
-        - 3024929
-        - 3001123
-        - 3006923
-        - 3006140
-        - 3034426
-        - 3013721
-        - 3024561
-        - 3039783
-  - count_active_ingredient:
-      output_name: drug_ingredient_count
-      included_type_concepts:
-        - 32825
-        - 32838
-      max_depth: 5
-  - count_visit_concepts:
-      output_name: visit_count
-  - count_sliced_icd10pcs_source_codes:
-      output_name: procedure_count_source_icd10
-      n_char: 3
-      prefix: proc_
+      - 3024929
+      - 3001123
+      - 3006923
+      - 3006140
+      - 3034426
+      - 3013721
+      - 3024561
+      - 3039783
 train_params:
-  n_repeats: 2
+  n_repeats: 20
   n_splits: 5
   test_size: 0.2
   validate_size: 0.2
-  train_with_class_weight: true
+  train_with_class_weight: false
   features_to_use: # Define the features file to use and which preprocessor to apply
     sociodemo_age: sociodemo_age_prep
     sociodemo_gender: sociodemo_gender_prep
