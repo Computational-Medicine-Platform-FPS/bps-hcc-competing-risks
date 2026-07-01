@@ -333,39 +333,31 @@ def print_metrics_summary(df: pl.DataFrame, splits=("test",)):
 
 def get_splits(cv_results, X, y):
     """
-    Get the data for all splits (train, validate, test)
+    Get the data (and person_ids) for all splits (train, validate, test)
+
+    Usage:
+    splits = get_splits(cv_results, X, y)
+    X_train, y_train, ids_train = (
+        splits["train"]["X"],
+        splits["train"]["y"],
+        splits["train"]["person_id"],
+    )
     """
-    # Get data splits
-    train_idx = cv_results["indices"]["train"]
-    validate_idx = cv_results["indices"]["validate"]
-    test_idx = cv_results["indices"]["test"]
+    splits = {}
+    for split_name in ("train", "validate", "test"):
+        idx = cv_results["indices"][split_name]
 
-    X_train, y_train = X.iloc[train_idx], y.iloc[train_idx]
-    X_validate, y_validate = X.iloc[validate_idx], y.iloc[validate_idx]
-    X_test, y_test = X.iloc[test_idx], y.iloc[test_idx]
+        X_split = X.iloc[idx]
+        y_split = y.iloc[idx]
+        person_id = X.index[idx]
 
-    # Get person_id
-    X_train = X_train.reset_index().rename({"index": "person_id"}, axis=1)
-    y_train = y_train.reset_index().rename({"index": "person_id"}, axis=1)
-    X_validate = X_validate.reset_index().rename({"index": "person_id"}, axis=1)
-    y_validate = y_validate.reset_index().rename({"index": "person_id"}, axis=1)
-    X_test = X_test.reset_index().rename({"index": "person_id"}, axis=1)
-    y_test = y_test.reset_index().rename({"index": "person_id"}, axis=1)
+        splits[split_name] = {
+            "X": X_split.reset_index(drop=True),
+            "y": y_split.reset_index(drop=True),
+            "person_id": np.asarray(person_id),
+        }
 
-    return {
-        "train": (
-            X_train.drop("person_id", axis=1),
-            y_train["outcome"],
-        ),
-        "validate": (
-            X_validate.drop("person_id", axis=1),
-            y_validate["outcome"],
-        ),
-        "test": (
-            X_test.drop("person_id", axis=1),
-            y_test["outcome"],
-        ),
-    }
+    return splits
 
 
 def find_threshold_for_fpr_binary(y_true, y_proba, fpr_target=0.01, verbose=0):
