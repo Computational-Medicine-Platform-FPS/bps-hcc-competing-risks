@@ -90,7 +90,8 @@ def main(params_file: str = "./params.yaml"):
         split_data = get_splits(cv_results, X, y)
 
         # Unpack
-        X_validate, y_validate = split_data["validate"]
+        X_validate = split_data["validate"]["X"]
+        y_validate = split_data["validate"]["y"]
         estimator = cv_results["estimator"]
 
         y_validate_proba = estimator.predict_proba(X_validate)

@@ -108,7 +108,10 @@ def main(params_file: str = "./params.yaml"):
         splits_data = get_splits(cv_results, X, y)
 
         splits_aucs_points = {}
-        for split, (X_split, y_split) in splits_data.items():
+        for split_name, split_dict in splits_data.items():
+
+            X_split = split_dict["X"]
+            y_split = split_dict["y"]
 
             y_bin = label_binarize(y_split, classes=list(classes_available.keys()))
             y_proba = estimator.predict_proba(X_split)
@@ -148,7 +151,7 @@ def main(params_file: str = "./params.yaml"):
                     metrics_rows.append(
                         {
                             "fold": fold_idx,
-                            "split": split,
+                            "split": split_name,
                             "class": class_name,
                             "metric": metric_name,
                             "value": metric_value,
