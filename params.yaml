@@ -103,7 +103,8 @@ featurize_params:
       n_char: 3
       prefix: proc_
 train_params:
-  n_repeats: 50
+  n_repeats: 20
+  n_splits: 5
   test_size: 0.2
   validate_size: 0.2
   train_with_class_weight: true
