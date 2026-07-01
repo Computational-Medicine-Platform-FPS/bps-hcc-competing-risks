@@ -103,7 +103,7 @@ featurize_params:
       n_char: 3
       prefix: proc_
 train_params:
-  n_repeats: 20
+  n_repeats: 2
   n_splits: 5
   test_size: 0.2
   validate_size: 0.2
@@ -114,12 +114,12 @@ train_params:
     # chronic_bps_flag: count_num
     chronic_bps_flag_group: count_num
     # chronic_bps_count: count_num
-    condition_flag: count_num
+    # condition_flag: count_num
     measurement: num_median_robust
-    measurement_slope: num_median_robust
-    drug_ingredient_count: count_num
-    visit_count: count_num
-    procedure_count_source_icd10: count_num
+    # measurement_slope: num_median_robust
+    # drug_ingredient_count: count_num
+    # visit_count: count_num
+    # procedure_count_source_icd10: count_num
   feature_selection:
     # SelectKBest:
     #   k: 1000
