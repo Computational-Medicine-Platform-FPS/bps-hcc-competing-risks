@@ -430,18 +430,6 @@ def main(params_file: str = "./params.yaml"):
     X, y = prepare_training_data(feature_df, outcome_df)
     print(" Done!", flush=True)
 
-    # # Save original before removing dead patients
-    # outcome_df.to_parquet(save_dir / "outcome_original.parquet")
-    # X.to_parquet(save_dir / "X_original.parquet")
-    # pd.DataFrame(y).to_parquet(save_dir / "y_original.parquet")
-
-    # # Remove patients with deaths
-    # death = pd.read_parquet(input_dir_outcome / "DEATH.parquet")
-    # dead_patients = death["person_id"].unique()
-    # outcome_df = outcome_df[~outcome_df.index.isin(dead_patients)]
-    # X = X[~X.index.isin(dead_patients)]
-    # y = y[~y.index.isin(dead_patients)]
-
     log_data_summary(outcome_df, X)
 
     # %%
