@@ -84,9 +84,9 @@ def main(params_file: str = "./params.yaml"):
     print("Computing threshold...", flush=True, end="")
     # Iterate over the data
     optimal_threshold = []
-    for fold_idx in range(train_params["n_repeats"]):
+    for idx in range(train_params["n_repeats"] * train_params["n_splits"]):
         # Load
-        cv_results = joblib_load(input_dir / f"models/cv_results_{fold_idx}.pkl")
+        cv_results = joblib_load(input_dir / f"models/cv_results_{idx}.pkl")
         split_data = get_splits(cv_results, X, y)
 
         # Unpack
@@ -98,12 +98,17 @@ def main(params_file: str = "./params.yaml"):
         fold_optimal_threshold = find_threshold_for_fpr(
             y_validate,
             y_validate_proba,
-            fpr_target=validate_params["fpr_target"],
-            target_class=validate_params.get("target_class"),
+            fpr_target=params["validate_params"]["fpr_target"],
+            target_class=params["validate_params"].get("target_class"),
         )
 
         optimal_threshold.append(
-            {"fold_idx": fold_idx, "optimal_threshold": fold_optimal_threshold}
+            {
+                "repetition": cv_results["repeat"],
+                "fold": cv_results["fold"],
+                "target_class": params["validate_params"].get("target_class"),
+                "optimal_threshold": fold_optimal_threshold,
+            }
         )
 
     df = pd.DataFrame.from_records(optimal_threshold)
