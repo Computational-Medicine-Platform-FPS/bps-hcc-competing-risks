@@ -271,10 +271,13 @@ def print_metrics_summary(df: pl.DataFrame, splits=("test",)):
 
     classes = df["class"].unique(maintain_order=True).to_list()
     n_folds = df["fold"].max() + 1
+    n_repeats = df["repetition"].max() + 1
 
     for split in splits:
         for cls in classes:
-            print(f"\nSplit: {split.upper()}  |  Class: {cls}  |  N Folds: {n_folds}")
+            print(
+                f"\nSplit: {split.upper()}  |  Class: {cls}  |  N Repeats: {n_repeats}  |  N Folds: {n_folds}"
+            )
             print(f"\nConfusion Matrix Breakdown: \n{'-'*72}")
             m, s = get(split, cls, "TNR")
             print(
@@ -576,8 +579,8 @@ def plot_roc_pr_curves(folds_aucs_points, metrics_df, classes_to_loop, CLASS_COL
                 label=f"{class_name} mean AUC = {mean_pr:.3f}±{std_pr:.3f}",
                 **common_plot_params,
             )
-        ax_roc.legend()
-        ax_pr.legend()
+        ax_roc.legend(loc="lower right")
+        ax_pr.legend(loc="upper right")
 
         # Grid ticks
         for ax in (ax_roc, ax_pr):
