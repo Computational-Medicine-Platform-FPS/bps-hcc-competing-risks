@@ -51,9 +51,6 @@ def main(params_file: str = "./params.yaml"):
     save_dir = repo_data_folder / "evaluate/"
     os.makedirs(save_dir, exist_ok=True)
 
-    # Address randomness
-    random_state = gen_params["random_state"]
-
     # %%
     # -- Start TeeOutput ----------------------------------------------
     original_stdout = sys.stdout
@@ -71,17 +68,13 @@ def main(params_file: str = "./params.yaml"):
     print("Reading data...", flush=True)
     X = pd.read_parquet(input_dir_train / "X.parquet")
     y = pd.read_parquet(input_dir_train / "y.parquet")
-    optimal_thresholds = (
-        pd.read_csv(input_dir_validate / "optimal_thresholds.csv")
-        .set_index("fold_idx")
-        .sort_index()["optimal_threshold"]
-        .to_list()
-    )
+    optimal_thresholds = pl.read_csv(input_dir_validate / "optimal_thresholds.csv")
 
     # Unpack parameters
     N_CLASSES = len(set(y["outcome"]))
     CLASSES = evaluate_params["classes"]
-    N_FOLDS = train_params["n_repeats"]
+    N_REPEATS = train_params["n_repeats"]
+    N_FOLDS = train_params["n_splits"]
 
     # Generate variables relevant to class loops for binary and multiclass
     classes_available = {c: CLASSES[c] for c in sorted(y["outcome"].unique())}
@@ -97,13 +90,10 @@ def main(params_file: str = "./params.yaml"):
     metrics_rows = []  # one row per (fold, split, class, metric)
     folds_aucs_points = []
 
-    for fold_idx in range(N_FOLDS):
-
-        # Retrieve fold params
-        fold_threshold = optimal_thresholds[fold_idx]
+    for idx in range(N_REPEATS * N_FOLDS):
 
         # Retrieve fold data
-        cv_results = joblib_load(input_dir_train / f"models/cv_results_{fold_idx}.pkl")
+        cv_results = joblib_load(input_dir_train / f"models/cv_results_{idx}.pkl")
         estimator = cv_results["estimator"]
         splits_data = get_splits(cv_results, X, y)
 
@@ -139,7 +129,24 @@ def main(params_file: str = "./params.yaml"):
                 )
 
                 # -- 3. Threshold-dependent metrics -------------------
-                y_pred_class = (y_proba_class >= fold_threshold).astype(int)
+                # Check if we have a threshold for the class
+                # Retrieve it an apply it
+                if i_class in optimal_thresholds["target_class"].unique():
+                    threshold = (
+                        optimal_thresholds.filter(
+                            (pl.col("repeat") == cv_results["repeat"])
+                            & (pl.col("fold") == cv_results["fold"])
+                            & (pl.col("target_class") == i_class)
+                        )
+                        .select("optimal_threshold")
+                        .item()
+                    )
+
+                    y_pred_class = (y_proba_class >= threshold).astype(int)
+                # Just use 0.5
+                else:
+                    y_pred_class = (y_proba_class >= 0.5).astype(int)
+
                 cm = confusion_matrix(y_true_class, y_pred_class)
                 cm_metrics = calculate_confusion_matrix_metrics(cm)
 
@@ -150,7 +157,8 @@ def main(params_file: str = "./params.yaml"):
                 }.items():
                     metrics_rows.append(
                         {
-                            "fold": fold_idx,
+                            "repeat": cv_results["repeat"],
+                            "fold": cv_results["fold"],
                             "split": split_name,
                             "class": class_name,
                             "metric": metric_name,
@@ -158,7 +166,7 @@ def main(params_file: str = "./params.yaml"):
                         }
                     )
 
-            splits_aucs_points[split] = classes_aucs_points
+            splits_aucs_points[split_name] = classes_aucs_points
 
         folds_aucs_points.append(splits_aucs_points)
 
