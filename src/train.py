@@ -333,7 +333,6 @@ def train_cv_folds(
 
 
 def save_results(
-    clf: Pipeline,
     cv_results_all: List,
     save_dir: pathlib.Path,
     X: pd.DataFrame,
@@ -366,10 +365,6 @@ def save_results(
     for n_exp, cv_results in enumerate(cv_results_all):
         with open(save_dir / f"models/cv_results_{n_exp}.pkl", "wb") as f:
             dump(cv_results, f, protocol=5)
-
-    # Save model
-    with open(save_dir / "best_model.pkl", "wb") as f:
-        dump(clf, f, protocol=5)
 
 
 # %%
@@ -433,11 +428,12 @@ def main(params_file: str = "./params.yaml"):
 
     print("Preparing training data...", flush=True)
     X, y = prepare_training_data(feature_df, outcome_df)
+    print(" Done!", flush=True)
 
-    # Save original before removing dead patients
-    outcome_df.to_parquet(save_dir / "outcome_original.parquet")
-    X.to_parquet(save_dir / "X_original.parquet")
-    pd.DataFrame(y).to_parquet(save_dir / "y_original.parquet")
+    # # Save original before removing dead patients
+    # outcome_df.to_parquet(save_dir / "outcome_original.parquet")
+    # X.to_parquet(save_dir / "X_original.parquet")
+    # pd.DataFrame(y).to_parquet(save_dir / "y_original.parquet")
 
     # # Remove patients with deaths
     # death = pd.read_parquet(input_dir_outcome / "DEATH.parquet")
@@ -458,12 +454,12 @@ def main(params_file: str = "./params.yaml"):
     # -- Train with cross_validate strategy ---------------------------
     print("Training model...", flush=True)
     cv_results_all = train_cv_folds(clf, X, y, train_params, gen_params)
-    print(" Done!...", flush=True)
 
     # %%
     # -- Save ---------------------------------------------------------
-    print(f"Saving to {save_dir}", flush=True)
-    save_results(clf, cv_results_all, save_dir, X, y)
+    print(f"Saving to {save_dir}", flush=True, end="")
+    save_results(cv_results_all, save_dir, X, y)
+    print(" Done!", flush=True)
 
     # %%
     # -- Restore original stdout and close file -----------------------
