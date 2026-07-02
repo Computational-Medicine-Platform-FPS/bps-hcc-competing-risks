@@ -1,0 +1,165 @@
+# -- General params --
+general_params:
+  remote_raw_data_folders: # relative to REMOTE_DATA_DIR @ REMOTE_HOST
+    - omop/20260123/
+  remote_raw_bps_data_folders:
+    - 20250403/
+    - 20250407/
+    - 20250409/
+    - 20250623_Farmacia_calle/
+    - 20250707/
+    - 20250716/
+  repo_data_folder: ./data/
+  random_state: 42
+
+# -- initial_clean params --
+initial_clean_params:
+  remove_without_cirrhosis: true
+  remove_hcc_without_cirrhosis: true
+  remove_without_alpha1: false
+  remove_with_previous_cancer: true
+  remove_with_previous_transplant: true
+  patients_monitored_less_than: 180
+  remove_with_pregnancy: true
+  remove_with_death_n_days_before_index: 0
+
+# -- set_population params --
+set_population_params:
+  start_date: "2019-01-01"
+  end_date: "2023-12-31"
+  static_type_concept_ids:
+    - 32840
+outcome_generation_params:
+  positive_outcome_params:
+    target_table: CONDITION_OCCURRENCE # Name of the OMOP table to check
+    target_column: condition_concept_id # Name of the column to check
+    target_concept_ids: # each code that will be assigned as case
+      - 4001171
+  negative_outcome_params:
+    method: random_from_cases
+    date_seed: 42
+  compete_with_death: true
+
+# -- set_history params --
+set_history_params:
+  horizon: 1
+  history: 1095
+
+# -- Feature generation params --
+featurize_params:
+  apply_func:
+    - sociodemo_age_features:
+        output_name: sociodemo_age
+    - sociodemo_gender_features:
+        output_name: sociodemo_gender
+    - flag_icd10cm_groups:
+        output_name: chronic_bps_flag_group
+        target: block
+        groups_to_separate:
+          - K70-K77
+        included_type_concepts:
+          - 32840
+        prefix: chronic_
+    - measurements:
+        output_name: measurement
+        omop_measure: MEASUREMENT
+        col_analy_name: measurement_concept_id
+        col_analy_value: value_as_number
+        stats:
+          - mean
+          - median
+          - std
+          - max
+          - min
+        clc_deleted:
+          - "0"
+        included_concept_id:
+          - 3024929
+          - 3001123
+          - 3006923
+          - 3006140
+          - 3034426
+          - 3013721
+          - 3024561
+          - 3039783
+
+# -- train_params --
+train_params:
+  n_repeats: 20
+  n_folds: 5
+  validate_size: 0.2
+  train_with_class_weight: true
+  features_to_use: # Define the features file to use and which preprocessor to apply
+    sociodemo_age: sociodemo_age_prep
+    sociodemo_gender: sociodemo_gender_prep
+    chronic_bps_flag_group: count_num
+    measurement: num_median_robust
+  feature_selection:
+    # SelectKBest:
+    #   k: 1000
+  model:
+    # # -- Logistic Regression CV
+    # name: lrcv
+    # params:
+    #   max_iter: 1000
+    #   scoring: matthews_score
+    #   class_weight: balanced
+    #   penalty: l2
+    # -- EBM
+    name: ebm
+    params:
+
+# -- Validation params --
+validate_params:
+  fpr_target: 0.1
+  target_class: 1
+
+# -- Evaluate params --
+evaluate_params:
+  classes:
+    0: controls
+    1: hcc
+    2: deaths
+
+# -- Predict risk params --
+predict_risk_params:
+  # idx_split: 0
+  # max_duration: 60
+
+# -- Yearly sensitivity analysis --
+yearly_predictions_params:
+  # train_years:
+  # - 2019
+  # test_years:
+  # - 2019
+
+# -- Score generation params --
+restricted_score_params:
+  # date_to_pick: first
+  # remove_patients_6_month_index_to_hcc: false
+
+# -- Survival Analysis params --
+survival_analysis_params:
+  # duration_col: months_since_index_date # days_since_index_date, months_since_index_date, months_since_landmark
+  # max_duration: 60
+
+# -- History score params --
+set_history_score_params:
+  # score: toronto_score
+
+# -- Segmentation of predictor --
+predictor_segmentation:
+  # Prob_1:
+  #   low_risk:
+  #     - 0
+  #     - 0.0005
+  #   high_risk:
+  #     - 0.0005
+  #     - 1.0
+  # ebm_score_mean:
+  #   low_risk:
+  #     - -10
+  #     - -5
+  #   high_risk:
+  #     - -5
+  #     - 0
