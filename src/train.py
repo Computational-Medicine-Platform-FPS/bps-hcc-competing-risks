@@ -265,13 +265,13 @@ def train_cv_folds(
     cv_results_all = []
 
     random_state = gen_params["random_state"]
-    n_splits = train_params.get("n_splits", 5)
+    n_folds = train_params.get("n_folds", 5)
 
     for repeat_idx in tqdm(range(train_params["n_repeats"]), desc="Repeats"):
 
         # Here we do a StratifiedKFold so folds are different each repetition
         skf = StratifiedKFold(
-            n_splits=n_splits,
+            n_splits=n_folds,
             shuffle=True,
             random_state=random_state + repeat_idx,
         )
