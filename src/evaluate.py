@@ -74,7 +74,7 @@ def main(params_file: str = "./params.yaml"):
     N_CLASSES = len(set(y["outcome"]))
     CLASSES = evaluate_params["classes"]
     N_REPEATS = train_params["n_repeats"]
-    N_FOLDS = train_params["n_splits"]
+    N_FOLDS = train_params["n_folds"]
 
     # Generate variables relevant to class loops for binary and multiclass
     classes_available = {c: CLASSES[c] for c in sorted(y["outcome"].unique())}

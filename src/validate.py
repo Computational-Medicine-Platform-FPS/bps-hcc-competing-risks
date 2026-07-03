@@ -84,7 +84,7 @@ def main(params_file: str = "./params.yaml"):
     print("Computing threshold...", flush=True, end="")
     # Iterate over the data
     optimal_threshold = []
-    for idx in range(train_params["n_repeats"] * train_params["n_splits"]):
+    for idx in range(train_params["n_repeats"] * train_params["n_folds"]):
         # Load
         cv_results = joblib_load(input_dir / f"models/cv_results_{idx}.pkl")
         split_data = get_splits(cv_results, X, y)
@@ -104,7 +104,7 @@ def main(params_file: str = "./params.yaml"):
 
         optimal_threshold.append(
             {
-                "repetition": cv_results["repeat"],
+                "repeat": cv_results["repeat"],
                 "fold": cv_results["fold"],
                 "target_class": params["validate_params"].get("target_class"),
                 "optimal_threshold": fold_optimal_threshold,

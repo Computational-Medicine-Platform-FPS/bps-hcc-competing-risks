@@ -271,7 +271,7 @@ def print_metrics_summary(df: pl.DataFrame, splits=("test",)):
 
     classes = df["class"].unique(maintain_order=True).to_list()
     n_folds = df["fold"].max() + 1
-    n_repeats = df["repetition"].max() + 1
+    n_repeats = df["repeat"].max() + 1
 
     for split in splits:
         for cls in classes:
