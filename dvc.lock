@@ -104,7 +104,7 @@ stages:
           negative_outcome_params:
             method: random_from_cases
             date_seed: 42
-          compete_with_death: false
+          compete_with_death: true
         set_population_params:
           start_date: '2019-01-01'
           end_date: '2023-12-31'
@@ -113,16 +113,16 @@ stages:
     outs:
     - path: ./data//population/
       hash: md5
-      md5: 03f24f8b07c07b269cc97ea4db70de82.dir
-      size: 861046771
+      md5: 464b0222a713df88d0fe72498f1b1091.dir
+      size: 861073539
       nfiles: 16
   clean_population:
     cmd: pixi run python src/clean_population.py
     deps:
     - path: ./data//population/
       hash: md5
-      md5: 03f24f8b07c07b269cc97ea4db70de82.dir
-      size: 861046771
+      md5: 464b0222a713df88d0fe72498f1b1091.dir
+      size: 861073539
       nfiles: 16
     - path: src/clean_population.py
       hash: md5
@@ -143,16 +143,16 @@ stages:
     outs:
     - path: ./data//population_clean/
       hash: md5
-      md5: e12991f0a6aa421fc237bea841c7fb8e.dir
-      size: 808319464
+      md5: 168091da573219ad72b09e43020b948b.dir
+      size: 794831198
       nfiles: 16
   set_history:
     cmd: pixi run python src/set_history.py
     deps:
     - path: ./data//population_clean/
       hash: md5
-      md5: e12991f0a6aa421fc237bea841c7fb8e.dir
-      size: 808319464
+      md5: 168091da573219ad72b09e43020b948b.dir
+      size: 794831198
       nfiles: 16
     - path: src/set_history.py
       hash: md5
@@ -169,16 +169,16 @@ stages:
     outs:
     - path: ./data//history/
       hash: md5
-      md5: fd9b5c30c18fd31cbc7f9bc478f3e2e2.dir
-      size: 633711352
+      md5: ee41afed4d608f4a60daca2560ddad9e.dir
+      size: 644690878
       nfiles: 16
   featurize:
     cmd: pixi run python src/featurize.py
     deps:
     - path: ./data//history/
       hash: md5
-      md5: fd9b5c30c18fd31cbc7f9bc478f3e2e2.dir
-      size: 633711352
+      md5: ee41afed4d608f4a60daca2560ddad9e.dir
+      size: 644690878
       nfiles: 16
     - path: src/featurization/
       hash: md5
@@ -232,21 +232,21 @@ stages:
     outs:
     - path: ./data//features/
       hash: md5
-      md5: ac2dd05cb189a60e144d33f819e57777.dir
-      size: 2011504
+      md5: 6e51304f6aa7d207cdc6f07c0a5700e9.dir
+      size: 2163726
       nfiles: 5
   train:
     cmd: pixi run python src/train.py
     deps:
     - path: ./data//features/
       hash: md5
-      md5: ac2dd05cb189a60e144d33f819e57777.dir
-      size: 2011504
+      md5: 6e51304f6aa7d207cdc6f07c0a5700e9.dir
+      size: 2163726
       nfiles: 5
     - path: ./data//history/
       hash: md5
-      md5: fd9b5c30c18fd31cbc7f9bc478f3e2e2.dir
-      size: 633711352
+      md5: ee41afed4d608f4a60daca2560ddad9e.dir
+      size: 644690878
       nfiles: 16
     - path: src/models/
       hash: md5
@@ -260,18 +260,17 @@ stages:
       nfiles: 16
     - path: src/train.py
       hash: md5
-      md5: 6391857ad69a7c29f0bd45a704e39000
-      size: 15412
+      md5: 03be898f041b937225d0f51ec084ac86
+      size: 14779
     params:
       params.yaml:
         general_params.random_state: 42
         general_params.repo_data_folder: ./data/
         train_params:
           n_repeats: 20
-          n_splits: 5
-          test_size: 0.2
+          n_folds: 5
           validate_size: 0.2
-          train_with_class_weight: false
+          train_with_class_weight: true
           features_to_use:
             sociodemo_age: sociodemo_age_prep
             sociodemo_gender: sociodemo_gender_prep
@@ -284,17 +283,69 @@ stages:
     outs:
     - path: ./data//train/
       hash: md5
-      md5: 4954e990156892260c97a35dcf95bae9.dir
-      size: 12287187007
-      nfiles: 107
+      md5: 1bfaf103ce853ea6f73e77bda9dc2a5e.dir
+      size: 34935238173
+      nfiles: 103
+  validate:
+    cmd: pixi run python src/validate.py
+    deps:
+    - path: ./data//train/
+      hash: md5
+      md5: 1bfaf103ce853ea6f73e77bda9dc2a5e.dir
+      size: 34935238173
+      nfiles: 103
+    - path: src/validate.py
+      hash: md5
+      md5: c72c3b92e0a69e5eae0cf7b4ffad4de8
+      size: 4403
+    params:
+      params.yaml:
+        general_params.random_state: 42
+        general_params.repo_data_folder: ./data/
+        validate_params:
+          fpr_target: 0.1
+          target_class: 1
+    outs:
+    - path: ./data//validate/
+      hash: md5
+      md5: 51e568dd5becc4ce16669b10f37a0a18.dir
+      size: 2749
+      nfiles: 2
+  evaluate:
+    cmd: pixi run python src/evaluate.py
+    deps:
+    - path: ./data//validate/
+      hash: md5
+      md5: 51e568dd5becc4ce16669b10f37a0a18.dir
+      size: 2749
+      nfiles: 2
+    - path: src/evaluate.py
+      hash: md5
+      md5: 38a195fb1ac5fe1a199a524b5bdf62c2
+      size: 8208
+    params:
+      params.yaml:
+        evaluate_params:
+          classes:
+            0: controls
+            1: hcc
+            2: deaths
+        general_params.random_state: 42
+        general_params.repo_data_folder: ./data/
+    outs:
+    - path: ./data//evaluate/
+      hash: md5
+      md5: 6dff9057e6135d6f08f94f0931b8becc.dir
+      size: 1811119
+      nfiles: 4
   predict_risk:
     cmd: pixi run python src/predict_risk.py
     deps:
     - path: ./data//train/
       hash: md5
-      md5: 4954e990156892260c97a35dcf95bae9.dir
-      size: 12287187007
-      nfiles: 107
+      md5: 1bfaf103ce853ea6f73e77bda9dc2a5e.dir
+      size: 34935238173
+      nfiles: 103
     - path: src/predict_risk.py
       hash: md5
       md5: db9349873705cc378682035c5ca42ea6
@@ -319,9 +370,9 @@ stages:
     deps:
     - path: ./data//train/
       hash: md5
-      md5: 4954e990156892260c97a35dcf95bae9.dir
-      size: 12287187007
-      nfiles: 107
+      md5: 1bfaf103ce853ea6f73e77bda9dc2a5e.dir
+      size: 34935238173
+      nfiles: 103
     - path: src/compute_yearly_predictions.py
       hash: md5
       md5: 3207e683336702429da22302e39a913e
@@ -341,8 +392,8 @@ stages:
     deps:
     - path: ./data//population_clean/
       hash: md5
-      md5: e12991f0a6aa421fc237bea841c7fb8e.dir
-      size: 808319464
+      md5: 168091da573219ad72b09e43020b948b.dir
+      size: 794831198
       nfiles: 16
     - path: src/gen_scores_data.py
       hash: md5
@@ -381,16 +432,16 @@ stages:
     outs:
     - path: ./data//scores_raw/
       hash: md5
-      md5: 1af139b11bd2b9123316846885f680c1.dir
-      size: 6431086
+      md5: 38f7b53a0015cc2fc02b1e1af99b6873.dir
+      size: 5967248
       nfiles: 3
   gen_restricted_scores:
     cmd: pixi run python src/gen_restricted_scores.py
     deps:
     - path: ./data//scores_raw/
       hash: md5
-      md5: 1af139b11bd2b9123316846885f680c1.dir
-      size: 6431086
+      md5: 38f7b53a0015cc2fc02b1e1af99b6873.dir
+      size: 5967248
       nfiles: 3
     - path: src/gen_restricted_scores.py
       hash: md5
@@ -587,55 +638,3 @@ stages:
       md5: 684398fce31ce55a2494c4c5f7a27f06.dir
       size: 49
       nfiles: 1
-  validate:
-    cmd: pixi run python src/validate.py
-    deps:
-    - path: ./data//train/
-      hash: md5
-      md5: 4954e990156892260c97a35dcf95bae9.dir
-      size: 12287187007
-      nfiles: 107
-    - path: src/validate.py
-      hash: md5
-      md5: bee20d54c4cdeb475a9cb91fe973eaa2
-      size: 4187
-    params:
-      params.yaml:
-        general_params.random_state: 42
-        general_params.repo_data_folder: ./data/
-        validate_params:
-          fpr_target: 0.1
-          target_class: 1
-    outs:
-    - path: ./data//validate/
-      hash: md5
-      md5: 23ec73df551370dc16c00a3ecf5cc8ae.dir
-      size: 644
-      nfiles: 2
-  evaluate:
-    cmd: pixi run python src/evaluate.py
-    deps:
-    - path: ./data//validate/
-      hash: md5
-      md5: 23ec73df551370dc16c00a3ecf5cc8ae.dir
-      size: 644
-      nfiles: 2
-    - path: src/evaluate.py
-      hash: md5
-      md5: 0060c1434de4b6d356d32891ea0254cb
-      size: 7637
-    params:
-      params.yaml:
-        evaluate_params:
-          classes:
-            0: controls
-            1: hcc
-            2: deaths
-        general_params.random_state: 42
-        general_params.repo_data_folder: ./data/
-    outs:
-    - path: ./data//evaluate/
-      hash: md5
-      md5: 4c7f6d094a428d9756aeabbd18f4964a.dir
-      size: 1135928
-      nfiles: 5
