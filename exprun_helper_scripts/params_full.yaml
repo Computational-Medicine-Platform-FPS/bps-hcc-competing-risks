@@ -79,15 +79,6 @@ featurize_params:
           - "0"
     - measurement_slope:
         output_name: measurement_slope
-        included_concept_id:
-          - 3024929
-          - 3001123
-          - 3006923
-          - 3006140
-          - 3034426
-          - 3013721
-          - 3024561
-          - 3039783
     - count_active_ingredient:
         output_name: drug_ingredient_count
         included_type_concepts:
@@ -98,7 +89,7 @@ featurize_params:
         output_name: visit_count
     - count_sliced_icd10pcs_source_codes:
         output_name: procedure_count_source_icd10
-        n_char: 3
+        n_char: 4
         prefix: proc_
 
 # -- train_params --
