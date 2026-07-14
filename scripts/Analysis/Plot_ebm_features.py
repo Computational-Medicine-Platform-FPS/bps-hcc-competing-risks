@@ -729,7 +729,7 @@ for start_str in tqdm(start_strs, desc="Computing ebm features"):
 
     except IndexError:
         # Interpolate
-        ys_classes = np.array(
+        ys_interp = np.array(
             [np.interp(common_x, x_i, y_i) for x_i, y_i in zip(xp, yp)]
         )
 
