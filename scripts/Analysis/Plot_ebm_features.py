@@ -1,6 +1,7 @@
 # %%
 import math
 import os
+import warnings
 
 import dvc.api
 import joblib
@@ -9,8 +10,10 @@ import numpy as np
 import pandas as pd
 import polars as pl
 import seaborn as sns
+import yaml
 from dotenv import find_dotenv
 from interpret.glassbox import ExplainableBoostingClassifier
+from tqdm import tqdm
 
 # %%
 os.chdir(os.path.dirname(find_dotenv()))
@@ -23,8 +26,6 @@ def load_rev_data(rev):
     Get data from an experiment
     """
 
-    with dvc.api.open("data/train/cv_results.pkl", rev=rev, mode="rb") as f:
-        cv_results = joblib.load(f)
     with dvc.api.open("data/train/y.parquet", rev=rev, mode="rb") as f:
         y = pd.read_parquet(f)
     with dvc.api.open("data/train/X.parquet", rev=rev, mode="rb") as f:
@@ -33,44 +34,19 @@ def load_rev_data(rev):
         outcome = pd.read_parquet(f)
         outcome = outcome.rename({"outcome": "y_true"}, axis=1).set_index("person_id")
 
-    return {"cv_results": cv_results, "y": y, "X": X, "outcome": outcome}
+    return {"y": y, "X": X, "outcome": outcome}
 
 
-def get_split_data(rev_data, idx_split):
+def load_cv_results(rev, n_exp):
     """
-    Get the data from a specific split
+    Get cv_results from a specific repetition
     """
+    with dvc.api.open(
+        f"data/train/models/cv_results_{n_exp}.pkl", rev=rev, mode="rb"
+    ) as f:
+        cv_results = joblib.load(f)
 
-    # Unpack
-    cv_results = rev_data["cv_results"]
-    X = rev_data["X"]
-    y = rev_data["y"]
-
-    # Get data splits
-    train_idx = cv_results["indices"]["train"][idx_split]
-    calib_idx = cv_results["indices"]["calib"][idx_split]
-    test_idx = cv_results["indices"]["test"][idx_split]
-
-    X_train, y_train = X.iloc[train_idx], y.iloc[train_idx]
-    X_calib, y_calib = X.iloc[calib_idx], y.iloc[calib_idx]
-    X_test, y_test = X.iloc[test_idx], y.iloc[test_idx]
-
-    # Get person_id
-    X_train = X_train.reset_index().rename({"index": "person_id"}, axis=1)
-    y_train = y_train.reset_index().rename({"index": "person_id"}, axis=1)
-    X_calib = X_calib.reset_index().rename({"index": "person_id"}, axis=1)
-    y_calib = y_calib.reset_index().rename({"index": "person_id"}, axis=1)
-    X_test = X_test.reset_index().rename({"index": "person_id"}, axis=1)
-    y_test = y_test.reset_index().rename({"index": "person_id"}, axis=1)
-
-    return {
-        "X_train": X_train,
-        "y_train": y_train,
-        "X_calib": X_calib,
-        "y_calib": y_calib,
-        "X_test": X_test,
-        "y_test": y_test,
-    }
+    return cv_results
 
 
 def replace_all_features(text, names_dict):
@@ -388,42 +364,14 @@ def plot_feature_function(x_score, y_score, feature_name, bins="fd"):
     return fig
 
 
-def adapt_to_feature(fig, start_str):
-
-    if "alpha" in start_str.lower():
-        max = 100
-        step = 5
-        fig.get_axes()[0].set_xticks(np.arange(0, max, step))
-        fig.get_axes()[1].set_xticks(np.arange(0, max, step))
-    elif "platelets" in start_str.lower():
-        max = 650
-        step = 40
-        fig.get_axes()[0].set_xticks(np.arange(0, max, step))
-        fig.get_axes()[1].set_xticks(np.arange(0, max, step))
-    elif "age" in start_str.lower():
-        max = 3650 * 10
-        step = 3650
-        fig.get_axes()[0].set_xticks(np.arange(0, max, step))
-        fig.get_axes()[0].set_xticklabels(
-            np.arange(0, max / step * 10, step / step * 10)
-        )
-        fig.get_axes()[1].set_xticks(np.arange(0, max, step))
-        fig.get_axes()[1].set_xticklabels(
-            np.arange(0, max / step * 10, step / step * 10)
-        )
-
-        fig.suptitle("Age at index (years)")
-
-    # Add the rev to the suptitle
-    supt = fig._suptitle.get_text()
-    fig.suptitle(f"{supt}\n{rev_dict[rev]}")
-
-    return fig
-
-
 def nice_limits(vmin, vmax):
     mag = 10 ** math.floor(math.log10(vmax - vmin))
     return math.floor(vmin / mag) * mag, math.ceil(vmax / mag) * mag
+
+
+def round_up_one_unit(x):
+    mag = 10 ** math.floor(math.log10(abs(x)))
+    return math.ceil(x / mag) * mag
 
 
 # =====================================================================
@@ -433,19 +381,29 @@ def nice_limits(vmin, vmax):
 # %%
 # -- params --
 rev_dict = {
-    "brood-lure": [1, 1095],
-    "enate-hunt": [30, 1095],
-    "amber-many": [180, 1095],
-    "uveal-snug": [365, 1095],
-    "gulfy-slob": [365, 1095],
+    # Old experiments pre compete_with_death_refactor
+    # "brood-lure": [1, 1095],
+    # "enate-hunt": [30, 1095],
+    # "amber-many": [180, 1095],
+    # "uveal-snug": [365, 1095],
+    # "gulfy-slob": [365, 1095],
+    # # Old-New experiments after compete_with_death refactor
+    # "macho-hope": [1, 1095],  # Tertiary
+    # "moire-flea": [30, 1095],  # Tertiary
+    # "based-skin": [180, 1095],  # Tertiary
+    # "mushy-glen": [365, 1095],  # Tertiary
+    # "minus-hunk": [180, 1095],  # Binary
+    # "bulgy-seed": [365, 1095],  # Binary
+    "ternary_365-1095_main-features": [365, 1095],
+    "binary_365-1095_main-features": [365, 1095],
 }
 
 
 # %%
 # -- Single split ------------------------------------
 # Rev and feature starter string
-rev = "gulfy-slob"
-start_str = "median platelets"
+rev = "ternary_365-1095_main-features"
+start_str = "median platelet mean"
 # Define split number
 idx_split = 0
 
@@ -455,11 +413,24 @@ with dvc.api.open("data/raw/CONCEPT.parquet", rev=rev, mode="rb") as f:
     concept = pl.read_parquet(f)
 
 # Use All Cross Validation data
-rev_data = load_rev_data(rev)
-
-# %%
-# data_dict = get_split_data(rev_data, idx_split)
-model_split = rev_data["cv_results"]["estimator"][idx_split]
+try:
+    rev_data = load_rev_data(rev)
+    cv_results = load_cv_results(rev, idx_split)
+    model_split = cv_results["estimator"]
+except:
+    with dvc.api.open(
+        f"data/train/models/cv_results_{idx_split}.pkl", rev=rev, mode="rb"
+    ) as f:
+        cv_results = joblib.load(f)
+    with dvc.api.open("data/train/y.parquet", rev=rev, mode="rb") as f:
+        y = pd.read_parquet(f)
+    with dvc.api.open("data/train/X.parquet", rev=rev, mode="rb") as f:
+        X = pd.read_parquet(f)
+    with dvc.api.open("data/history/outcome.parquet", rev=rev, mode="rb") as f:
+        outcome = pd.read_parquet(f)
+        outcome = outcome.rename({"outcome": "y_true"}, axis=1).set_index("person_id")
+    rev_data = {"cv_results": cv_results, "y": y, "X": X, "outcome": outcome}
+    model_split = cv_results["estimator"]
 
 
 # -- Get the features scores --
@@ -501,127 +472,337 @@ if "alpha" in start_str.lower():
 else:
     bins = "fd"
 
-fig = plot_feature_function(X_feature, y_feature, feature_name, bins)
+if "bilirubin" in start_str.lower():
+    bins = "doane"
+    x_mask = X_feature < 100
+    X_feature = X_feature[x_mask]
+    y_feature = y_feature[x_mask]
 
-fig = adapt_to_feature(fig)
+if "aspartate" in start_str.lower():
+    bins = "doane"
+    x_mask = X_feature < 5
+    X_feature = X_feature[x_mask]
+    y_feature = y_feature[x_mask]
 
-plt.tight_layout()
-plt.show()
 
-# fig.savefig(
-#     f"./sandbox/report_2026-03-27/{feature_row['original_feature'].item()}.png",
-#     dpi=300,
-# )
+if y_feature.shape[1] == 2:
+    fig = plot_feature_function(X_feature, y_feature, feature_name, bins)
+
+    fig = adapt_to_feature(fig)
+
+    plt.tight_layout()
+    plt.show()
+
+    # fig.savefig(
+    #     f"./sandbox/report_2026-03-27/{feature_row['original_feature'].item()}.png",
+    #     dpi=300,
+    # )
+
+elif y_feature.shape[1] == 3:
+    # For the three case outcome
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 6))
+
+    fig.suptitle(feature_name)
+
+    # Plot score function
+    ax1.plot(X_feature, y_feature[:, 0], ls="-", marker=".", label="Controls")
+    ax1.plot(X_feature, y_feature[:, 1], ls="-", marker=".", label="HCC")
+    ax1.plot(X_feature, y_feature[:, 2], ls="-", marker=".", label="Deaths")
+    ax1.set_ylabel("Score")
+    ax1.set_title(f"Score Function")
+    ax1.grid(True)
+
+    ax2.hist(X_feature, bins=bins, density=True)
+    ax2.set_ylabel("Counts")
+    # ax2.set_title(f"Distribution")
+    ax2.grid(True)
+
+    ymin, ymax = nice_limits(min(y_feature.min(axis=1)), max(y_feature.max(axis=1)))
+    ax1.set_ylim(ymin, ymax)
+
+    fig.legend(bbox_to_anchor=[1.1, 0.9])
+    plt.tight_layout()
+    plt.show()
 
 # %%
-# For the three case outcome
-fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 6))
-
-fig.suptitle(feature_name)
-
-# Plot score function
-ax1.plot(X_feature, y_feature[:, 0], ls="-", marker=".", label="Controls")
-ax1.plot(X_feature, y_feature[:, 1], ls="-", marker=".", label="HCC")
-ax1.plot(X_feature, y_feature[:, 2], ls="-", marker=".", label="Deaths")
-ax1.set_ylabel("Score")
-ax1.set_title(f"Score Function")
-ax1.grid(True)
-
-ax2.hist(X_feature, bins=bins, density=True)
-ax2.set_ylabel("Counts")
-# ax2.set_title(f"Distribution")
-ax2.grid(True)
-
-fig.legend()
-plt.tight_layout()
-plt.show()
-
-# %%
-# -- Plot all splits and best model --
+# -- Plot all splits --
 # Rev and feature starter string
-rev = "brood-lure"
-start_str = "median albumin"
+rev = "binary_365-1095_main-features"
+
+# Parameters for each measurement
+MEAS_PARAMS = {
+    "age": {
+        "CONV_FACTOR": 1 / 365,
+        "TITLE": "Age at index date",
+        "XLABEL": "Age at index date (years)",
+        "MAX": 100,
+        "MIN": 15,
+        "STEP": 5,
+    },
+    "bilirubin": {
+        "CONV_FACTOR": 1 / 17.1,
+        "TITLE": "Total Bilirubin",
+        "XLABEL": "Total Bilirubin (µmol/L)",
+        "MAX": 5,
+        "MIN": 0,
+        "STEP": 0.5,
+    },
+    "platelets": {
+        "CONV_FACTOR": 1,
+        "TITLE": "Platelets Count",
+        "XLABEL": "Platelets Count (10^9/L)",
+        "MAX": 500,
+        "MIN": 0,
+        "STEP": 50,
+    },
+    "platelet mean": {
+        "CONV_FACTOR": 1,
+        "TITLE": "Platelets Mean Volume",
+        "XLABEL": "Platelets Mean Volume (fL)",
+        "MAX": 15,
+        "MIN": 7,
+        "STEP": 1,
+    },
+    "alanine": {
+        "CONV_FACTOR": 1 / 0.0167,
+        "TITLE": "Alanine aminotransferase",
+        "XLABEL": "ALT (IU/L)",
+        "MAX": 100,
+        "MIN": 0,
+        "STEP": 10,
+    },
+    "albumin": {
+        "CONV_FACTOR": 1,
+        "TITLE": "Albumin",
+        "XLABEL": "Albumin (g/L)",
+        "MAX": 60,
+        "MIN": 10,
+        "STEP": 5,
+    },
+    "alpha-1": {
+        "CONV_FACTOR": 1,
+        "TITLE": "Alpha-1-fetoprotein",
+        "XLABEL": "AFP (µg/L)",
+        "MAX": 60,
+        "MIN": 0,
+        "STEP": 4,
+    },
+    "aspartate": {
+        "CONV_FACTOR": 1 / 0.0167,
+        "TITLE": "Aspartate aminotransferase",
+        "XLABEL": "AST (IU/L)",
+        "MAX": 150,
+        "MIN": 0,
+        "STEP": 10,
+    },
+    "prothrombin": {
+        "CONV_FACTOR": 1,
+        "TITLE": "Prothrombin time",
+        "XLABEL": "PT (s)",
+        "MAX": 38,
+        "MIN": 6,
+        "STEP": 4,
+    },
+}
 
 # -- Load Data --
+rev_data = load_rev_data(rev)
+
 # We need the concept table
 with dvc.api.open("data/raw/CONCEPT.parquet", rev=rev, mode="rb") as f:
     concept = pl.read_parquet(f)
 
-# -- All splits computation --
-# All Cross Validation data
-rev_data = load_rev_data(rev)
-xp, yp = [], []
-for i_split in np.arange(len(rev_data["cv_results"]["estimator"])):
+# -- Get number of repeats --
+with dvc.api.open("params.yaml", rev=rev, mode="rb") as f:
+    params = yaml.safe_load(f)
+    n_repeats = params["train_params"]["n_repeats"]
+    n_folds = params["train_params"]["n_folds"]
 
-    # Get the model
-    model_split = rev_data["cv_results"]["estimator"][i_split]
+# Build the start_str
+measurement_names = [
+    "bilirubin",
+    "platelets",
+    "platelet mean",
+    "alanine",
+    "albumin",
+    "alpha-1",
+    "aspartate",
+    "prothrombin",
+]
+stat_names = [
+    "median",
+    # "max",
+    # "min",
+    # "mean",
+    # "std",
+]
+start_strs = []
+for m_names in measurement_names:
+    for s_names in stat_names:
+        start_strs.append(f"{s_names} {m_names}")
 
-    # Retrieve data
-    # Use the EBM (last step) to access the global explanation if needed
-    global_explanation = model_split[-1].explain_global()
-    X_feature_transformed = global_explanation.data(key=feature_idx)["names"][:-1]
-    y_feature = global_explanation.data(key=feature_idx)["scores"]
+# start_strs = ["age"] + start_strs
 
-    X_feature = inverse_transform_single_feature(
-        X_feature_transformed, scaler, feature_idx_scaler
+warnings.filterwarnings("ignore", category=UserWarning)
+for start_str in tqdm(start_strs, desc="Computing ebm features"):
+    # -- Iterate over repeats and get results --
+    xp, yp = [], []
+    for i_split in np.arange(n_repeats * n_folds):
+        # for i_split in np.arange(n_folds):
+
+        cv_results = load_cv_results(rev, i_split)
+
+        # Get the model
+        model_split = cv_results["estimator"]
+
+        # Get the features scores
+        feature_scores = get_feature_scores(model_split)
+        feature_scores_clean = clean_feature_names(feature_scores, concept)
+
+        # Retrieve feature data
+        # Retrieve indexes
+        if "age" in start_str.lower():
+            feature_row = feature_scores_clean.filter(
+                pl.col("feature") == "Age at index (days)"
+            )
+            STAT = ""
+            NAME = "age"
+        else:
+            feature_row = find_feature(start_str, feature_scores_clean)
+            STAT, NAME = start_str.split(" ", maxsplit=1)
+        feature_idx, feature_idx_scaler, scaler = resolve_feature_indices(
+            feature_row, model_split
+        )
+        feature_name = feature_row["feature"].item()
+
+        # Retrieve data
+        # Use the EBM (last step) to access the global explanation if needed
+        global_explanation = model_split[-1].explain_global()
+        X_feature_transformed = global_explanation.data(key=feature_idx)["names"][:-1]
+        y_feature = global_explanation.data(key=feature_idx)["scores"]
+
+        X_feature = inverse_transform_single_feature(
+            X_feature_transformed, scaler, feature_idx_scaler
+        )
+
+        CONV_FACTOR = MEAS_PARAMS[NAME]["CONV_FACTOR"]
+        X_feature = X_feature * CONV_FACTOR
+
+        MAX = MEAS_PARAMS[NAME]["MAX"]
+        MIN = MEAS_PARAMS[NAME]["MIN"]
+        STEP = MEAS_PARAMS[NAME]["STEP"]
+
+        x_mask = (X_feature <= MAX) & (X_feature >= MIN)
+        X_feature = X_feature[x_mask]
+        y_feature = y_feature[x_mask]
+
+        xp.append(X_feature)
+        yp.append(y_feature)
+        # break
+
+    # Build common grid from the union of all x points
+    num_points = 10000 if "alpha" in NAME else 1000
+
+    common_x = np.linspace(
+        np.concatenate(xp).min(), np.concatenate(xp).max(), num_points
     )
 
-    xp.append(X_feature)
-    yp.append(y_feature)
+    # Interpolate each iteration onto the common grid
+    ys_classes = {}
+    class_dict = {0: "Controls", 1: "HCC", 2: "Death"}
+    try:
+        n_classes = y_feature.shape[1]
+        for class_idx in range(n_classes):
+            # Interpolate
+            ys_interp = np.array(
+                [
+                    np.interp(common_x, x_i, y_i[:, class_idx])
+                    for x_i, y_i in zip(xp, yp)
+                ]
+            )
 
-# Build common grid from the union of all x points
-common_x = np.linspace(np.concatenate(xp).min(), np.concatenate(xp).max(), 500)
+            # Aggregate
+            mean_y = ys_interp.mean(axis=0)
+            std_y = ys_interp.std(axis=0)
+            # Save
+            ys_classes[class_dict[class_idx]] = (mean_y, std_y)
 
-# Interpolate each iteration onto the common grid
-ys_interp = np.array([np.interp(common_x, x_i, y_i) for x_i, y_i in zip(xp, yp)])
+    except IndexError:
+        # Interpolate
+        ys_classes = np.array(
+            [np.interp(common_x, x_i, y_i) for x_i, y_i in zip(xp, yp)]
+        )
 
-# Aggregate
-mean_y = ys_interp.mean(axis=0)
-std_y = ys_interp.std(axis=0)
+        # Aggregate
+        mean_y = ys_interp.mean(axis=0)
+        std_y = ys_interp.std(axis=0)
 
-# -- Fit all data --
-# Load the model fit to all data
-with dvc.api.open("data/train/best_model.pkl", rev=rev, mode="rb") as f:
-    best_model = joblib.load(f)
+        # Save
+        ys_classes["HCC"] = (mean_y, std_y)
 
-# Retrieve data
-# Use the EBM (last step) to access the global explanation if needed
-global_explanation = best_model[-1].explain_global()
-X_feature_transformed = global_explanation.data(key=feature_idx)["names"][:-1]
-y_feature = global_explanation.data(key=feature_idx)["scores"]
+    # Plot
+    sns.set_style("whitegrid")
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 6), sharex=True)
+    fig.suptitle(f"{STAT} {MEAS_PARAMS[NAME]['TITLE']}\n{rev}")
 
-X_feature = inverse_transform_single_feature(
-    X_feature_transformed, scaler, feature_idx_scaler
-)
+    # Plot all splits
+    y_min = None
+    y_max = None
+    for class_name, (mean_y, std_y) in ys_classes.items():
+        ax1.plot(
+            common_x, mean_y, ls=":", alpha=0.8, label=f"{class_name} All splits mean"
+        )
+        ax1.fill_between(
+            common_x,
+            mean_y - std_y,
+            mean_y + std_y,
+            alpha=0.3,
+            label=f"{class_name} All splits ±1 std",
+        )
+        # Look for y_min and y_max
+        if y_min == None:
+            y_min = mean_y.min() - std_y.min()
+        if y_max == None:
+            y_max = mean_y.max() + std_y.max()
+        y_min = (mean_y - std_y).min() if ((mean_y - std_y).min() < y_min) else y_min
+        y_max = (mean_y + std_y).max() if ((mean_y + std_y).max() > y_max) else y_max
 
-# Plot
-sns.set_style("whitegrid")
-fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 6))
-fig.suptitle(f"{feature_name}\n{rev_dict[rev]} All splits vs Fit all")
+    # Plot histogram
+    min_x, max_x = common_x.min(), common_x.max()
+    x_orig = rev_data["X"][feature_row["original_feature"]].to_numpy()
+    x_orig = x_orig * CONV_FACTOR
+    # x_orig = x_orig[(x_orig > min_x) & (x_orig < max_x)]
+    ax2.hist(x_orig, bins=np.arange(MIN, MAX + 1, STEP / 2), density=True)
 
-# Plot all splits
-ax1.plot(common_x, mean_y, ls=":", alpha=0.8, label="All splits mean")
-ax1.fill_between(
-    common_x, mean_y - std_y, mean_y + std_y, alpha=0.3, label="All splits ±1 std"
-)
+    # Make it nicer
+    ax1.set_ylabel("Score")
+    ax1.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, 1.28),
+        ncol=3,
+        frameon=False,
+    )
+    y_min, y_max = nice_limits(y_min, y_max)
+    ax1.set_ylim(y_min, y_max)
 
-# plot fit_all
-ax1.plot(X_feature, y_feature, ls="-", color="k", alpha=0.5, label="Fit to all data")
+    ax2.set_ylabel("Population Density")
+    ax2.set_xlabel(MEAS_PARAMS[NAME]["XLABEL"])
+    hist, _ = np.histogram(x_orig, bins=np.arange(MIN, MAX + 1, STEP / 2), density=True)
+    y_max = round_up_one_unit(hist.max())
+    ax2.set_ylim(0, y_max)
 
-# Make it nicer
-ax1.set_ylabel("Score")
-ax1.set_title(f"Score Function")
-ax1.grid(True)
+    for ax in (ax1, ax2):
+        ax.set_xticks(np.arange(0, MAX + 1, STEP))
+        ax.set_xlim(MIN, MAX)
+        ax.grid(True)
 
-# ymin, ymax = nice_limits(min(mean_y - std_y), max(mean_y + std_y))
-# ax1.set_ylim(ymin, ymax)
-
-ax1.legend()
-
-# Plot histogram
-ax2.hist(np.concatenate(xp), bins="doane", density=True)
-ax2.set_ylabel("Counts")
-ax2.grid(True)
+    # Save and close
+    fig.tight_layout()
+    save_dir = f"data/analysis/paper/{rev}/ebm_features/"
+    os.makedirs(save_dir, exist_ok=True)
+    fig.savefig(f"{save_dir}/{start_str.replace(' ','_')}", dpi=300)
+    plt.show()
+    plt.close()
 
 # %%
 # -- Fit to all for several horizons ----------------------------------
