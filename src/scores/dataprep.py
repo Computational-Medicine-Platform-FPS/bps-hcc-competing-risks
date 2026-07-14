@@ -91,7 +91,7 @@ def prepare_person(omopdata: dict):
         left_on="person_id",
         right_on="person_id",
         how="left",
-    ).with_columns(pl.col("death_date").dt.year().cast(pl.Int64).alias("year_of_death"))
+    )
 
     return person
 
