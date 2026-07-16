@@ -17,8 +17,8 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
     def __init__(
         self,
         default_fill_value=0,
-        feature_defaults=None,  # Changed from {} to None
-        critical_features=None,  # Changed from [] to None
+        feature_defaults=None,
+        critical_features=None,
         allow_extra_columns=True,
     ):
         # CRITICAL: Store parameters EXACTLY as received without modification.
