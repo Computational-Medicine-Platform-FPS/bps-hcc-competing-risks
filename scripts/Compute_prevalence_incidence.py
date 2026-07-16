@@ -182,7 +182,7 @@ def compute_annual_prevalence(
 
     Parameters
     ----------
-    df    : one row per patient with obs_start, obs_end, death_date
+    df    : one row per patient with obs_start, obs_end, death_date and dx_date
     cases : one row per case patient with first_dx_date
 
     Returns
@@ -241,7 +241,7 @@ def compute_annual_incidence(
 
     Parameters
     ----------
-    df    : one row per patient with obs_start, obs_end, death_date
+    df    : one row per patient with obs_start, obs_end, death_date, dx_date
 
     Returns
     -------
