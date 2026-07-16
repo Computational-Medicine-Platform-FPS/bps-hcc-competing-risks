@@ -101,8 +101,8 @@ train_params:
   features_to_use: # Define the features file to use and which preprocessor to apply
     sociodemo_age: sociodemo_age_prep
     sociodemo_gender: sociodemo_gender_prep
-    chronic_condition_flag: count_num
-    condition_flag: count_num
+    chronic_condition_flag: condition_flag
+    condition_flag: condition_flag
     measurement: num_median_robust
     measurement_slope: num_median_robust
     drug_ingredient_count: count_num
