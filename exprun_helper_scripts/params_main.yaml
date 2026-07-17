@@ -117,9 +117,9 @@ validate_params:
 # -- Evaluate params --
 evaluate_params:
   classes:
-    0: controls
-    1: hcc
-    2: deaths
+    0: "Event-free"
+    1: "HCC"
+    2: "Death without HCC"
 
 # -- Predict risk params --
 predict_risk_params:
