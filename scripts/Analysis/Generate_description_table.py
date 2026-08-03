@@ -42,27 +42,26 @@ rev_dict = {
     "ternary_365-1095_main-features": "Table_R1.xlsx",
     "ternary_180-1095_main-features": "Table_SR2.xlsx",
     "ternary_30-1095_main-features": "Table_SR3.xlsx",
+    "ternary_1-1095_main-features": "",
 }
 
-
-rev = "ternary_365-1095_main-features"
+rev = "ternary_30-1095_main-features"
 
 with dvc.api.open("./params.yaml", rev=rev, mode="rb") as f:
     params = yaml.safe_load(f)
-with dvc.api.open("data/scores_raw/events.parquet", rev=rev, mode="rb") as f:
-    events = pl.read_parquet(f)
 with dvc.api.open("data/history/PERSON.parquet", rev=rev, mode="rb") as f:
     person = pl.read_parquet(f)
-# with dvc.api.open(
-#     "data/scores_restricted/restricted_A3B_score_3.parquet", rev=rev, mode="rb"
-# ) as f:
-#     A3B_score_3 = pl.read_parquet(f)
-# with dvc.api.open("data/scores_raw/output.log", rev=rev, mode="r") as f:
-#     output_raw = f.readlines()
-# with dvc.api.open("data/scores_restricted/output.log", rev=rev, mode="r") as f:
-#     output_restricted = f.readlines()
 
 omopdata = load_exp_omopdata(rev, stage="history")
+
+# # %%
+# # Check number of distinct ppl in different data stages and revs
+# for s in ["history", "population_clean"]:
+#     for r in rev_dict:
+#         tmp_data = load_exp_omopdata(r, stage=s)
+#         unique_patients = tmp_data["measurement_raw"].get_column("person_id").n_unique()
+#         print(f"{unique_patients:>7} patients have any measurement for rev {r} at stage {s}")
+
 
 # %%
 # -- Compute scores --
@@ -85,16 +84,6 @@ req_measurements = [
 
 df_scores = pivot_data(scores_raw, req_measurements)
 
-# # Compute the scores we want
-# df_scores = calculate_amap_score(df_scores)
-# df_scores = calculate_apri_score(df_scores)
-# df_scores = calculate_toronto_score(df_scores)
-# df_scores = calculate_albi_score(df_scores)
-# df_scores = calculate_a3b_score_3(df_scores)
-
-# # Fix creatitinina units (it is in umol/L, should be in mg/dL)
-# df_scores = df_scores.with_columns((pl.col("Creatinine") / 88.402).alias("Creatinine"))
-
 # Rename to include units
 rename_map = {
     # "Leukocytes": "Leukocytes (10^9/L)",
@@ -107,11 +96,6 @@ rename_map = {
     "Bilirubin.total": "Total Bilirubin (µmol/L)",
     "Albumin": "Albumin (g/L)",
     "Alpha-1-fetoprotein": "Alpha-1-fetoprotein (µg/L)",
-    # "ALBI_score": "ALBI",
-    # "APRI_score": "APRI",
-    # "aMAP_risk_score": "aMAP",
-    # "toronto_score": "Toronto Score",
-    # "A3B_score_3": "A3G",
 }
 df_scores = df_scores.rename(rename_map)
 
@@ -119,7 +103,6 @@ df_scores = df_scores.rename(rename_map)
 group_columns = [
     "person_id",
     "gender_concept_name",
-    # "toronto_etiology",
 ]
 agg_columns = [
     # "Leukocytes (10^9/L)",
@@ -132,11 +115,6 @@ agg_columns = [
     "Total Bilirubin (µmol/L)",
     "Albumin (g/L)",
     "Alpha-1-fetoprotein (µg/L)",
-    # "ALBI",
-    # "APRI",
-    # "aMAP",
-    # "Toronto Score",
-    # "A3G",
 ]
 
 # Get the mean for each measurement and person_id
@@ -291,10 +269,10 @@ columns = [
     "End state",
     "Gender",
     "Age at index date (years)",
-    # -- Etiology
-    "Diabetes",
-    "Obesity",
-    "Primary etiology of liver disease",
+    # # -- Etiology
+    # "Diabetes",
+    # "Obesity",
+    # "Primary etiology of liver disease",
     # -- Measurements
     # "Leukocytes (10^9/L)",
     "PT (s)",
@@ -316,10 +294,10 @@ columns = [
 categorical = [
     # "Developed HCC",
     "End state",
-    "Gender",
-    "Diabetes",
-    "Obesity",
-    "Primary etiology of liver disease",
+    # "Gender",
+    # "Diabetes",
+    # "Obesity",
+    # "Primary etiology of liver disease",
 ]
 continuous = [
     "Age at index date (years)",
@@ -358,3 +336,4 @@ print(table1.tabulate(tablefmt="fancy_grid"))
 table1.to_excel(f"data/analysis/paper/{rev_dict[rev]}")
 
 # %%
+# Plot Top 25
