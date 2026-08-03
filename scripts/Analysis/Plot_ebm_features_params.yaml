@@ -9,15 +9,22 @@
 # For a first look at everything in a category before deciding what
 # belongs here, use plot_category_raw instead (no config needed).
 
-measurement stats:
+sociodemo:
   age:
-    conv_factor: 0.0027397260273972603 # 1 / 365
-    title: Age at index date
+    type: numeric
+    conv_factor: 0.0027397260273972603 # 1/365
+    title: ""
     xlabel: Age at index date (years)
     max: 100
     min: 15
     step: 5
+  male:
+    type: binary
+    title: ""
+    xlabel: Male
+    num_points: 2
 
+measurement stats:
   bilirubin:
     conv_factor: 0.05847953216374269 # 1 / 17.1
     title: Total Bilirubin
@@ -58,7 +65,7 @@ measurement stats:
     min: 10
     step: 5
 
-  alpha-1:
+  median Alpha-1-fetoprotein.tumor marker [Mass/volume] in Serum or Plasma:
     conv_factor: 1
     title: Alpha-1-fetoprotein
     xlabel: AFP (µg/L)
@@ -93,12 +100,42 @@ measurement slope:
     step: 0.01
 
 chronic condition:
-  K74:
+  K70:
+    type: "binary"
     conv_factor: 1
+    num_points: 2
+    title: ""
+    xlabel: "chronic K70 Alcoholic liver disease"
+  K71:
+    type: "binary"
+    conv_factor: 1
+    num_points: 2
+    title: ""
+    xlabel: "chronic K71 Toxic liver disease"
+  K73:
+    type: "binary"
+    conv_factor: 1
+    num_points: 2
+    title: ""
+    xlabel: "chronic K73 Chronic hepatitis, not elsewhere classified"
+  K74:
+    type: "binary"
+    conv_factor: 1
+    num_points: 2
     title: ""
     xlabel: "chronic K74 Fibrosis and cirrhosis of liver"
-
-
+  K75:
+    type: "binary"
+    conv_factor: 1
+    num_points: 2
+    title: ""
+    xlabel: "chronic K75 Other inflammatory liver diseases"
+  K76:
+    type: "binary"
+    conv_factor: 1
+    num_points: 2
+    title: ""
+    xlabel: "chronic K76 Other diseases of liver"
 
 procedure:
   proc_ICD10PCS_BW40:
@@ -108,7 +145,6 @@ procedure:
     min: 0
     max: 3
     step: 1
-
 
 # Add other categories here as they need windowing, e.g.:
 # chronic condition:
