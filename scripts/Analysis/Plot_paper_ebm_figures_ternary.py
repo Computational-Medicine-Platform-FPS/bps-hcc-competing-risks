@@ -19,22 +19,23 @@ from tqdm import tqdm
 from src.utils.ebm_features import (
     aggregate_curves,
     extract_curve,
-    get_feature_params,
     load_all_splits,
     load_params,
     load_rev_data,
-    plot_binary_feature,
-    plot_numeric_feature,
-    window_feature_curve,
+    nice_limits,
 )
 
 # %%
 os.chdir(os.path.dirname(find_dotenv()))
 print(os.getcwd())
 
-
 # %%
-# Custom functions
+# Custom functions and parameters
+Y_SCORE_MIN = -0.6
+Y_SCORE_MAX = 0.6
+Y_SCORE_STEP = 0.2
+
+
 def load_curve_points(splits, feature_name, plot_params):
     curves = {"xp": [], "yp": []}
     feature_info = None
@@ -63,6 +64,136 @@ def load_curve_points(splits, feature_name, plot_params):
     x_orig = x_orig * plot_params.get("conv_factor", 1)
 
     return feature_info, {"ebm": (common_x, ys_classes), "pop": x_orig}
+
+
+def plot_paper_binary_feature(plot_params_dict, feature_data):
+    # Prepare figure
+    sns.set_style("whitegrid")
+    # sns.set_context("notebook")
+    fig, axes = plt.subplots(
+        2,
+        len(plot_params_dict),
+        figsize=(8, 5),
+        sharex="col",
+        # layout="constrained",
+        gridspec_kw={"hspace": 0.02, "wspace": 0.02},
+    )
+    # Make it so top row shares y axes
+    for ax in axes[0, 1:]:
+        ax.sharey(axes[0, 0])
+        ax.tick_params(labelleft=False)
+
+    # Assign axes
+    axes_dict = {k: (axes[0, i], axes[1, i]) for i, k in enumerate(plot_params_dict)}
+
+    for i_f, feature_name in enumerate(plot_params_dict):
+        # Prepare axes
+        ax1, ax2 = axes_dict[feature_name]
+
+        # Prepare plotting data
+        curve_points = feature_data[feature_name]["curve_points"]
+        x_plot, ys_classes = curve_points["ebm"]
+        x_orig = curve_points["pop"]
+
+        # The plotting rationale assume the first binary point is rounded
+        # to 0.25 and the second to 0.75
+        x_plot[x_plot == x_plot[0]] = 0.25
+        x_plot[x_plot == x_plot[1]] = 0.75
+        x_orig[x_orig == x_orig[0]] = 0.0
+        x_orig[x_orig == x_orig[1]] = 1.0
+
+        # Prepare plotting params
+        plot_params = plot_params_dict[feature_name]
+        y_score_min = plot_params.get("y_score_min", Y_SCORE_MIN)
+        y_score_max = plot_params.get("y_score_max", Y_SCORE_MAX)
+        y_score_step = plot_params.get("y_score_step", Y_SCORE_STEP)
+        x_min = plot_params.get("x_min", x_plot.min())
+        x_max = plot_params.get("x_max", x_plot.max())
+        x_step = plot_params.get("x_step", (x_max - x_min) / 10)
+        x_label = plot_params.get("x_label", feature_name)
+
+        # Loop over the classes to plot every line
+        y_min, y_max = None, None
+        x_offset = np.array([0, 0.5 / 3, 0.5 / 3 * 2]) + 0.5 / 6 - 0.25
+        for i, (class_name, (mean_y, std_y)) in enumerate(ys_classes.items()):
+            # Plot the errorbar
+            ax1.errorbar(
+                x=x_plot + x_offset[i],
+                y=mean_y,
+                yerr=std_y,
+                capsize=5,
+                marker="",
+                markersize=3,
+                linestyle="none",
+                label=f"{class_name} All splits ±1 std",
+            )
+            ax1.bar(
+                x=x_plot + x_offset[i],
+                height=mean_y,
+                width=0.5 / 3 * 0.95,
+                align="center",
+                alpha=0.7,
+                label=f"{class_name} All splits mean",
+            )
+            # Save for nicer limits later
+            curve_min = (mean_y - std_y).min()
+            curve_max = (mean_y + std_y).max()
+            y_min = curve_min if y_min is None else min(y_min, curve_min)
+            y_max = curve_max if y_max is None else max(y_max, curve_max)
+
+        hist, _, _ = ax2.hist(
+            x_orig.astype(float),
+            bins=2,
+            edgecolor="white",
+            facecolor="#8e9094",
+            density=False,
+        )
+
+        # Legend
+        if i_f == 0:
+            handles, labels = ax1.get_legend_handles_labels()
+            fig.legend(
+                handles,
+                labels,
+                loc="outside upper center",
+                # bbox_to_anchor=(-0.14, 1.30),
+                ncol=3,
+                frameon=False,
+                fontsize=9,
+            )
+
+        # Finish up
+        if i_f == 0:
+            ax1.set_ylabel("Score")
+            ax2.set_ylabel("Population")
+        ax1.set_ylim(y_score_min, y_score_max)
+        ax1.set_yticks(
+            np.arange(y_score_min, y_score_max + y_score_step * 0.9, y_score_step)
+        )
+        # Set common tikcs for population
+        ax2.set_yticks(np.arange(0, 30000, 5000))
+        ax2.set_ylim(0, 29000)
+        if i_f != 0:
+            ax2.tick_params(labelleft=False)
+        # Set common x axes
+        ax2.set_xlabel(x_label)
+        ax2.set_xlim(-0.05, 1.05)
+        x_ticks = np.concatenate(
+            [[x_plot[0] + x_offset], [x_plot[1] + x_offset]], axis=1
+        )[0]
+        x_ticklabels = [
+            (
+                0
+                if t == x_plot[0] + x_offset[1]
+                else 1 if t == x_plot[1] + x_offset[1] else ""
+            )
+            for t in x_ticks
+        ]
+        ax2.set_xticks(x_ticks)
+        ax2.set_xticklabels(x_ticklabels)
+        ax2.grid(True)
+
+    return fig
 
 
 # %%
@@ -1113,5 +1244,46 @@ for i_f, feature_name in enumerate(feature_names):
 fig.savefig(save_dir / "K71_K73_K75.png", dpi=300)
 plt.show(fig)
 plt.close(fig)
+
+# %% I30-I52, I10-I15
+# == I30-I52, I10-I15 binary contributions ===========================
+
+# -- Define savename and parameters for plotting ------------------
+savename = "Cardiac_conditions"
+
+plot_params_dict = {
+    "chronic I30-I52 Other forms of heart disease": {
+        "type": "binary",
+        "conv_factor": 1,
+        "num_points": 2,
+        "title": "",
+        "x_label": "I30-I52\nOther forms of heart disease",
+    },
+    "chronic E70-E90 Metabolic disorders": {
+        "type": "binary",
+        "conv_factor": 1,
+        "num_points": 2,
+        "title": "",
+        "x_label": "E70-E90\nMetabolic disorders",
+    },
+}
+
+# -- Manual extraction of feature points across splits ----------------
+feature_data = {}
+for feature_name in plot_params_dict:
+    plot_params = plot_params_dict[feature_name]
+    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
+    feature_data[feature_name] = {
+        "feature_info": feature_info,
+        "curve_points": curve_points,
+    }
+
+# -- Plotting ---------------------------------------------------------
+fig = plot_paper_binary_feature(plot_params_dict, feature_data)
+# fig.tight_layout()
+fig.savefig(save_dir / f"{savename}.png", dpi=300)
+plt.show(fig)
+plt.close(fig)
+
 
 # %%
