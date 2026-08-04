@@ -112,9 +112,6 @@ def plot_paper_binary_feature(plot_params_dict, feature_data):
         y_score_min = plot_params.get("y_score_min", Y_SCORE_MIN)
         y_score_max = plot_params.get("y_score_max", Y_SCORE_MAX)
         y_score_step = plot_params.get("y_score_step", Y_SCORE_STEP)
-        x_min = plot_params.get("x_min", x_plot.min())
-        x_max = plot_params.get("x_max", x_plot.max())
-        x_step = plot_params.get("x_step", (x_max - x_min) / 10)
         x_label = plot_params.get("x_label", feature_name)
 
         # Loop over the classes to plot every line
