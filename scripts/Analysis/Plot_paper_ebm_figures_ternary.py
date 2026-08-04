@@ -79,12 +79,19 @@ def plot_paper_binary_feature(plot_params_dict, feature_data):
         gridspec_kw={"hspace": 0.02, "wspace": 0.02},
     )
     # Make it so top row shares y axes
-    for ax in axes[0, 1:]:
-        ax.sharey(axes[0, 0])
-        ax.tick_params(labelleft=False)
+    if len(plot_params_dict) == 1:
+        # Assign axes
+        axes_dict = {k: (axes[0], axes[1]) for i, k in enumerate(plot_params_dict)}
 
-    # Assign axes
-    axes_dict = {k: (axes[0, i], axes[1, i]) for i, k in enumerate(plot_params_dict)}
+    else:
+        for ax in axes[0, 1:]:
+            ax.sharey(axes[0, 0])
+            ax.tick_params(labelleft=False)
+
+        # Assign axes
+        axes_dict = {
+            k: (axes[0, i], axes[1, i]) for i, k in enumerate(plot_params_dict)
+        }
 
     for i_f, feature_name in enumerate(plot_params_dict):
         # Prepare axes
@@ -1017,5 +1024,41 @@ fig.savefig(save_dir / f"{savename}.png", dpi=300)
 plt.show(fig)
 plt.close(fig)
 
+
+# %% Plot every chronic bps condition
+# == Plot every chronic bps condition =================================
+for row in ranking.iter_rows():
+    if row[0] == "count_num_chronic_bps_flag_group":
+
+        print(row[1])
+
+        savename = row[1].replace(" ", "_")
+        plot_params_dict = {
+            row[1]: {
+                "type": "binary",
+                "conv_factor": 1,
+                "num_points": 2,
+                "title": "",
+            },
+        }
+
+        # -- Manual extraction of feature points across splits ----------------
+        feature_data = {}
+        for feature_name in plot_params_dict:
+            plot_params = plot_params_dict[feature_name]
+            feature_info, curve_points = load_curve_points(
+                splits, feature_name, plot_params
+            )
+            feature_data[feature_name] = {
+                "feature_info": feature_info,
+                "curve_points": curve_points,
+            }
+
+        # -- Plotting ---------------------------------------------------------
+        fig = plot_paper_binary_feature(plot_params_dict, feature_data)
+        # fig.tight_layout()
+        fig.savefig(save_dir / f"{savename}.png", dpi=300)
+        plt.show(fig)
+        plt.close(fig)
 
 # %%
