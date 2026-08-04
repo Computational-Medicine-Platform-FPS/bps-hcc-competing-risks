@@ -1025,6 +1025,54 @@ plt.show(fig)
 plt.close(fig)
 
 
+# %% E10-E14, E70-E90
+# == E10-E14, E70-E90 binary contributions ===========================
+
+# -- Define savename and parameters for plotting ------------------
+savename = "Endocryne_Metabolic_conditions"
+
+plot_params_dict = {
+    "chronic E00-E07 Disorders of thyroid gland": {
+        "type": "binary",
+        "conv_factor": 1,
+        "num_points": 2,
+        "title": "",
+        "x_label": "E00-E07\nDisorders of thyroid gland",
+    },
+    "chronic E10-E14 Diabetes mellitus": {
+        "type": "binary",
+        "conv_factor": 1,
+        "num_points": 2,
+        "title": "",
+        "x_label": "E10-E14\nDiabetes mellitus",
+    },
+    "chronic E70-E90 Metabolic disorders": {
+        "type": "binary",
+        "conv_factor": 1,
+        "num_points": 2,
+        "title": "",
+        "x_label": "E70-E90\nMetabolic disorders",
+    },
+}
+
+# -- Manual extraction of feature points across splits ----------------
+feature_data = {}
+for feature_name in plot_params_dict:
+    plot_params = plot_params_dict[feature_name]
+    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
+    feature_data[feature_name] = {
+        "feature_info": feature_info,
+        "curve_points": curve_points,
+    }
+
+# -- Plotting ---------------------------------------------------------
+fig = plot_paper_binary_feature(plot_params_dict, feature_data)
+# fig.tight_layout()
+fig.savefig(save_dir / f"{savename}.png", dpi=300)
+plt.show(fig)
+plt.close(fig)
+
+
 # %% Plot every chronic bps condition
 # == Plot every chronic bps condition =================================
 for row in ranking.iter_rows():
