@@ -25,7 +25,6 @@ from src.utils.ebm_features import (
     load_rev_data,
     plot_binary_feature,
     plot_numeric_feature,
-    resolve_feature_row,
     window_feature_curve,
 )
 
@@ -112,60 +111,12 @@ feature_scores_clean_all = pl.concat(feature_scores_clean_all)
 
 # Combine and compute mean and std for each feature
 ranking = (
-    feature_scores_clean_all.group_by("preprocessor", "original_feature", "names_long")
+    feature_scores_clean_all.group_by("preprocessor", "feature")
     .agg(
         pl.col("score").mean().round(3).alias("mean"),
         pl.col("score").std().round(3).alias("std"),
     )
     .sort("mean", descending=True)
-)
-
-# Preprare a dict to transform chronic ICD10 codes
-icd10_dict = dict(
-    concept.filter(
-        (pl.col("domain_id") == "Condition")
-        & (pl.col("vocabulary_id").str.contains("ICD10"))
-        & (
-            (pl.col("concept_class_id").str.contains("ICD10 SubChapter"))
-            | (pl.col("concept_class_id").str.contains("ICD10 Hierarchy"))
-        )
-    )
-    .select(["concept_code", "concept_name"])
-    .iter_rows()
-)
-
-# Prepare a dict to transform measurements
-measurement_dict = dict(
-    concept.filter(pl.col("domain_id") == "Measurement")
-    .select(pl.col("concept_id").cast(pl.String), "concept_name")
-    .unique()
-    .iter_rows()
-)
-
-ranking = ranking.with_columns(
-    pl.when(pl.col("preprocessor") == "count_num_chronic_bps_flag_group")
-    .then(
-        pl.col("original_feature").str.replace("chronic_", "")
-        + " "
-        + pl.col("original_feature").str.replace("chronic_", "").replace(icd10_dict)
-    )
-    .when(
-        pl.col("preprocessor").str.contains("measurement")
-        & ~pl.col("preprocessor").str.contains("measurement_slope")
-    )
-    # This somehow flips the original order number_str to str_number
-    .then(
-        pl.col("original_feature")
-        .str.replace(r"^(\d+)_(\w+)$", "${2}_${1}")
-        .str.replace_many(measurement_dict)
-        .str.replace("_", " ")
-    )
-    .when(pl.col("original_feature") == "age_at_index_days")
-    .then(pl.lit("Age"))
-    .when(pl.col("original_feature") == "Male")
-    .then(pl.lit("Male"))
-    .otherwise(None)
-    .alias("feature")
 )
 
 # save to excel
@@ -180,18 +131,7 @@ fig, ax = plt.subplots(1, 1, figsize=(8, 6))
 # Prepare data
 n_top = 25
 top = (
-    ranking
-    # .with_columns(
-    #     pl.when(pl.col("preprocessor") == "count_num_chronic_bps_flag_group")
-    #     .then(pl.col("feature").str.split(" ").list.head(1).list.join(" "))
-    #     .when(
-    #         pl.col("preprocessor").str.contains("measurement")
-    #         & ~pl.col("preprocessor").str.contains("measurement_slope")
-    #     )
-    #     .then(pl.col("feature").str.split(" ").list.head(2).list.join(" "))
-    #     .otherwise(pl.col("feature"))
-    # )
-    .with_columns(
+    ranking.with_columns(
         pl.when(
             pl.col("preprocessor").str.contains("measurement")
             & ~pl.col("preprocessor").str.contains("measurement_slope")
@@ -212,6 +152,7 @@ top = (
 )
 features = top.get_column("feature")
 means = top.get_column("mean")
+stds = top.get_column("std")
 
 # Assign a color to each feature according to its preprocessor
 palette = sns.color_palette("muted", n_colors=3).as_hex()
@@ -235,16 +176,17 @@ colors = (
 
 # Actual plotting
 bars = ax.barh(features, means, color=colors)
+ax.errorbar(y=features, x=means, xerr=stds, ls="", c="k")
 
 # Build one legend entry per unique group
 legend_handles = [
     Patch(facecolor=color, label=group) for group, color in group_to_color.items()
 ]
 
-ax.set_xlabel("Mean ebm scores across all splits")
+ax.set_xlabel("Mean ebm score")
 ax.set_title(f"Top {n_top} features")
 ax.legend(handles=legend_handles, title="Feature type")
-fig.tight_layout()
+# fig.tight_layout()
 fig.savefig(f"data/analysis/paper/{rev}/top_{n_top}_features.png", dpi=300)
 
 # %% AGE
