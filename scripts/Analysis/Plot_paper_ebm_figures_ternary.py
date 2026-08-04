@@ -1,14 +1,10 @@
 # %%
-import math
 import os
-import warnings
 from pathlib import Path
 
 import dvc.api
-import joblib
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 import polars as pl
 import seaborn as sns
 import yaml
@@ -22,7 +18,6 @@ from src.utils.ebm_features import (
     load_all_splits,
     load_params,
     load_rev_data,
-    nice_limits,
 )
 
 # %%
@@ -31,9 +26,9 @@ print(os.getcwd())
 
 # %%
 # Custom functions and parameters
-Y_SCORE_MIN = -0.6
-Y_SCORE_MAX = 0.6
-Y_SCORE_STEP = 0.2
+Y_SCORE_MIN = -0.5
+Y_SCORE_MAX = 0.5
+Y_SCORE_STEP = 0.1
 
 
 def load_curve_points(splits, feature_name, plot_params):
