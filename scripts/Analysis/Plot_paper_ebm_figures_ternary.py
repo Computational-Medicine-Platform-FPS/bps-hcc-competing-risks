@@ -977,26 +977,26 @@ fig.savefig(save_dir / f"{savename}.png", dpi=300)
 plt.show(fig)
 plt.close(fig)
 
-# %% I30-I52, I10-I15
-# == I30-I52, I10-I15 binary contributions ===========================
+# %% I10-I15, I30-I52
+# == I10-I15, I30-I52 binary contributions ===========================
 
 # -- Define savename and parameters for plotting ------------------
 savename = "Cardiac_conditions"
 
 plot_params_dict = {
+    "chronic I10-I15 Hypertensive diseases": {
+        "type": "binary",
+        "conv_factor": 1,
+        "num_points": 2,
+        "title": "",
+        "x_label": "I10-I15\nHypertensive diseases",
+    },
     "chronic I30-I52 Other forms of heart disease": {
         "type": "binary",
         "conv_factor": 1,
         "num_points": 2,
         "title": "",
         "x_label": "I30-I52\nOther forms of heart disease",
-    },
-    "chronic E70-E90 Metabolic disorders": {
-        "type": "binary",
-        "conv_factor": 1,
-        "num_points": 2,
-        "title": "",
-        "x_label": "E70-E90\nMetabolic disorders",
     },
 }
 
