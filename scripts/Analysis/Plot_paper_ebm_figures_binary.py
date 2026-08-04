@@ -198,6 +198,122 @@ def plot_paper_binary_feature(plot_params_dict, feature_data):
     return fig
 
 
+def plot_paper_numeric_feature(plot_params_dict, feature_data):
+    # Prepare figure
+    sns.set_style("whitegrid")
+    # sns.set_context("notebook")
+    fig, axes = plt.subplots(
+        2,
+        len(plot_params_dict),
+        figsize=(8, 5),
+        sharex="col",
+        # layout="constrained",
+        gridspec_kw={"hspace": 0.02, "wspace": 0.02},
+    )
+    # Make it so top row shares y axes
+    if len(plot_params_dict) == 1:
+        # Assign axes
+        axes_dict = {k: (axes[0], axes[1]) for i, k in enumerate(plot_params_dict)}
+
+    else:
+        for ax in axes[0, 1:]:
+            ax.sharey(axes[0, 0])
+            ax.tick_params(labelleft=False)
+
+        # Assign axes
+        axes_dict = {
+            k: (axes[0, i], axes[1, i]) for i, k in enumerate(plot_params_dict)
+        }
+
+    for i_f, feature_name in enumerate(plot_params_dict):
+        # Prepare axes
+        ax1, ax2 = axes_dict[feature_name]
+
+        # Prepare plotting data
+        curve_points = feature_data[feature_name]["curve_points"]
+        common_x, ys_classes = curve_points["ebm"]
+        x_orig = curve_points["pop"]
+
+        # Prepare plotting params
+        plot_params = plot_params_dict[feature_name]
+        y_score_min = plot_params.get("y_score_min", Y_SCORE_MIN)
+        y_score_max = plot_params.get("y_score_max", Y_SCORE_MAX)
+        y_score_step = plot_params.get("y_score_step", Y_SCORE_STEP)
+        x_min = plot_params.get("x_min", common_x.min())
+        x_max = plot_params.get("x_max", common_x.max())
+        x_step = plot_params.get("x_step", (x_max - x_min) / 10)
+        x_label = plot_params.get("x_label", feature_name)
+        bins = np.arange(x_min, x_max + 1, x_step / 2)
+
+        # Loop over the classes to plot every line
+        for class_name, (mean_y, std_y) in ys_classes.items():
+
+            # Plot horizontal line at 0
+            ax1.hlines(
+                0,
+                x_min,
+                x_max,
+                colors="k",
+                linewidths=1.0,
+                alpha=0.5,
+            )
+
+            # Plot ebm feature
+            ax1.plot(
+                common_x,
+                mean_y,
+                ls=":",
+                alpha=0.8,
+                label=f"{class_name} All splits mean",
+            )
+            ax1.fill_between(
+                common_x,
+                mean_y - std_y,
+                mean_y + std_y,
+                alpha=0.3,
+                label=f"{class_name} All splits ±1 std",
+            )
+
+        # Plot population
+        hist, _, _ = ax2.hist(
+            x_orig, bins=bins, density=False, edgecolor="white", facecolor="#8e9094"
+        )
+
+        # Legend
+        if i_f == 0:
+            handles, labels = ax1.get_legend_handles_labels()
+            fig.legend(
+                handles,
+                labels,
+                loc="outside upper center",
+                # bbox_to_anchor=(-0.14, 1.30),
+                ncol=3,
+                frameon=False,
+                fontsize=9,
+            )
+
+        # Finish up
+        if i_f == 0:
+            ax1.set_ylabel("Score")
+            ax2.set_ylabel("Population")
+        ax2.set_xlabel(x_label)
+        ax1.set_ylim(y_score_min, y_score_max)
+        ax1.set_yticks(
+            np.arange(y_score_min, y_score_max + y_score_step * 0.9, y_score_step)
+        )
+        # Set common tikcs for population
+        ax2.set_yticks(np.linspace(0, 6000, 7))
+        ax2.set_ylim(0, 5900)
+        if i_f != 0:
+            ax2.tick_params(labelleft=False)
+        # Set common y axes for ebm
+        ax1.set_xticks(np.arange(0, x_max + 1, x_step))
+        ax1.set_xlim(x_min - x_step * 0.3, x_max + x_step * 0.3)
+        ax1.grid(True)
+
+    return fig
+
+
 # %%
 # -- Shared setup --
 # In an interactive session, run this cell once per rev. `splits` holds
@@ -325,83 +441,36 @@ fig.savefig(f"data/analysis/paper/{rev}/top_{n_top}_features.png", dpi=300)
 # %% AGE
 # == AGE ==============================================================
 # -- Define feature_name and parameters for plotting ------------------
-feature_name = "Age at index (days)"
+savename = "Age"
 
-plot_params = {
-    "conv_factor": 1 / 365,
-    "x_label": "Age at index date (years)",
-    "x_max": 100,
-    "x_min": 15,
-    "x_step": 5,
-    "y_score_max": 0.4,
-    "y_score_min": -1.2,
-    "y_score_step": 0.2,
+plot_params_dict = {
+    "Age at index (days)": {
+        "conv_factor": 1 / 365,
+        "x_label": "Age at index date (years)",
+        "x_max": 100,
+        "x_min": 20,
+        "x_step": 5,
+        "y_score_max": 0.6,
+        "y_score_min": -1.2,
+        "y_score_step": 0.2,
+    }
 }
 
 # -- Manual extraction of feature points across splits ----------------
-feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
-common_x, ys_classes = curve_points["ebm"]
-x_orig = curve_points["pop"]
+feature_data = {}
+for feature_name in plot_params_dict:
+    plot_params = plot_params_dict[feature_name]
+    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
+    feature_data[feature_name] = {
+        "feature_info": feature_info,
+        "curve_points": curve_points,
+    }
 
 # -- Plotting ---------------------------------------------------------
-# Prepare plotting params
-y_score_min = plot_params.get("y_score_min", -0.5)
-y_score_max = plot_params.get("y_score_max", 0.5)
-y_score_step = plot_params.get("y_score_step", 0.1)
-x_min = plot_params.get("x_min", common_x.min())
-x_max = plot_params.get("x_max", common_x.max())
-x_step = plot_params.get("x_step", (x_max - x_min) / 10)
-x_label = plot_params.get("x_label", feature_name)
-bins = np.arange(x_min, x_max + 1, x_step / 2)
-
-
-# Prepare figure
-sns.set_style("whitegrid")
-# sns.set_context("notebook")
-fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 6), sharex=True)
-
-# Loop over the classes to plot every line
-for class_name, (mean_y, std_y) in ys_classes.items():
-
-    # Plot ebm feature
-    ax1.plot(common_x, mean_y, ls=":", alpha=0.8, label=f"{class_name} All splits mean")
-    ax1.fill_between(
-        common_x,
-        mean_y - std_y,
-        mean_y + std_y,
-        alpha=0.3,
-        label=f"{class_name} All splits ±1 std",
-    )
-
-    # Plot population
-    hist, _, _ = ax2.hist(
-        x_orig, bins=bins, density=False, edgecolor="white", facecolor="#8e9094"
-    )
-
-    # Legend
-    ax1.legend(
-        loc="upper center",
-        bbox_to_anchor=(0.48, 1.28),
-        ncol=3,
-        frameon=False,
-        fontsize=9.5,
-    )
-
-    # Finish up
-    ax1.set_ylabel("Score")
-    ax2.set_ylabel("Population")
-    ax2.set_xlabel(x_label)
-    ax1.set_ylim(y_score_min, y_score_max)
-    ax1.set_yticks(
-        np.arange(y_score_min, y_score_max + y_score_step * 0.9, y_score_step)
-    )
-    for ax in (ax1, ax2):
-        ax.set_xticks(np.arange(0, x_max + 1, x_step))
-        ax.set_xlim(x_min, x_max)
-        ax.grid(True)
-
-fig.tight_layout()
-fig.savefig(save_dir / "age.png", dpi=300)
+fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
+# fig.tight_layout()
+fig.savefig(save_dir / f"{savename}.png", dpi=300)
+fig.savefig(save_dir / ".png", dpi=300)
 plt.show(fig)
 plt.close(fig)
 
@@ -413,80 +482,37 @@ params_path = Path("./scripts/Analysis/Plot_ebm_features_params.yaml")
 params_plot = load_params(params_path)
 
 # -- Define feature_name and parameters for plotting ------------------
-feature_name = (
-    "median Alpha-1-fetoprotein.tumor marker [Mass/volume] in Serum or Plasma"
-)
+feature_name = ()
+savename = "AFP"
 
-plot_params = {
-    "conv_factor": 1,
-    "x_label": "AFP (µg/L)",
-    "x_max": 40,
-    "x_min": 0,
-    "x_step": 4,
-    "num_points": 10000,
-    "y_score_max": 0.4,
-    "y_score_min": -0.4,
-    "y_score_step": 0.1,
+plot_params_dict = {
+    "median Alpha-1-fetoprotein.tumor marker [Mass/volume] in Serum or Plasma": {
+        "conv_factor": 1,
+        "x_label": "AFP (µg/L)",
+        "x_max": 40,
+        "x_min": 0,
+        "x_step": 4,
+        "num_points": 10000,
+        "y_score_max": 0.6,
+        "y_score_min": -0.9,
+        "y_score_step": 0.3,
+    }
 }
 
 # -- Manual extraction of feature points across splits ----------------
-feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
-common_x, ys_classes = curve_points["ebm"]
-x_orig = curve_points["pop"]
+feature_data = {}
+for feature_name in plot_params_dict:
+    plot_params = plot_params_dict[feature_name]
+    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
+    feature_data[feature_name] = {
+        "feature_info": feature_info,
+        "curve_points": curve_points,
+    }
 
 # -- Plotting ---------------------------------------------------------
-# Prepare plotting params
-y_score_min = plot_params.get("y_score_min", -0.5)
-y_score_max = plot_params.get("y_score_max", 0.5)
-y_score_step = plot_params.get("y_score_step", 0.1)
-x_min = plot_params.get("x_min", common_x.min())
-x_max = plot_params.get("x_max", common_x.max())
-x_step = plot_params.get("x_step", (x_max - x_min) / 10)
-x_label = plot_params.get("x_label", feature_name)
-bins = np.arange(x_min, x_max + 1, x_step / 2)
-
-
-# Prepare figure
-sns.set_style("whitegrid")
-# sns.set_context("notebook")
-fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 6), sharex=True)
-
-# Loop over the classes to plot every line
-for class_name, (mean_y, std_y) in ys_classes.items():
-
-    # Plot ebm feature
-    ax1.plot(common_x, mean_y, ls=":", alpha=0.8, label=f"{class_name} All splits mean")
-    ax1.fill_between(
-        common_x,
-        mean_y - std_y,
-        mean_y + std_y,
-        alpha=0.3,
-        label=f"{class_name} All splits ±1 std",
-    )
-
-    # Plot population
-    hist, _, _ = ax2.hist(
-        x_orig, bins=bins, density=False, edgecolor="white", facecolor="#8e9094"
-    )
-
-# Legend
-ax1.legend(
-    loc="upper center", bbox_to_anchor=(0.48, 1.28), ncol=3, frameon=False, fontsize=9.5
-)
-
-# Finish up
-ax1.set_ylabel("Score")
-ax2.set_ylabel("Population")
-ax2.set_xlabel(x_label)
-ax1.set_ylim(y_score_min, y_score_max)
-ax1.set_yticks(np.arange(y_score_min, y_score_max + y_score_step * 0.9, y_score_step))
-for ax in (ax1, ax2):
-    ax.set_xticks(np.arange(0, x_max + 1, x_step))
-    ax.set_xlim(x_min, x_max)
-    ax.grid(True)
-
-fig.tight_layout()
-fig.savefig(save_dir / "AFP.png", dpi=300)
+fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
+# fig.tight_layout()
+fig.savefig(save_dir / f"{savename}.png", dpi=300)
 plt.show(fig)
 plt.close(fig)
 
@@ -497,133 +523,25 @@ plt.close(fig)
 params_path = Path("./scripts/Analysis/Plot_ebm_features_params.yaml")
 params_plot = load_params(params_path)
 
-
 # -- Define feature_name and parameters for plotting ------------------
-feature_name = "median Platelets [#/volume] in Blood by Automated count"
-
-plot_params = {
-    "conv_factor": 1,
-    "x_label": "Platelets Count (10^9/L)",
-    "x_max": 500,
-    "x_min": 0,
-    "x_step": 50,
-    "num_points": 1000,
-    "y_score_max": 0.3,
-    "y_score_min": -0.8,
-    "y_score_step": 0.1,
-}
-
-# -- Manual extraction of feature points across splits ----------------
-feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
-common_x, ys_classes = curve_points["ebm"]
-x_orig = curve_points["pop"]
-
-# -- Plotting ---------------------------------------------------------
-# Prepare plotting params
-y_score_min = plot_params.get("y_score_min", -0.5)
-y_score_max = plot_params.get("y_score_max", 0.5)
-y_score_step = plot_params.get("y_score_step", 0.1)
-x_min = plot_params.get("x_min", common_x.min())
-x_max = plot_params.get("x_max", common_x.max())
-x_step = plot_params.get("x_step", (x_max - x_min) / 10)
-x_label = plot_params.get("x_label", feature_name)
-bins = np.arange(x_min, x_max + 1, x_step / 2)
-
-
-# Prepare figure
-sns.set_style("whitegrid")
-# sns.set_context("notebook")
-fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 6), sharex=True)
-
-# Loop over the classes to plot every line
-for class_name, (mean_y, std_y) in ys_classes.items():
-
-    # Plot ebm feature
-    ax1.plot(common_x, mean_y, ls=":", alpha=0.8, label=f"{class_name} All splits mean")
-    ax1.fill_between(
-        common_x,
-        mean_y - std_y,
-        mean_y + std_y,
-        alpha=0.3,
-        label=f"{class_name} All splits ±1 std",
-    )
-
-    # Plot population
-    hist, _, _ = ax2.hist(
-        x_orig, bins=bins, density=False, edgecolor="white", facecolor="#8e9094"
-    )
-
-# Legend
-ax1.legend(
-    loc="upper center", bbox_to_anchor=(0.48, 1.28), ncol=3, frameon=False, fontsize=9.5
-)
-
-# Finish up
-ax1.set_ylabel("Score")
-ax2.set_ylabel("Population")
-ax2.set_xlabel(x_label)
-ax1.set_ylim(y_score_min, y_score_max)
-ax1.set_yticks(np.arange(y_score_min, y_score_max + y_score_step * 0.9, y_score_step))
-for ax in (ax1, ax2):
-    ax.set_xticks(np.arange(0, x_max + 1, x_step))
-    ax.set_xlim(x_min, x_max)
-    ax.grid(True)
-
-fig.tight_layout()
-fig.savefig(save_dir / "platelets.png", dpi=300)
-plt.show(fig)
-plt.close(fig)
-
-
-# %% Alb, PS, bilirubin
-# == Albumin, prothrombin time and bilirubin ==========================
-
-# -- Define feature_name and parameters for plotting ------------------
-feature_names = [
-    "median Albumin [Mass/volume] in Serum or Plasma",
-    "median Prothrombin time (PT)",
-    "median Bilirubin.total [Moles/volume] in Serum or Plasma",
-]
+savename = "Platelets"
 
 plot_params_dict = {
-    "median Albumin [Mass/volume] in Serum or Plasma": {
+    "median Platelets [#/volume] in Blood by Automated count": {
         "conv_factor": 1,
-        "x_label": "Albumin (g/L)",
-        "x_max": 60,
+        "x_label": "Platelets Count (10^9/L)",
+        "x_max": 450,
         "x_min": 0,
-        "x_step": 10,
+        "x_step": 50,
         "num_points": 1000,
-        "y_score_max": 0.1,
-        "y_score_min": -0.5,
-        "y_score_step": 0.1,
-    },
-    "median Prothrombin time (PT)": {
-        "conv_factor": 1,
-        "x_label": "PT (s)",
-        "x_max": 40,
-        "x_min": 5,
-        "x_step": 5,
-        "num_points": 1000,
-        "y_score_max": 0.1,
-        "y_score_min": -0.5,
-        "y_score_step": 0.1,
-    },
-    "median Bilirubin.total [Moles/volume] in Serum or Plasma": {
-        "conv_factor": 1 / 17.1,
-        "x_label": "Total Bilirubin (µmol/L)",
-        "x_max": 5,
-        "x_min": 0,
-        "x_step": 1,
-        "num_points": 1000,
-        "y_score_max": 0.1,
-        "y_score_min": -0.5,
-        "y_score_step": 0.1,
-    },
+        "y_score_max": 0.6,
+        "y_score_min": -0.9,
+        "y_score_step": 0.3,
+    }
 }
-
 # -- Manual extraction of feature points across splits ----------------
 feature_data = {}
-for feature_name in feature_names:
+for feature_name in plot_params_dict:
     plot_params = plot_params_dict[feature_name]
     feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
     feature_data[feature_name] = {
@@ -632,106 +550,68 @@ for feature_name in feature_names:
     }
 
 # -- Plotting ---------------------------------------------------------
-# Prepare figure
-sns.set_style("whitegrid")
-# sns.set_context("notebook")
-fig, axes = plt.subplots(
-    2,
-    3,
-    figsize=(8, 5),
-    sharex="col",
-    # layout="constrained",
-    gridspec_kw={"hspace": 0.02, "wspace": 0.02},
-)
-# Make it so top row shares y axes
-for ax in axes[0, 1:]:
-    ax.sharey(axes[0, 0])
-    ax.tick_params(labelleft=False)
+fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
+# fig.tight_layout()
+fig.savefig(save_dir / f"{savename}.png", dpi=300)
+plt.show(fig)
+plt.close(fig)
 
-# Assign axes
-axes_dict = {
-    "median Albumin [Mass/volume] in Serum or Plasma": (axes[0, 0], axes[1, 0]),
-    "median Prothrombin time (PT)": (axes[0, 1], axes[1, 1]),
-    "median Bilirubin.total [Moles/volume] in Serum or Plasma": (
-        axes[0, 2],
-        axes[1, 2],
-    ),
+
+# %% Alb, PS, bilirubin
+# == Albumin, prothrombin time and bilirubin ==========================
+# -- Define feature_name and parameters for plotting ------------------
+savename = "albumin_PT_bilirubin"
+
+plot_params_dict = {
+    "median Albumin [Mass/volume] in Serum or Plasma": {
+        "conv_factor": 1,
+        "x_label": "Albumin (g/L)",
+        "x_max": 60,
+        "x_min": 10,
+        "x_step": 10,
+        "num_points": 1000,
+        # "y_score_max": 0.5,
+        # "y_score_min": -0.5,
+        # "y_score_step": 0.1,
+    },
+    "median Prothrombin time (PT)": {
+        "conv_factor": 1,
+        "x_label": "PT (s)",
+        "x_max": 30,
+        "x_min": 5,
+        "x_step": 5,
+        "num_points": 1000,
+        # "y_score_max": 0.1,
+        # "y_score_min": -0.5,
+        # "y_score_step": 0.1,
+    },
+    "median Bilirubin.total [Moles/volume] in Serum or Plasma": {
+        "conv_factor": 1 / 17.1,
+        "x_label": "Total Bilirubin (µmol/L)",
+        "x_max": 4,
+        "x_min": 0,
+        "x_step": 1,
+        "num_points": 1000,
+        # "y_score_max": 0.1,
+        # "y_score_min": -0.5,
+        # "y_score_step": 0.1,
+    },
 }
 
-for i_f, feature_name in enumerate(feature_names):
-    # Prepare axes
-    ax1, ax2 = axes_dict[feature_name]
-
-    # Prepare plotting data
-    curve_points = feature_data[feature_name]["curve_points"]
-    common_x, ys_classes = curve_points["ebm"]
-    x_orig = curve_points["pop"]
-
-    # Prepare plotting params
+# -- Manual extraction of feature points across splits ----------------
+feature_data = {}
+for feature_name in plot_params_dict:
     plot_params = plot_params_dict[feature_name]
-    y_score_min = plot_params.get("y_score_min", -0.5)
-    y_score_max = plot_params.get("y_score_max", 0.5)
-    y_score_step = plot_params.get("y_score_step", 0.1)
-    x_min = plot_params.get("x_min", common_x.min())
-    x_max = plot_params.get("x_max", common_x.max())
-    x_step = plot_params.get("x_step", (x_max - x_min) / 10)
-    x_label = plot_params.get("x_label", feature_name)
-    bins = np.arange(x_min, x_max + 1, x_step / 2)
+    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
+    feature_data[feature_name] = {
+        "feature_info": feature_info,
+        "curve_points": curve_points,
+    }
 
-    # Loop over the classes to plot every line
-    for class_name, (mean_y, std_y) in ys_classes.items():
-
-        # Plot ebm feature
-        ax1.plot(
-            common_x, mean_y, ls=":", alpha=0.8, label=f"{class_name} All splits mean"
-        )
-        ax1.fill_between(
-            common_x,
-            mean_y - std_y,
-            mean_y + std_y,
-            alpha=0.3,
-            label=f"{class_name} All splits ±1 std",
-        )
-
-        # Plot population
-        hist, _, _ = ax2.hist(
-            x_orig, bins=bins, density=False, edgecolor="white", facecolor="#8e9094"
-        )
-
-    # Legend
-    if i_f == 0:
-        handles, labels = ax1.get_legend_handles_labels()
-        fig.legend(
-            handles,
-            labels,
-            loc="outside upper center",
-            # bbox_to_anchor=(-0.14, 1.30),
-            ncol=3,
-            frameon=False,
-            fontsize=9,
-        )
-
-    # Finish up
-    if i_f == 0:
-        ax1.set_ylabel("Score")
-        ax2.set_ylabel("Population")
-    ax2.set_xlabel(x_label)
-    ax1.set_ylim(y_score_min, y_score_max)
-    ax1.set_yticks(
-        np.arange(y_score_min, y_score_max + y_score_step * 0.9, y_score_step)
-    )
-    # Set common tikcs for population
-    ax2.set_yticks(np.linspace(0, 6000, 7))
-    ax2.set_ylim(0, 5900)
-    if i_f != 0:
-        ax2.tick_params(labelleft=False)
-    # Set common y axes for ebm
-    ax1.set_xticks(np.arange(0, x_max + 1, x_step))
-    ax1.set_xlim(x_min - x_step * 0.3, x_max + x_step * 0.3)
-    ax1.grid(True)
-
+# -- Plotting ---------------------------------------------------------
+fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
 # fig.tight_layout()
-fig.savefig(save_dir / "albumin_PT_bilirubin.png", dpi=300)
+fig.savefig(save_dir / f"{savename}.png", dpi=300)
 plt.show(fig)
 plt.close(fig)
 
@@ -739,10 +619,7 @@ plt.close(fig)
 # == AST and ALT ======================================================
 
 # -- Define feature_name and parameters for plotting ------------------
-feature_names = [
-    "median Aspartate aminotransferase [Enzymatic activity/volume] in Serum or Plasma",
-    "median Alanine aminotransferase [Enzymatic activity/volume] in Serum or Plasma",
-]
+savename = "AST_ALT"
 
 plot_params_dict = {
     "median Aspartate aminotransferase [Enzymatic activity/volume] in Serum or Plasma": {
@@ -752,9 +629,9 @@ plot_params_dict = {
         "x_min": 0,
         "x_step": 20,
         "num_points": 1000,
-        "y_score_max": 0.2,
-        "y_score_min": -0.3,
-        "y_score_step": 0.1,
+        # "y_score_max": 0.2,
+        # "y_score_min": -0.3,
+        # "y_score_step": 0.1,
     },
     "median Alanine aminotransferase [Enzymatic activity/volume] in Serum or Plasma": {
         "conv_factor": 1 / 0.0167,
@@ -763,15 +640,15 @@ plot_params_dict = {
         "x_min": 0,
         "x_step": 20,
         "num_points": 1000,
-        "y_score_max": 0.2,
-        "y_score_min": -0.3,
-        "y_score_step": 0.1,
+        # "y_score_max": 0.2,
+        # "y_score_min": -0.3,
+        # "y_score_step": 0.1,
     },
 }
 
 # -- Manual extraction of feature points across splits ----------------
 feature_data = {}
-for feature_name in feature_names:
+for feature_name in plot_params_dict:
     plot_params = plot_params_dict[feature_name]
     feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
     feature_data[feature_name] = {
@@ -780,108 +657,9 @@ for feature_name in feature_names:
     }
 
 # -- Plotting ---------------------------------------------------------
-# Prepare figure
-sns.set_style("whitegrid")
-# sns.set_context("notebook")
-fig, axes = plt.subplots(
-    2,
-    2,
-    figsize=(8, 5),
-    sharex="col",
-    # layout="constrained",
-    gridspec_kw={"hspace": 0.02, "wspace": 0.02},
-)
-# Make it so top row shares y axes
-for ax in axes[0, 1:]:
-    ax.sharey(axes[0, 0])
-    ax.tick_params(labelleft=False)
-
-# Assign axes
-axes_dict = {
-    "median Aspartate aminotransferase [Enzymatic activity/volume] in Serum or Plasma": (
-        axes[0, 0],
-        axes[1, 0],
-    ),
-    "median Alanine aminotransferase [Enzymatic activity/volume] in Serum or Plasma": (
-        axes[0, 1],
-        axes[1, 1],
-    ),
-}
-
-for i_f, feature_name in enumerate(feature_names):
-    # Prepare axes
-    ax1, ax2 = axes_dict[feature_name]
-
-    # Prepare plotting data
-    curve_points = feature_data[feature_name]["curve_points"]
-    common_x, ys_classes = curve_points["ebm"]
-    x_orig = curve_points["pop"]
-
-    # Prepare plotting params
-    plot_params = plot_params_dict[feature_name]
-    y_score_min = plot_params.get("y_score_min", -0.5)
-    y_score_max = plot_params.get("y_score_max", 0.5)
-    y_score_step = plot_params.get("y_score_step", 0.1)
-    x_min = plot_params.get("x_min", common_x.min())
-    x_max = plot_params.get("x_max", common_x.max())
-    x_step = plot_params.get("x_step", (x_max - x_min) / 10)
-    x_label = plot_params.get("x_label", feature_name)
-    bins = np.arange(x_min, x_max + 1, x_step / 2)
-
-    # Loop over the classes to plot every line
-    for class_name, (mean_y, std_y) in ys_classes.items():
-
-        # Plot ebm feature
-        ax1.plot(
-            common_x, mean_y, ls=":", alpha=0.8, label=f"{class_name} All splits mean"
-        )
-        ax1.fill_between(
-            common_x,
-            mean_y - std_y,
-            mean_y + std_y,
-            alpha=0.3,
-            label=f"{class_name} All splits ±1 std",
-        )
-
-    # Plot population
-    hist, _, _ = ax2.hist(
-        x_orig, bins=bins, density=False, edgecolor="white", facecolor="#8e9094"
-    )
-
-    # Legend
-    if i_f == 0:
-        handles, labels = ax1.get_legend_handles_labels()
-        fig.legend(
-            handles,
-            labels,
-            loc="outside upper center",
-            # bbox_to_anchor=(-0.14, 1.30),
-            ncol=3,
-            frameon=False,
-            fontsize=9,
-        )
-
-    # Finish up
-    if i_f == 0:
-        ax1.set_ylabel("Score")
-        ax2.set_ylabel("Population")
-    ax2.set_xlabel(x_label)
-    ax1.set_ylim(y_score_min, y_score_max)
-    ax1.set_yticks(
-        np.arange(y_score_min, y_score_max + y_score_step * 0.9, y_score_step)
-    )
-    # Set common tikcs for population
-    ax2.set_yticks(np.linspace(0, 5000, 6))
-    ax2.set_ylim(0, 4900)
-    if i_f != 0:
-        ax2.tick_params(labelleft=False)
-    # Set common y axes for ebm
-    ax1.set_xticks(np.arange(0, x_max + 1, x_step))
-    ax1.set_xlim(x_min - x_step * 0.1, x_max + x_step * 0.1)
-    ax1.grid(True)
-
+fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
 # fig.tight_layout()
-fig.savefig(save_dir / "AST_ALT.png", dpi=300)
+fig.savefig(save_dir / f"{savename}.png", dpi=300)
 plt.show(fig)
 plt.close(fig)
 
