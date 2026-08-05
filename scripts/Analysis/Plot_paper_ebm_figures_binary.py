@@ -118,6 +118,16 @@ def plot_paper_binary_feature(plot_params_dict, feature_data):
         y_min, y_max = None, None
         x_offset = np.array([0, 0, 0]) + 0
         for i, (class_name, (mean_y, std_y)) in enumerate(ys_classes.items()):
+            # Plot horizontal line at 0
+            ax1.hlines(
+                0,
+                -1,
+                2,
+                colors="k",
+                linewidths=1.0,
+                alpha=0.5,
+            )
+
             # Plot the errorbar
             ax1.errorbar(
                 x=x_plot + x_offset[i],
@@ -366,10 +376,14 @@ ranking = (
         pl.col("score").std().round(3).alias("std"),
     )
     .sort("mean", descending=True)
+    .with_row_index(name="position", offset=1)
+    .with_columns(
+        (pl.col("mean") / pl.col("mean").sum()).cum_sum().alias("cumulative_proportion")
+    )
 )
 
 # save to excel
-ranking.select("feature", "mean", "std").to_pandas().to_excel(
+ranking.select("position", "feature", "mean", "std").to_pandas().to_excel(
     f"data/analysis/paper/{rev}/features_ranking.xlsx", index=False
 )
 
@@ -441,7 +455,7 @@ fig.savefig(f"data/analysis/paper/{rev}/top_{n_top}_features.png", dpi=300)
 # %% AGE
 # == AGE ==============================================================
 # -- Define feature_name and parameters for plotting ------------------
-savename = "Age"
+savename = "2_Age_at_index_(days)"
 
 plot_params_dict = {
     "Age at index (days)": {
@@ -474,6 +488,38 @@ fig.savefig(save_dir / ".png", dpi=300)
 plt.show(fig)
 plt.close(fig)
 
+# %% Gender
+# == Gender binary contributions ===========================
+
+# -- Define savename and parameters for plotting ------------------
+savename = "4_Male"
+
+plot_params_dict = {
+    "Male": {
+        "type": "binary",
+        "conv_factor": 1,
+        "num_points": 2,
+        "title": "",
+        "x_label": "Male",
+    },
+}
+
+# -- Manual extraction of feature points across splits ----------------
+feature_data = {}
+for feature_name in plot_params_dict:
+    plot_params = plot_params_dict[feature_name]
+    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
+    feature_data[feature_name] = {
+        "feature_info": feature_info,
+        "curve_points": curve_points,
+    }
+
+# -- Plotting ---------------------------------------------------------
+fig = plot_paper_binary_feature(plot_params_dict, feature_data)
+# fig.tight_layout()
+fig.savefig(save_dir / f"{savename}.png", dpi=300)
+plt.show(fig)
+plt.close(fig)
 
 # %% AFP
 # == AFP ==============================================================
@@ -856,4 +902,82 @@ fig.savefig(save_dir / f"{savename}.png", dpi=300)
 plt.show(fig)
 plt.close(fig)
 
-# %%
+
+# %% Plot every feature
+# == Plot every feature ===============================================
+for row in ranking.iter_rows():
+    print(f"{row[0]}. {row[2]}", end="")
+
+    if row[3] < 0.01:
+        print("|-> score under threshold.\nTerminating.")
+        break
+
+    if "&" in row[2]:
+        print("\n|-> higher degree feature, skipping.")
+        continue
+
+    if row[1] == "num_median_robust_measurement":
+        print(" numeric")
+
+        savename = str(row[0]) + "_" + "_".join(row[2].split(" ")[:2])
+        plot_params_dict = {
+            row[2]: {
+                "type": "numeric",
+                "conv_factor": 1,
+                "title": "",
+            },
+        }
+
+        # -- Manual extraction of feature points across splits ----------------
+        feature_data = {}
+        for feature_name in plot_params_dict:
+            plot_params = plot_params_dict[feature_name]
+            feature_info, curve_points = load_curve_points(
+                splits, feature_name, plot_params
+            )
+            feature_data[feature_name] = {
+                "feature_info": feature_info,
+                "curve_points": curve_points,
+            }
+
+        # -- Plotting ---------------------------------------------------------
+        fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
+        # fig.tight_layout()
+        fig.savefig(save_dir / f"{savename}.png", dpi=300)
+        plt.show(fig)
+        plt.close(fig)
+
+    elif row[1] == "count_num_chronic_bps_flag_group":
+        print(" binary")
+
+        savename = str(row[0]) + "_" + "_".join(row[2].split(" ")[:2])
+        plot_params_dict = {
+            row[2]: {
+                "type": "binary",
+                "conv_factor": 1,
+                "num_points": 2,
+                "title": "",
+            },
+        }
+
+        # -- Manual extraction of feature points across splits ----------------
+        feature_data = {}
+        for feature_name in plot_params_dict:
+            plot_params = plot_params_dict[feature_name]
+            feature_info, curve_points = load_curve_points(
+                splits, feature_name, plot_params
+            )
+            feature_data[feature_name] = {
+                "feature_info": feature_info,
+                "curve_points": curve_points,
+            }
+
+        # -- Plotting ---------------------------------------------------------
+        fig = plot_paper_binary_feature(plot_params_dict, feature_data)
+        # fig.tight_layout()
+        fig.savefig(save_dir / f"{savename}.png", dpi=300)
+        plt.show(fig)
+        plt.close(fig)
+
+    else:
+        print(" skipped.")
