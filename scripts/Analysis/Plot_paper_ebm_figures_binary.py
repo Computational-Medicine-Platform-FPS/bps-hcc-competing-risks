@@ -484,7 +484,6 @@ for feature_name in plot_params_dict:
 fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
 # fig.tight_layout()
 fig.savefig(save_dir / f"{savename}.png", dpi=300)
-fig.savefig(save_dir / ".png", dpi=300)
 plt.show(fig)
 plt.close(fig)
 
