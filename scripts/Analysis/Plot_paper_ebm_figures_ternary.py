@@ -855,16 +855,56 @@ plt.show(fig)
 plt.close(fig)
 
 
-# %% Plot every chronic bps condition
-# == Plot every chronic bps condition =================================
+# %% Plot every feature
+# == Plot every feature ===============================================
 for row in ranking.iter_rows():
-    if row[0] == "count_num_chronic_bps_flag_group":
+    print(f"{row[0]}. {row[2]}", end="")
 
-        print(row[1])
+    if row[3] < 0.01:
+        print("|-> score under threshold.\nTerminating.")
+        break
 
-        savename = row[1].replace(" ", "_")
+    if "&" in row[2]:
+        print("\n|-> higher degree feature, skipping.")
+        continue
+
+    if row[1] == "num_median_robust_measurement":
+        print(" numeric")
+
+        savename = str(row[0]) + "_" + "_".join(row[2].split(" ")[:2])
         plot_params_dict = {
-            row[1]: {
+            row[2]: {
+                "type": "numeric",
+                "conv_factor": 1,
+                "title": "",
+            },
+        }
+
+        # -- Manual extraction of feature points across splits ----------------
+        feature_data = {}
+        for feature_name in plot_params_dict:
+            plot_params = plot_params_dict[feature_name]
+            feature_info, curve_points = load_curve_points(
+                splits, feature_name, plot_params
+            )
+            feature_data[feature_name] = {
+                "feature_info": feature_info,
+                "curve_points": curve_points,
+            }
+
+        # -- Plotting ---------------------------------------------------------
+        fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
+        # fig.tight_layout()
+        fig.savefig(save_dir / f"{savename}.png", dpi=300)
+        plt.show(fig)
+        plt.close(fig)
+
+    elif row[1] == "count_num_chronic_bps_flag_group":
+        print(" binary")
+
+        savename = str(row[0]) + "_" + "_".join(row[2].split(" ")[:2])
+        plot_params_dict = {
+            row[2]: {
                 "type": "binary",
                 "conv_factor": 1,
                 "num_points": 2,
@@ -891,4 +931,5 @@ for row in ranking.iter_rows():
         plt.show(fig)
         plt.close(fig)
 
-# %%
+    else:
+        print(" skipped.")
