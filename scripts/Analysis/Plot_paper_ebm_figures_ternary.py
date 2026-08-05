@@ -113,6 +113,17 @@ def plot_paper_binary_feature(plot_params_dict, feature_data):
         y_min, y_max = None, None
         x_offset = np.array([0, 0.5 / 3, 0.5 / 3 * 2]) + 0.5 / 6 - 0.25
         for i, (class_name, (mean_y, std_y)) in enumerate(ys_classes.items()):
+
+            # Plot horizontal line at 0
+            ax1.hlines(
+                0,
+                -1,
+                2,
+                colors="k",
+                linewidths=1.0,
+                alpha=0.5,
+            )
+
             # Plot the errorbar
             ax1.errorbar(
                 x=x_plot + x_offset[i],
