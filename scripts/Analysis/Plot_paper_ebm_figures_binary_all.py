@@ -31,8 +31,8 @@ print(os.getcwd())
 
 # %%
 # Custom functions and parameters
-Y_SCORE_MIN = -0.5
-Y_SCORE_MAX = 0.5
+Y_SCORE_MIN = -0.3
+Y_SCORE_MAX = 0.3
 Y_SCORE_STEP = 0.1
 
 
@@ -450,12 +450,52 @@ ax.set_xlabel("Mean ebm score")
 ax.set_title(f"Top {n_top} features")
 ax.legend(handles=legend_handles, title="Feature type")
 # fig.tight_layout()
-fig.savefig(f"data/analysis/paper/{rev}/top_{n_top}_features.png", dpi=300)
+fig.savefig(
+    f"data/analysis/paper/{rev}/top_{n_top}_features.png",
+    dpi=300,
+    bbox_inches="tight",
+)
 
-# %% AGE
-# == AGE ==============================================================
+# %% 1. K74
+# == 1. K74 ==============================================================
+
+# -- Define savename and parameters for plotting ------------------
+savename = "001_K74"
+
+plot_params_dict = {
+    "chronic K74 Fibrosis and cirrhosis of liver": {
+        "type": "binary",
+        "conv_factor": 1,
+        "num_points": 2,
+        "title": "",
+        "x_label": "K74 Fibrosis and cirrhosis of liver",
+        "y_score_max": 1.2,
+        "y_score_min": -1.2,
+        "y_score_step": 0.2,
+    },
+}
+
+# -- Manual extraction of feature points across splits ----------------
+feature_data = {}
+for feature_name in plot_params_dict:
+    plot_params = plot_params_dict[feature_name]
+    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
+    feature_data[feature_name] = {
+        "feature_info": feature_info,
+        "curve_points": curve_points,
+    }
+
+# -- Plotting ---------------------------------------------------------
+fig = plot_paper_binary_feature(plot_params_dict, feature_data)
+# fig.tight_layout()
+fig.savefig(save_dir / f"{savename}.png", dpi=300)
+plt.show(fig)
+plt.close(fig)
+
+# %% 2. AGE
+# == 2. AGE ==============================================================
 # -- Define feature_name and parameters for plotting ------------------
-savename = "2_Age_at_index_(days)"
+savename = "002_Age"
 
 plot_params_dict = {
     "Age at index (days)": {
@@ -464,7 +504,7 @@ plot_params_dict = {
         "x_max": 100,
         "x_min": 20,
         "x_step": 5,
-        "y_score_max": 0.6,
+        "y_score_max": 1.2,
         "y_score_min": -1.2,
         "y_score_step": 0.2,
     }
@@ -487,11 +527,47 @@ fig.savefig(save_dir / f"{savename}.png", dpi=300)
 plt.show(fig)
 plt.close(fig)
 
-# %% Gender
-# == Gender binary contributions ===========================
+# %% 3. K70
+# == 3. K70 ==============================================================
 
 # -- Define savename and parameters for plotting ------------------
-savename = "4_Male"
+savename = "003_K70"
+
+plot_params_dict = {
+    "chronic K70 Alcoholic liver disease": {
+        "type": "binary",
+        "conv_factor": 1,
+        "num_points": 2,
+        "title": "",
+        "x_label": "K70 Alcoholic liver diseaser",
+        "y_score_max": 0.5,
+        "y_score_min": -0.5,
+        "y_score_step": 0.1,
+    },
+}
+
+# -- Manual extraction of feature points across splits ----------------
+feature_data = {}
+for feature_name in plot_params_dict:
+    plot_params = plot_params_dict[feature_name]
+    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
+    feature_data[feature_name] = {
+        "feature_info": feature_info,
+        "curve_points": curve_points,
+    }
+
+# -- Plotting ---------------------------------------------------------
+fig = plot_paper_binary_feature(plot_params_dict, feature_data)
+# fig.tight_layout()
+fig.savefig(save_dir / f"{savename}.png", dpi=300)
+plt.show(fig)
+plt.close(fig)
+
+# %% 4. Gender
+# == 4. Gender binary contributions ===========================
+
+# -- Define savename and parameters for plotting ------------------
+savename = "004_Male"
 
 plot_params_dict = {
     "Male": {
@@ -500,6 +576,9 @@ plot_params_dict = {
         "num_points": 2,
         "title": "",
         "x_label": "Male",
+        "y_score_max": 0.5,
+        "y_score_min": -0.5,
+        "y_score_step": 0.1,
     },
 }
 
@@ -520,390 +599,101 @@ fig.savefig(save_dir / f"{savename}.png", dpi=300)
 plt.show(fig)
 plt.close(fig)
 
-# %% AFP
-# == AFP ==============================================================
 
-params_path = Path("./scripts/Analysis/Plot_ebm_features_params.yaml")
-params_plot = load_params(params_path)
+# %% 10. K76
+# == 10. K76 ==============================================================
 
-# -- Define feature_name and parameters for plotting ------------------
-feature_name = ()
-savename = "AFP"
+# -- Define savename and parameters for plotting ------------------
+savename = "010_K76"
 
 plot_params_dict = {
-    "median Alpha-1-fetoprotein.tumor marker [Mass/volume] in Serum or Plasma": {
+    "chronic K76 Other diseases of liver": {
+        "type": "binary",
+        "conv_factor": 1,
+        "num_points": 2,
+        "title": "",
+        "x_label": "K76 Other diseases of liver",
+    },
+}
+
+# -- Manual extraction of feature points across splits ----------------
+feature_data = {}
+for feature_name in plot_params_dict:
+    plot_params = plot_params_dict[feature_name]
+    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
+    feature_data[feature_name] = {
+        "feature_info": feature_info,
+        "curve_points": curve_points,
+    }
+
+# -- Plotting ---------------------------------------------------------
+fig = plot_paper_binary_feature(plot_params_dict, feature_data)
+# fig.tight_layout()
+fig.savefig(save_dir / f"{savename}.png", dpi=300)
+plt.show(fig)
+plt.close(fig)
+
+# %% Plot every feature
+# == Plot every feature ===============================================
+plot_params_dict_all = {
+    "Albumin": {
+        "x_label": "Albumin (g/L)",
+        "x_max": 60,
+        "x_min": 0,
+        "x_step": 10,
+    },
+    "Alanine": {
+        "conv_factor": 1 / 0.0167,
+        "x_label": "ALT (IU/L)",
+        "x_max": 100,
+        "x_min": 0,
+        "x_step": 20,
+    },
+    "Alpha-1-fetoprotein.tumor": {
         "conv_factor": 1,
         "x_label": "AFP (µg/L)",
         "x_max": 40,
         "x_min": 0,
         "x_step": 4,
         "num_points": 10000,
-        "y_score_max": 0.6,
-        "y_score_min": -0.9,
-        "y_score_step": 0.3,
-    }
-}
-
-# -- Manual extraction of feature points across splits ----------------
-feature_data = {}
-for feature_name in plot_params_dict:
-    plot_params = plot_params_dict[feature_name]
-    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
-    feature_data[feature_name] = {
-        "feature_info": feature_info,
-        "curve_points": curve_points,
-    }
-
-# -- Plotting ---------------------------------------------------------
-fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
-# fig.tight_layout()
-fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
-plt.close(fig)
-
-
-# %% Platelets
-# == Platelets ==============================================================
-
-params_path = Path("./scripts/Analysis/Plot_ebm_features_params.yaml")
-params_plot = load_params(params_path)
-
-# -- Define feature_name and parameters for plotting ------------------
-savename = "Platelets"
-
-plot_params_dict = {
-    "median Platelets [#/volume] in Blood by Automated count": {
-        "conv_factor": 1,
-        "x_label": "Platelets Count (10^9/L)",
-        "x_max": 450,
-        "x_min": 0,
-        "x_step": 50,
-        "num_points": 1000,
-        "y_score_max": 0.6,
-        "y_score_min": -0.9,
-        "y_score_step": 0.3,
-    }
-}
-# -- Manual extraction of feature points across splits ----------------
-feature_data = {}
-for feature_name in plot_params_dict:
-    plot_params = plot_params_dict[feature_name]
-    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
-    feature_data[feature_name] = {
-        "feature_info": feature_info,
-        "curve_points": curve_points,
-    }
-
-# -- Plotting ---------------------------------------------------------
-fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
-# fig.tight_layout()
-fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
-plt.close(fig)
-
-
-# %% Alb, PS, bilirubin
-# == Albumin, prothrombin time and bilirubin ==========================
-# -- Define feature_name and parameters for plotting ------------------
-savename = "albumin_PT_bilirubin"
-
-plot_params_dict = {
-    "median Albumin [Mass/volume] in Serum or Plasma": {
-        "conv_factor": 1,
-        "x_label": "Albumin (g/L)",
-        "x_max": 60,
-        "x_min": 10,
-        "x_step": 10,
-        "num_points": 1000,
-        # "y_score_max": 0.5,
-        # "y_score_min": -0.5,
-        # "y_score_step": 0.1,
     },
-    "median Prothrombin time (PT)": {
-        "conv_factor": 1,
-        "x_label": "PT (s)",
-        "x_max": 30,
-        "x_min": 5,
-        "x_step": 5,
-        "num_points": 1000,
-        # "y_score_max": 0.1,
-        # "y_score_min": -0.5,
-        # "y_score_step": 0.1,
-    },
-    "median Bilirubin.total [Moles/volume] in Serum or Plasma": {
-        "conv_factor": 1 / 17.1,
-        "x_label": "Total Bilirubin (µmol/L)",
-        "x_max": 4,
-        "x_min": 0,
-        "x_step": 1,
-        "num_points": 1000,
-        # "y_score_max": 0.1,
-        # "y_score_min": -0.5,
-        # "y_score_step": 0.1,
-    },
-}
-
-# -- Manual extraction of feature points across splits ----------------
-feature_data = {}
-for feature_name in plot_params_dict:
-    plot_params = plot_params_dict[feature_name]
-    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
-    feature_data[feature_name] = {
-        "feature_info": feature_info,
-        "curve_points": curve_points,
-    }
-
-# -- Plotting ---------------------------------------------------------
-fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
-# fig.tight_layout()
-fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
-plt.close(fig)
-
-# %% AST and ALT
-# == AST and ALT ======================================================
-
-# -- Define feature_name and parameters for plotting ------------------
-savename = "AST_ALT"
-
-plot_params_dict = {
-    "median Aspartate aminotransferase [Enzymatic activity/volume] in Serum or Plasma": {
+    "Aspartate": {
         "conv_factor": 1 / 0.0167,
         "x_label": "AST (IU/L)",
         "x_max": 150,
         "x_min": 0,
         "x_step": 20,
-        "num_points": 1000,
-        # "y_score_max": 0.2,
-        # "y_score_min": -0.3,
-        # "y_score_step": 0.1,
     },
-    "median Alanine aminotransferase [Enzymatic activity/volume] in Serum or Plasma": {
-        "conv_factor": 1 / 0.0167,
-        "x_label": "ALT (IU/L)",
-        "x_max": 100,
+    "Bilirubin.total": {
+        "conv_factor": 1 / 17.1,
+        "x_max": 5,
         "x_min": 0,
-        "x_step": 20,
-        "num_points": 1000,
-        # "y_score_max": 0.2,
-        # "y_score_min": -0.3,
-        # "y_score_step": 0.1,
+        "x_step": 1,
+    },
+    "Platelets": {
+        "conv_factor": 1,
+        "x_label": "Platelets Count (10^9/L)",
+        "x_max": 500,
+        "x_min": 0,
+        "x_step": 50,
+    },
+    "Platelet": {
+        "conv_factor": 1,
+        "x_label": "Platelet Volume (fL)",
+        "x_max": 500,
+        "x_min": 0,
+        "x_step": 50,
+    },
+    "Prothrombin": {
+        "conv_factor": 1,
+        "x_label": "PT (s)",
+        "x_max": 40,
+        "x_min": 5,
+        "x_step": 5,
     },
 }
 
-# -- Manual extraction of feature points across splits ----------------
-feature_data = {}
-for feature_name in plot_params_dict:
-    plot_params = plot_params_dict[feature_name]
-    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
-    feature_data[feature_name] = {
-        "feature_info": feature_info,
-        "curve_points": curve_points,
-    }
 
-# -- Plotting ---------------------------------------------------------
-fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
-# fig.tight_layout()
-fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
-plt.close(fig)
-
-
-# %% K70, K74 and K76
-# == K70, K74 and K76 binary contributions ===========================
-
-# -- Define feature_name and parameters for plotting ------------------
-savename = "K70_K74_K76"
-
-plot_params_dict = {
-    "chronic K70 Alcoholic liver disease": {
-        "type": "binary",
-        "conv_factor": 1,
-        "num_points": 2,
-        "title": "",
-        "x_label": "K70\nAlcoholic liver disease",
-        "y_score_min": -1.0,
-        "y_score_max": 1.0,
-        "y_score_step": 0.2,
-    },
-    "chronic K74 Fibrosis and cirrhosis of liver": {
-        "type": "binary",
-        "conv_factor": 1,
-        "num_points": 2,
-        "title": "",
-        "x_label": "K74\nFibrosis and cirrhosis of liver",
-        "y_score_min": -1.0,
-        "y_score_max": 1.0,
-        "y_score_step": 0.2,
-    },
-    "chronic K76 Other diseases of liver": {
-        "type": "binary",
-        "conv_factor": 1,
-        "num_points": 2,
-        "title": "",
-        "x_label": "K76\nOther diseases of liver",
-        "y_score_min": -1.0,
-        "y_score_max": 1.0,
-        "y_score_step": 0.2,
-    },
-}
-
-# -- Manual extraction of feature points across splits ----------------
-feature_data = {}
-for feature_name in plot_params_dict:
-    plot_params = plot_params_dict[feature_name]
-    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
-    feature_data[feature_name] = {
-        "feature_info": feature_info,
-        "curve_points": curve_points,
-    }
-
-# -- Plotting ---------------------------------------------------------
-fig = plot_paper_binary_feature(plot_params_dict, feature_data)
-# fig.tight_layout()
-fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
-plt.close(fig)
-
-# %% K71, K73 and K75
-# == K71, K73 and K75 binary contributions ===========================
-
-# -- Define feature_name and parameters for plotting ------------------
-savename = "K71_K73_K75"
-
-plot_params_dict = {
-    "chronic K71 Toxic liver disease": {
-        "type": "binary",
-        "conv_factor": 1,
-        "num_points": 2,
-        "title": "",
-        "x_label": "K71 Toxic liver disease",
-    },
-    "chronic K73 Chronic hepatitis, not elsewhere classified": {
-        "type": "binary",
-        "conv_factor": 1,
-        "num_points": 2,
-        "title": "",
-        "x_label": "K73 Chronic hepatitis,\nnot elsewhere classified",
-    },
-    "chronic K75 Other inflammatory liver diseases": {
-        "type": "binary",
-        "conv_factor": 1,
-        "num_points": 2,
-        "title": "",
-        "x_label": "K75 Other inflammatory\nliver diseases",
-    },
-}
-
-# -- Manual extraction of feature points across splits ----------------
-feature_data = {}
-for feature_name in plot_params_dict:
-    plot_params = plot_params_dict[feature_name]
-    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
-    feature_data[feature_name] = {
-        "feature_info": feature_info,
-        "curve_points": curve_points,
-    }
-
-# -- Plotting ---------------------------------------------------------
-fig = plot_paper_binary_feature(plot_params_dict, feature_data)
-# fig.tight_layout()
-fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
-plt.close(fig)
-
-
-# %% I10-I15, I30-I52
-# == I10-I15, I30-I52 binary contributions ===========================
-
-# -- Define savename and parameters for plotting ------------------
-savename = "Cardiac_conditions"
-
-plot_params_dict = {
-    "chronic I10-I15 Hypertensive diseases": {
-        "type": "binary",
-        "conv_factor": 1,
-        "num_points": 2,
-        "title": "",
-        "x_label": "I10-I15\nHypertensive diseases",
-    },
-    "chronic I30-I52 Other forms of heart disease": {
-        "type": "binary",
-        "conv_factor": 1,
-        "num_points": 2,
-        "title": "",
-        "x_label": "I30-I52\nOther forms of heart disease",
-    },
-}
-
-# -- Manual extraction of feature points across splits ----------------
-feature_data = {}
-for feature_name in plot_params_dict:
-    plot_params = plot_params_dict[feature_name]
-    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
-    feature_data[feature_name] = {
-        "feature_info": feature_info,
-        "curve_points": curve_points,
-    }
-
-# -- Plotting ---------------------------------------------------------
-fig = plot_paper_binary_feature(plot_params_dict, feature_data)
-# fig.tight_layout()
-fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
-plt.close(fig)
-
-
-# %% E10-E14, E70-E90
-# == E10-E14, E70-E90 binary contributions ===========================
-
-# -- Define savename and parameters for plotting ------------------
-savename = "Endocryne_Metabolic_conditions"
-
-plot_params_dict = {
-    "chronic E00-E07 Disorders of thyroid gland": {
-        "type": "binary",
-        "conv_factor": 1,
-        "num_points": 2,
-        "title": "",
-        "x_label": "E00-E07\nDisorders of thyroid gland",
-    },
-    "chronic E10-E14 Diabetes mellitus": {
-        "type": "binary",
-        "conv_factor": 1,
-        "num_points": 2,
-        "title": "",
-        "x_label": "E10-E14\nDiabetes mellitus",
-    },
-    "chronic E70-E90 Metabolic disorders": {
-        "type": "binary",
-        "conv_factor": 1,
-        "num_points": 2,
-        "title": "",
-        "x_label": "E70-E90\nMetabolic disorders",
-    },
-}
-
-# -- Manual extraction of feature points across splits ----------------
-feature_data = {}
-for feature_name in plot_params_dict:
-    plot_params = plot_params_dict[feature_name]
-    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
-    feature_data[feature_name] = {
-        "feature_info": feature_info,
-        "curve_points": curve_points,
-    }
-
-# -- Plotting ---------------------------------------------------------
-fig = plot_paper_binary_feature(plot_params_dict, feature_data)
-# fig.tight_layout()
-fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
-plt.close(fig)
-
-
-# %% Plot every feature
-# == Plot every feature ===============================================
 for row in ranking.iter_rows():
     print(f"{row[0]}. {row[2]}", end="")
 
@@ -915,18 +705,25 @@ for row in ranking.iter_rows():
         print("\n|-> higher degree feature, skipping.")
         continue
 
+    if row[2].split(" ")[0] in ["Age", "Male"]:
+        print("\n|-> already plotted, skipping.")
+        continue
+
+    if row[2].split(" ")[1] in ["K74", "K70", "K76"]:
+        print("\n|-> already plotted, skipping.")
+        continue
+
     if row[1] == "num_median_robust_measurement":
         print(" numeric")
 
-        savename = str(row[0]) + "_" + "_".join(row[2].split(" ")[:2])
+        savename = str(row[0]).zfill(3) + "_" + "_".join(row[2].split(" ")[:2])
         plot_params_dict = {
             row[2]: {
                 "type": "numeric",
-                "conv_factor": 1,
                 "title": "",
+                **plot_params_dict_all.get(row[2].split(" ")[1], {}),
             },
         }
-
         # -- Manual extraction of feature points across splits ----------------
         feature_data = {}
         for feature_name in plot_params_dict:
@@ -943,13 +740,13 @@ for row in ranking.iter_rows():
         fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
         # fig.tight_layout()
         fig.savefig(save_dir / f"{savename}.png", dpi=300)
-        plt.show(fig)
+        # plt.show(fig)
         plt.close(fig)
 
     elif row[1] == "count_num_chronic_bps_flag_group":
         print(" binary")
 
-        savename = str(row[0]) + "_" + "_".join(row[2].split(" ")[:2])
+        savename = str(row[0]).zfill(3) + "_" + "_".join(row[2].split(" ")[:2])
         plot_params_dict = {
             row[2]: {
                 "type": "binary",
@@ -975,8 +772,10 @@ for row in ranking.iter_rows():
         fig = plot_paper_binary_feature(plot_params_dict, feature_data)
         # fig.tight_layout()
         fig.savefig(save_dir / f"{savename}.png", dpi=300)
-        plt.show(fig)
+        # plt.show(fig)
         plt.close(fig)
 
     else:
         print(" skipped.")
+
+# %%

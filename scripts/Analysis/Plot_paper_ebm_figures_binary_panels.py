@@ -1,10 +1,14 @@
 # %%
+import math
 import os
+import warnings
 from pathlib import Path
 
 import dvc.api
+import joblib
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import polars as pl
 import seaborn as sns
 import yaml
@@ -23,6 +27,7 @@ from src.utils.ebm_features import (
 # %%
 os.chdir(os.path.dirname(find_dotenv()))
 print(os.getcwd())
+
 
 # %%
 # Custom functions and parameters
@@ -111,9 +116,8 @@ def plot_paper_binary_feature(plot_params_dict, feature_data):
 
         # Loop over the classes to plot every line
         y_min, y_max = None, None
-        x_offset = np.array([0, 0.5 / 3, 0.5 / 3 * 2]) + 0.5 / 6 - 0.25
+        x_offset = np.array([0, 0, 0]) + 0
         for i, (class_name, (mean_y, std_y)) in enumerate(ys_classes.items()):
-
             # Plot horizontal line at 0
             ax1.hlines(
                 0,
@@ -138,7 +142,7 @@ def plot_paper_binary_feature(plot_params_dict, feature_data):
             ax1.bar(
                 x=x_plot + x_offset[i],
                 height=mean_y,
-                width=0.5 / 3 * 0.95,
+                width=0.4,
                 align="center",
                 alpha=0.7,
                 label=f"{class_name} All splits mean",
@@ -327,7 +331,7 @@ def plot_paper_numeric_feature(plot_params_dict, feature_data):
 # both plot_targeted_features and plot_category_raw below can be called
 # (and re-called, as many times as you like while you explore) without
 # re-reading anything from disk.
-rev = "ternary_365-1095_main-features"
+rev = "binary_365-1095_main-features"
 
 params_path = Path("./scripts/Analysis/Plot_ebm_features_params.yaml")
 params_plot = load_params(params_path)
@@ -342,7 +346,7 @@ with dvc.api.open("params.yaml", rev=rev, mode="rb") as f:
     n_repeats = train_params["train_params"]["n_repeats"]
     n_folds = train_params["train_params"]["n_folds"]
 
-save_dir = Path(f"data/analysis/paper/{rev}/ebm_features/")
+save_dir = Path(f"data/analysis/paper/{rev}/")
 save_dir.mkdir(parents=True, exist_ok=True)
 
 # Load splits
@@ -352,102 +356,10 @@ save_dir.mkdir(parents=True, exist_ok=True)
 #   2nd item is the featre_score_clean dataframe
 splits = load_all_splits(rev, n_repeats, n_folds, concept)
 
-# %% RANKING
-# == RANKING ==========================================================
-i = 0
-feature_scores_clean_all = []
-for model_split, feature_scores_clean in tqdm(
-    splits, desc="Extracting features for ranking"
-):
-    feature_scores_clean = feature_scores_clean.with_columns(pl.lit(i).alias("index"))
-    feature_scores_clean_all.append(feature_scores_clean)
-    i += 1
-feature_scores_clean_all = pl.concat(feature_scores_clean_all)
-
-# Combine and compute mean and std for each feature
-ranking = (
-    feature_scores_clean_all.group_by("preprocessor", "feature")
-    .agg(
-        pl.col("score").mean().round(3).alias("mean"),
-        pl.col("score").std().round(3).alias("std"),
-    )
-    .sort("mean", descending=True)
-)
-
-# save to excel
-ranking.select("feature", "mean", "std").to_pandas().to_excel(
-    f"data/analysis/paper/{rev}/features_ranking.xlsx", index=False
-)
-
-# Prepare figure
-sns.set_style("whitegrid")
-fig, ax = plt.subplots(1, 1, figsize=(8, 6))
-
-# Prepare data
-n_top = 25
-top = (
-    ranking.with_columns(
-        pl.when(
-            pl.col("preprocessor").str.contains("measurement")
-            & ~pl.col("preprocessor").str.contains("measurement_slope")
-        )
-        .then(
-            pl.col("feature").str.replace_many(
-                {
-                    " [#/volume]": "",
-                    " [Mass/volume]": "",
-                    " [Enzymatic activity/volume]": "",
-                }
-            )
-        )
-        .otherwise(pl.col("feature"))
-    )
-    .head(n_top)
-    .sort("mean")
-)
-features = top.get_column("feature")
-means = top.get_column("mean")
-stds = top.get_column("std")
-
-# Assign a color to each feature according to its preprocessor
-palette = sns.color_palette("muted", n_colors=3).as_hex()
-group_to_color = {
-    "Demographics": palette[0],
-    "Chronic conditions": palette[1],
-    "Measurements": palette[2],
-}
-
-colors_dict = {
-    "sociodemo_age_prep_sociodemo_age": group_to_color["Demographics"],
-    "sociodemo_gender_prep_sociodemo_gender": group_to_color["Demographics"],
-    "count_num_chronic_bps_flag_group": group_to_color["Chronic conditions"],
-    "num_median_robust_measurement": group_to_color["Measurements"],
-}
-colors = (
-    top.with_columns(pl.col("preprocessor").replace(colors_dict).alias("colors"))
-    .get_column("colors")
-    .to_list()
-)
-
-# Actual plotting
-bars = ax.barh(features, means, color=colors)
-ax.errorbar(y=features, x=means, xerr=stds, ls="", c="k")
-
-# Build one legend entry per unique group
-legend_handles = [
-    Patch(facecolor=color, label=group) for group, color in group_to_color.items()
-]
-
-ax.set_xlabel("Mean ebm score")
-ax.set_title(f"Top {n_top} features")
-ax.legend(handles=legend_handles, title="Feature type", frameon=True, loc="lower right")
-# fig.tight_layout()
-fig.savefig(f"data/analysis/paper/{rev}/top_{n_top}_features.png", dpi=300)
-
 # %% AGE
 # == AGE ==============================================================
 # -- Define feature_name and parameters for plotting ------------------
-savename = "2_Age"
+savename = "Fig_Age"
 
 plot_params_dict = {
     "Age at index (days)": {
@@ -456,8 +368,8 @@ plot_params_dict = {
         "x_max": 100,
         "x_min": 20,
         "x_step": 5,
-        "y_score_max": 1.0,
-        "y_score_min": -1.0,
+        "y_score_max": 0.4,
+        "y_score_min": -1.2,
         "y_score_step": 0.2,
     }
 }
@@ -479,16 +391,47 @@ fig.savefig(save_dir / f"{savename}.png", dpi=300)
 plt.show(fig)
 plt.close(fig)
 
+# %% Gender
+# == Gender binary contributions ===========================
+
+# -- Define savename and parameters for plotting ------------------
+savename = "Fig_Male"
+
+plot_params_dict = {
+    "Male": {
+        "type": "binary",
+        "conv_factor": 1,
+        "num_points": 2,
+        "title": "",
+        "x_label": "Male",
+        "y_score_max": 0.2,
+        "y_score_min": -0.5,
+        "y_score_step": 0.1,
+    },
+}
+
+# -- Manual extraction of feature points across splits ----------------
+feature_data = {}
+for feature_name in plot_params_dict:
+    plot_params = plot_params_dict[feature_name]
+    feature_info, curve_points = load_curve_points(splits, feature_name, plot_params)
+    feature_data[feature_name] = {
+        "feature_info": feature_info,
+        "curve_points": curve_points,
+    }
+
+# -- Plotting ---------------------------------------------------------
+fig = plot_paper_binary_feature(plot_params_dict, feature_data)
+# fig.tight_layout()
+fig.savefig(save_dir / f"{savename}.png", dpi=300)
+plt.show(fig)
+plt.close(fig)
 
 # %% AFP
 # == AFP ==============================================================
-
-params_path = Path("./scripts/Analysis/Plot_ebm_features_params.yaml")
-params_plot = load_params(params_path)
-
-
 # -- Define feature_name and parameters for plotting ------------------
-savename = "AFP"
+feature_name = ()
+savename = "Fig_AFP"
 
 plot_params_dict = {
     "median Alpha-1-fetoprotein.tumor marker [Mass/volume] in Serum or Plasma": {
@@ -498,9 +441,9 @@ plot_params_dict = {
         "x_min": 0,
         "x_step": 4,
         "num_points": 10000,
-        # "y_score_max": 0.5,
-        # "y_score_min": -0.5,
-        # "y_score_step": 0.1,
+        "y_score_max": 0.4,
+        "y_score_min": -0.4,
+        "y_score_step": 0.1,
     }
 }
 
@@ -524,28 +467,22 @@ plt.close(fig)
 
 # %% Platelets
 # == Platelets ==============================================================
-
-params_path = Path("./scripts/Analysis/Plot_ebm_features_params.yaml")
-params_plot = load_params(params_path)
-
-
 # -- Define feature_name and parameters for plotting ------------------
-savename = "platelets"
+savename = "Fig_Platelets"
 
 plot_params_dict = {
     "median Platelets [#/volume] in Blood by Automated count": {
         "conv_factor": 1,
         "x_label": "Platelets Count (10^9/L)",
-        "x_max": 500,
+        "x_max": 450,
         "x_min": 0,
         "x_step": 50,
         "num_points": 1000,
-        # "y_score_max": 0.5,
-        # "y_score_min": -0.5,
-        # "y_score_step": 0.1,
+        "y_score_max": 0.3,
+        "y_score_min": -0.8,
+        "y_score_step": 0.1,
     }
 }
-
 # -- Manual extraction of feature points across splits ----------------
 feature_data = {}
 for feature_name in plot_params_dict:
@@ -566,43 +503,36 @@ plt.close(fig)
 
 # %% Alb, PS, bilirubin
 # == Albumin, prothrombin time and bilirubin ==========================
-
 # -- Define feature_name and parameters for plotting ------------------
-savename = "albumin_PT_bilirubin"
+savename = "Fig_albumin_PT_bilirubin"
 
 plot_params_dict = {
     "median Albumin [Mass/volume] in Serum or Plasma": {
         "conv_factor": 1,
         "x_label": "Albumin (g/L)",
         "x_max": 60,
-        "x_min": 0,
+        "x_min": 10,
         "x_step": 10,
         "num_points": 1000,
-        # "y_score_max": 0.3,
-        # "y_score_min": -0.3,
-        # "y_score_step": 0.1,
     },
     "median Prothrombin time (PT)": {
         "conv_factor": 1,
         "x_label": "PT (s)",
-        "x_max": 40,
+        "x_max": 30,
         "x_min": 5,
         "x_step": 5,
         "num_points": 1000,
-        # "y_score_max": 0.3,
-        # "y_score_min": -0.3,
-        # "y_score_step": 0.1,
     },
     "median Bilirubin.total [Moles/volume] in Serum or Plasma": {
         "conv_factor": 1 / 17.1,
         "x_label": "Total Bilirubin (µmol/L)",
-        "x_max": 5,
+        "x_max": 4,
         "x_min": 0,
         "x_step": 1,
         "num_points": 1000,
-        # "y_score_max": 0.3,
-        # "y_score_min": -0.3,
-        # "y_score_step": 0.1,
+        "y_score_max": 0.1,
+        "y_score_min": -0.5,
+        "y_score_step": 0.1,
     },
 }
 
@@ -627,7 +557,7 @@ plt.close(fig)
 # == AST and ALT ======================================================
 
 # -- Define feature_name and parameters for plotting ------------------
-savename = "AST_ALT"
+savename = "Fig_AST_ALT"
 
 plot_params_dict = {
     "median Aspartate aminotransferase [Enzymatic activity/volume] in Serum or Plasma": {
@@ -637,9 +567,6 @@ plot_params_dict = {
         "x_min": 0,
         "x_step": 20,
         "num_points": 1000,
-        # "y_score_max": 0.3,
-        # "y_score_min": -0.3,
-        # "y_score_step": 0.1,
     },
     "median Alanine aminotransferase [Enzymatic activity/volume] in Serum or Plasma": {
         "conv_factor": 1 / 0.0167,
@@ -648,9 +575,9 @@ plot_params_dict = {
         "x_min": 0,
         "x_step": 20,
         "num_points": 1000,
-        # "y_score_max": 0.3,
-        # "y_score_min": -0.3,
-        # "y_score_step": 0.1,
+        "y_score_max": 0.2,
+        "y_score_min": -0.3,
+        "y_score_step": 0.1,
     },
 }
 
@@ -676,7 +603,7 @@ plt.close(fig)
 # == K70, K74 and K76 binary contributions ===========================
 
 # -- Define feature_name and parameters for plotting ------------------
-savename = "K70_K74_K76"
+savename = "Fig_K70_K74_K76"
 
 plot_params_dict = {
     "chronic K70 Alcoholic liver disease": {
@@ -699,6 +626,9 @@ plot_params_dict = {
         "num_points": 2,
         "title": "",
         "x_label": "K76\nOther diseases of liver",
+        "y_score_min": -1.0,
+        "y_score_max": 0.8,
+        "y_score_step": 0.2,
     },
 }
 
@@ -713,7 +643,7 @@ for feature_name in plot_params_dict:
     }
 
 # -- Plotting ---------------------------------------------------------
-fig_2 = plot_paper_binary_feature(plot_params_dict, feature_data)
+fig = plot_paper_binary_feature(plot_params_dict, feature_data)
 # fig.tight_layout()
 fig.savefig(save_dir / f"{savename}.png", dpi=300)
 plt.show(fig)
@@ -723,7 +653,7 @@ plt.close(fig)
 # == K71, K73 and K75 binary contributions ===========================
 
 # -- Define feature_name and parameters for plotting ------------------
-savename = "K71_K73_K75"
+savename = "Fig_K71_K73_K75"
 
 plot_params_dict = {
     "chronic K71 Toxic liver disease": {
@@ -746,6 +676,9 @@ plot_params_dict = {
         "num_points": 2,
         "title": "",
         "x_label": "K75 Other inflammatory\nliver diseases",
+        "y_score_min": -0.4,
+        "y_score_max": 0.8,
+        "y_score_step": 0.2,
     },
 }
 
@@ -766,11 +699,12 @@ fig.savefig(save_dir / f"{savename}.png", dpi=300)
 plt.show(fig)
 plt.close(fig)
 
+
 # %% I10-I15, I30-I52
 # == I10-I15, I30-I52 binary contributions ===========================
 
 # -- Define savename and parameters for plotting ------------------
-savename = "Cardiac_conditions"
+savename = "Fig_Cardiac_conditions"
 
 plot_params_dict = {
     "chronic I10-I15 Hypertensive diseases": {
@@ -786,6 +720,9 @@ plot_params_dict = {
         "num_points": 2,
         "title": "",
         "x_label": "I30-I52\nOther forms of heart disease",
+        "y_score_min": -0.1,
+        "y_score_max": 0.1,
+        "y_score_step": 0.02,
     },
 }
 
@@ -811,7 +748,7 @@ plt.close(fig)
 # == E10-E14, E70-E90 binary contributions ===========================
 
 # -- Define savename and parameters for plotting ------------------
-savename = "Endocryne_Metabolic_conditions"
+savename = "Fig_Endocryne_Metabolic_conditions"
 
 plot_params_dict = {
     "chronic E00-E07 Disorders of thyroid gland": {
@@ -834,6 +771,9 @@ plot_params_dict = {
         "num_points": 2,
         "title": "",
         "x_label": "E70-E90\nMetabolic disorders",
+        "y_score_min": -0.4,
+        "y_score_max": 0.2,
+        "y_score_step": 0.1,
     },
 }
 
@@ -854,82 +794,4 @@ fig.savefig(save_dir / f"{savename}.png", dpi=300)
 plt.show(fig)
 plt.close(fig)
 
-
-# %% Plot every feature
-# == Plot every feature ===============================================
-for row in ranking.iter_rows():
-    print(f"{row[0]}. {row[2]}", end="")
-
-    if row[3] < 0.01:
-        print("|-> score under threshold.\nTerminating.")
-        break
-
-    if "&" in row[2]:
-        print("\n|-> higher degree feature, skipping.")
-        continue
-
-    if row[1] == "num_median_robust_measurement":
-        print(" numeric")
-
-        savename = str(row[0]) + "_" + "_".join(row[2].split(" ")[:2])
-        plot_params_dict = {
-            row[2]: {
-                "type": "numeric",
-                "conv_factor": 1,
-                "title": "",
-            },
-        }
-
-        # -- Manual extraction of feature points across splits ----------------
-        feature_data = {}
-        for feature_name in plot_params_dict:
-            plot_params = plot_params_dict[feature_name]
-            feature_info, curve_points = load_curve_points(
-                splits, feature_name, plot_params
-            )
-            feature_data[feature_name] = {
-                "feature_info": feature_info,
-                "curve_points": curve_points,
-            }
-
-        # -- Plotting ---------------------------------------------------------
-        fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
-        # fig.tight_layout()
-        fig.savefig(save_dir / f"{savename}.png", dpi=300)
-        plt.show(fig)
-        plt.close(fig)
-
-    elif row[1] == "count_num_chronic_bps_flag_group":
-        print(" binary")
-
-        savename = str(row[0]) + "_" + "_".join(row[2].split(" ")[:2])
-        plot_params_dict = {
-            row[2]: {
-                "type": "binary",
-                "conv_factor": 1,
-                "num_points": 2,
-                "title": "",
-            },
-        }
-
-        # -- Manual extraction of feature points across splits ----------------
-        feature_data = {}
-        for feature_name in plot_params_dict:
-            plot_params = plot_params_dict[feature_name]
-            feature_info, curve_points = load_curve_points(
-                splits, feature_name, plot_params
-            )
-            feature_data[feature_name] = {
-                "feature_info": feature_info,
-                "curve_points": curve_points,
-            }
-
-        # -- Plotting ---------------------------------------------------------
-        fig = plot_paper_binary_feature(plot_params_dict, feature_data)
-        # fig.tight_layout()
-        fig.savefig(save_dir / f"{savename}.png", dpi=300)
-        plt.show(fig)
-        plt.close(fig)
-
-    else:
-        print(" skipped.")
+# %%
