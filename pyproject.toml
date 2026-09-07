@@ -10,7 +10,7 @@ license = { text = "MIT License" }
 [tool.setuptools.packages]
 find = { where = ["."], include = ["src"] }
 
-[tool.pixi.project]
+[tool.pixi.workspace]
 channels = ["conda-forge", "default"]
 platforms = ["linux-64"]
 
