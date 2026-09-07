@@ -562,6 +562,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/3b/9a/72ef35b399b0e183bc2e8f6f558036922d453c4d8237dab26c666a04244b/nvidia_cusparselt_cu12-0.6.3-py3-none-manylinux2014_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/3f/a3/45b564f77f48a33d73090baaad41d75cc5b64d4f4119f1daa2de30443060/paretoset-1.2.5-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/46/d5/130be09d592e09be7034eafae478c440ed90908f0c712a144f4efbf83681/comprisk-0.8.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/49/60/7b6497946d74bcf1de852a21824d63baad12cd417db4195fc1bfe59db953/nvidia_cuda_cupti_cu12-12.6.80-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/56/9a/fff8376f8e3d084cd1530e1ef7b879bb7d6d265620c95c1b322725c694f4/nvidia_nvtx_cu12-12.6.77-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/59/a8/4677014e771ed1591a87b63a2392ce6923baf807193deef302dcfde17542/huggingface_hub-0.34.3-py3-none-any.whl
@@ -8330,6 +8331,32 @@ packages:
   - sphinx ; extra == 'docs'
   - gmpy2>=2.1.0a4 ; platform_python_implementation != 'PyPy' and extra == 'gmpy'
   - pytest>=4.6 ; extra == 'tests'
+- pypi: https://files.pythonhosted.org/packages/46/d5/130be09d592e09be7034eafae478c440ed90908f0c712a144f4efbf83681/comprisk-0.8.0-py3-none-any.whl
+  name: comprisk
+  version: 0.8.0
+  sha256: 3b4cb03434028dafd7a4ea0f74e665eb057cf0a7bd07d97dfa8008bc381c2e6b
+  requires_dist:
+  - joblib>=1.3
+  - numba>=0.58,<0.66
+  - numpy>=1.24
+  - pandas>=2.0
+  - scikit-learn>=1.3
+  - scipy>=1.10
+  - hypothesis>=6.100 ; extra == 'dev'
+  - pre-commit>=3.7 ; extra == 'dev'
+  - pyarrow>=15.0 ; extra == 'dev'
+  - pytest-cov>=5.0 ; extra == 'dev'
+  - pytest>=8.0 ; extra == 'dev'
+  - ruff>=0.8 ; extra == 'dev'
+  - mkdocs-material>=9.5 ; extra == 'docs'
+  - mkdocstrings[python]>=0.26 ; extra == 'docs'
+  - marimo>=0.23 ; extra == 'examples'
+  - matplotlib>=3.8 ; extra == 'examples'
+  - cupy-cuda12x>=14 ; extra == 'gpu'
+  - nvidia-cuda-nvrtc-cu12>=12 ; extra == 'gpu'
+  - nvidia-cuda-runtime-cu12>=12 ; extra == 'gpu'
+  - rpy2>=3.5 ; extra == 'maintainer'
+  requires_python: '>=3.10'
 - pypi: https://files.pythonhosted.org/packages/49/60/7b6497946d74bcf1de852a21824d63baad12cd417db4195fc1bfe59db953/nvidia_cuda_cupti_cu12-12.6.80-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
   name: nvidia-cuda-cupti-cu12
   version: 12.6.80

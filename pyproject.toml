@@ -70,5 +70,6 @@ torch = "*"
 transformers = "*"
 icdcodex = "*"
 icd-mappings = "*"
+comprisk = "*"
 bps-pred-hcc = { path = ".", editable = true }
 
