@@ -26,7 +26,7 @@ from dotenv import find_dotenv
 from matplotlib.backends.backend_pdf import PdfPages
 
 from src.scores.dataprep import fix_measurements
-from src.scores.score_computation import calculate_apri_score
+from src.scores.score_computation import calculate_a3b_score_3, calculate_apri_score
 from src.utils.tables import add_concept_name_column
 
 # Switch to workspace, just in case
@@ -567,8 +567,8 @@ if __name__ == "__main__":
 # Check the dx by code vs by APRI
 from tableone import TableOne
 
-rev = "lived-ages"
-df = load_and_prepare_data(rev, stage="population")
+rev = "biped-crag"
+df = load_and_prepare_data(rev, stage="population_clean")
 
 df_2 = (
     df.with_columns(

@@ -101,34 +101,34 @@ def process_events(events_raw) -> pl.DataFrame:
 
     events = (
         events_raw.with_columns(
-            # Assign outcome: 1 for HCC, 2 for death, 3 for transplant, 0 for neither
+            # Assign outcome: 1 for HCC, 2 for death, 2 for transplant, 0 for neither
             pl.when(pl.col("outcome") == 1)
             .then(pl.lit(1))
             .when((pl.col("outcome") == 0) & (pl.col("death_date").is_not_null()))
             .then(pl.lit(2))
             .when((pl.col("outcome") == 0) & (pl.col("transplant_date").is_not_null()))
-            .then(pl.lit(3))
+            .then(pl.lit(2))
             .otherwise(pl.lit(0))
             .alias("event")
         )
-        .with_columns(
-            # If patient has transplant before death, reassign transplant event
-            pl.when(
-                (pl.col("event") == 2)
-                & (pl.col("transplant_date").is_not_null())
-                & (pl.col("transplant_date") <= pl.col("death_date"))
-            )
-            .then(pl.lit(3))
-            # If patient has death before transplant, reassign death event
-            .when(
-                (pl.col("event") == 3)
-                & (pl.col("death_date").is_not_null())
-                & (pl.col("death_date") <= pl.col("transplant_date"))
-            )
-            .then(pl.lit(2))
-            .otherwise(pl.col("event"))
-            .alias("event")
-        )
+        # .with_columns(
+        #     # If patient has transplant before death, reassign transplant event
+        #     pl.when(
+        #         (pl.col("event") == 2)
+        #         & (pl.col("transplant_date").is_not_null())
+        #         & (pl.col("transplant_date") <= pl.col("death_date"))
+        #     )
+        #     .then(pl.lit(3))
+        #     # If patient has death before transplant, reassign death event
+        #     .when(
+        #         (pl.col("event") == 3)
+        #         & (pl.col("death_date").is_not_null())
+        #         & (pl.col("death_date") <= pl.col("transplant_date"))
+        #     )
+        #     .then(pl.lit(2))
+        #     .otherwise(pl.col("event"))
+        #     .alias("event")
+        # )
         .with_columns(
             # Assign end_date based on the new event col
             pl.when(pl.col("event") == 1)
@@ -137,8 +137,7 @@ def process_events(events_raw) -> pl.DataFrame:
             .then(pl.col("death_date"))
             .otherwise(pl.datetime(2023, 12, 31))
             .alias("end_date")
-        )
-        .select(
+        ).select(
             "person_id",
             "cirrhosis_date",
             "hcc_date",
@@ -234,9 +233,9 @@ def main(
     val = events.filter(pl.col("event") == 1).n_unique()
     print(f" Due to hcc:                 {val:>7} ({val/remaining*100:>4.1f}%)")
     val = events.filter(pl.col("event") == 2).n_unique()
-    print(f" Due to death:               {val:>7} ({val/remaining*100:>4.1f}%)")
-    val = events.filter(pl.col("event") == 3).n_unique()
-    print(f" Due to transplant:          {val:>7} ({val/remaining*100:>4.1f}%)")
+    print(f" Due to death or transplant: {val:>7} ({val/remaining*100:>4.1f}%)")
+    # val = events.filter(pl.col("event") == 3).n_unique()
+    # print(f" Due to transplant:          {val:>7} ({val/remaining*100:>4.1f}%)")
     val = events.filter(pl.col("event") == 0).n_unique()
     print(f" Censored:                   {val:>7} ({val/remaining*100:>4.1f}%)")
 
