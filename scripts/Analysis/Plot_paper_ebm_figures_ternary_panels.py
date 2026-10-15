@@ -346,7 +346,7 @@ with dvc.api.open("params.yaml", rev=rev, mode="rb") as f:
     n_repeats = train_params["train_params"]["n_repeats"]
     n_folds = train_params["train_params"]["n_folds"]
 
-save_dir = Path(f"data/analysis/paper/{rev}/ebm_features/")
+save_dir = Path(f"data/analysis/paper/{rev}/")
 save_dir.mkdir(parents=True, exist_ok=True)
 
 # Load splits
@@ -658,7 +658,7 @@ for feature_name in plot_params_dict:
     }
 
 # -- Plotting ---------------------------------------------------------
-fig_2 = plot_paper_binary_feature(plot_params_dict, feature_data)
+fig = plot_paper_binary_feature(plot_params_dict, feature_data)
 # fig.tight_layout()
 fig.savefig(save_dir / f"{savename}.png", dpi=300)
 plt.show(fig)

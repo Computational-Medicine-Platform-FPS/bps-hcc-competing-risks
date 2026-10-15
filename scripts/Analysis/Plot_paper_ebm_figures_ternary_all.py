@@ -26,8 +26,8 @@ print(os.getcwd())
 
 # %%
 # Custom functions and parameters
-Y_SCORE_MIN = -0.3
-Y_SCORE_MAX = 0.3
+Y_SCORE_MIN = -0.5
+Y_SCORE_MAX = 0.5
 Y_SCORE_STEP = 0.1
 
 
@@ -636,7 +636,7 @@ plt.close(fig)
 # == Plot every feature ===============================================
 plot_params_dict_all = {
     "Albumin": {
-        "x_label": "Albumin (g/L)",
+        # "x_label": "Albumin (g/L)",
         "x_max": 60,
         "x_min": 0,
         "x_step": 10,
@@ -649,7 +649,7 @@ plot_params_dict_all = {
     },
     "Alpha-1-fetoprotein.tumor": {
         "conv_factor": 1,
-        "x_label": "AFP (µg/L)",
+        # "x_label": "AFP (µg/L)",
         "x_max": 40,
         "x_min": 0,
         "x_step": 4,
@@ -669,14 +669,14 @@ plot_params_dict_all = {
     },
     "Platelets": {
         "conv_factor": 1,
-        "x_label": "Platelets Count (10^9/L)",
+        # "x_label": "Platelets Count (10^9/L)",
         "x_max": 500,
         "x_min": 0,
         "x_step": 50,
     },
     "Prothrombin": {
         "conv_factor": 1,
-        "x_label": "PT (s)",
+        # "x_label": "PT (s)",
         "x_max": 40,
         "x_min": 5,
         "x_step": 5,
