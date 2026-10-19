@@ -85,7 +85,7 @@ featurize_params:
 
 # -- train_params --
 train_params:
-  n_repeats: 20
+  n_repeats: 1
   n_folds: 5
   validate_size: 0.2
   train_with_class_weight: true
@@ -137,6 +137,12 @@ yearly_predictions_params:
 restricted_score_params:
   date_to_pick: first
   remove_patients_6_month_index_to_hcc: false
+
+# -- Comparison ml vs scores params --
+comparison_params:
+  scores_to_compare:
+    - aMAP_risk_score
+    - toronto_score
 
 # -- Survival Analysis params --
 survival_analysis_params:
