@@ -258,7 +258,7 @@ def main(
 
             validation_params = params["set_population_params"]
             # -- load relevant tables -----------------------------------------
-            outcome = outcome_tmp
+            outcome = score_tmp
 
             # -- Restrict to history window -----------------------------------
             # Iterate over OMOP tables and erase any records outside the validation range
