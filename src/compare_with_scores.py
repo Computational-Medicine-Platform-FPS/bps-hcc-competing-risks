@@ -80,21 +80,21 @@ def main(
     # %%
     # -- Read data ----------------------------------------------------
     print("Reading data...", flush=True)
-    X = pd.read_parquet(input_dir_train / "X.parquet")
-    y = pd.read_parquet(input_dir_train / "y.parquet")
+    X_train = pd.read_parquet(input_dir_train / "X.parquet")
+    y_train = pd.read_parquet(input_dir_train / "y.parquet")
     outcome_raw = pd.read_parquet(input_dir_history / "outcome.parquet")
     optimal_thresholds = pl.read_csv(input_dir_validate / "optimal_thresholds.csv")
     score_raw = pd.read_parquet(repo_data_folder / "scores_raw/scores.parquet")
     event_raw = pd.read_parquet(repo_data_folder / "scores_raw/events.parquet")
 
     # Unpack parameters
-    N_CLASSES = len(set(y["outcome"]))
+    N_CLASSES = len(set(y_train["outcome"]))
     CLASSES = evaluate_params["classes"]
     N_REPEATS = train_params["n_repeats"]
     N_FOLDS = train_params["n_folds"]
 
     # Generate variables relevant to class loops for binary and multiclass
-    classes_available = {c: CLASSES[c] for c in sorted(y["outcome"].unique())}
+    classes_available = {c: CLASSES[c] for c in sorted(y_train["outcome"].unique())}
     # In the binary case, we add a fake class so labelbinarize always return a proper vector
     if N_CLASSES == 2:
         classes_available.update({99: "fake"})
@@ -104,95 +104,24 @@ def main(
     # -- Collect metrics per fold -------------------------------------
     print("Computing metrics...", flush=True, end="")
     # Go over the folds collecting metrics
-    metrics_rows = []  # one row per (fold, split, class, metric)
-    folds_aucs_points = []
+    results = []
 
     for idx in range(N_REPEATS * N_FOLDS):
 
         # Retrieve fold data
         cv_results = joblib_load(input_dir_train / f"models/cv_results_{idx}.pkl")
         estimator = cv_results["estimator"]
-        splits_data = get_splits(cv_results, X, y)
+        splits_data = get_splits(cv_results, X_train, y_train)
 
         # Open only the test data
         person_id_test = splits_data["test"]["person_id"]
-        X_test = splits_data["test"]["X"].copy()
-        y_test = splits_data["test"]["y"].copy()
-        # Compute probabilities of the model
-        y_proba = estimator.predict_proba(X_test)
-        y_proba = pd.DataFrame({"y_proba": y_proba[:, 1]})  # Get HCC predictions
 
-        # Add now the person_id for reference
-        X_test.insert(0, "person_id", person_id_test)
-        y_test.insert(0, "person_id", person_id_test)
-        y_proba.insert(0, "person_id", person_id_test)
-
-        # %%
-        # ## Option A
-        # -- Use the existing features and compare the predictions
-        # -- with the closest existing score
-        for score in comparison_params["scores_to_compare"]:
-            # Limit score to patient in test and relevant measurements
-            score_tmp = pl.DataFrame(score_raw)
-            score_tmp = score_tmp.filter(
-                pl.col("person_id").is_in(person_id_test) & pl.col(score).is_not_null()
-            )
-
-            # Retrieve the ML-outcome for these patients
-            outcome_tmp = pl.DataFrame(outcome_raw)
-            outcome_tmp = outcome_tmp.filter(
-                pl.col("person_id").is_in(person_id_test)
-            ).with_columns(
-                (
-                    pl.col("index_date") - timedelta(days=history_params["horizon"])
-                ).alias("prediction_date")
-            )
-
-            # Join both to see how it is
-            df = score_tmp.join(
-                outcome_tmp,
-                on="person_id",
-                how="left",
-            )
-
-            # Compute the delta
-            df = df.with_columns(
-                (pl.col("measurement_date") - pl.col("prediction_date"))
-                .dt.total_days()
-                .alias("meas_to_pred_days")
-            ).with_columns(
-                pl.col("meas_to_pred_days").abs().alias("meas_to_pred_days_abs")
-            )
-
-            # Limit to relevant results
-            df = (
-                df.group_by("person_id")
-                # Pick the row closest to the prediction date
-                .agg(pl.all().sort_by("meas_to_pred_days_abs").first())
-                # remove anything further than 6 months
-                .filter(pl.col("meas_to_pred_days_abs") <= 180)
-            )
-
-            # Get relevant features
-            risks = df.select(
-                "person_id", "outcome", "index_date", "measurement_date", score
-            )
-
-            # (!!)
-            # This has an issue.
-            # I am getting the closest dates to prediction time. If i am to compute the
-            # competitive risks, this wont work as it is only going to be 180 days at most
-            # since the measurement until the prediction date by construction.
-            # (180+horizon days until index_date)
-            # This severely limits the possibilities of the score. I need to go to option B
-
-        # %%
-        # ## Option B
         # -- Retrieve the score and predict at that point
         # -- This requires redoing the features for that specific point in time
 
         # Iterate over the scores
         for score in comparison_params["scores_to_compare"]:
+            results_tmp = {"idx": idx, "score": score}
             print(score)
             # load the data
             score_tmp = pl.read_parquet(
@@ -232,7 +161,6 @@ def main(
             # 2. Restrict to data until the new index_date
             # 3. Generate features
 
-            # %%
             ## == Set history stage ===================================
             # adaptation of params
             input_dir = repo_data_folder / "population_clean/"
@@ -262,7 +190,7 @@ def main(
 
             # -- Restrict to history window -----------------------------------
             # Iterate over OMOP tables and erase any records outside the validation range
-            print("Processing files...")
+            # print("Processing files...")
 
             file_list = os.listdir(input_dir)
             file_list = [f for f in file_list if f.endswith(".parquet")]
@@ -279,7 +207,7 @@ def main(
                     continue
 
                 # -- Read the file
-                print(f" Processing {table_name}")
+                # print(f" Processing {table_name}")
                 df = pl.read_parquet(input_dir / f)
                 df = df.drop("__index_level_0__", strict=False)
 
@@ -305,7 +233,6 @@ def main(
                 df.write_parquet(output_dir_history / f)
             # =========================================================
 
-            # %%
             # == featurization stage ==================================
             # Adaptation of the stage params
             input_dir = output_dir_history
@@ -317,7 +244,7 @@ def main(
             # Raise if nothing to apply
             apply_func = feat_params.get("apply_func", None)
             if apply_func is None:
-                print("No function to apply.", flush=True)
+                # print("No function to apply.", flush=True)
                 # Restore original stdout and close file
                 sys.stdout = original_stdout
                 tee.close()
@@ -325,27 +252,27 @@ def main(
                     "No function to apply. See featurize_params section in params.yaml"
                 )
 
-            # -- Print params info --------------------------------------------
-            print("Params used:", flush=True)
-            for pname, pvalue in gen_params.items():
-                print_params(pname, pvalue)
-            for pname, pvalue in feat_params.items():
-                print_params(pname, pvalue)
+            # # -- Print params info --------------------------------------------
+            # print("Params used:", flush=True)
+            # for pname, pvalue in gen_params.items():
+            #     print_params(pname, pvalue)
+            # for pname, pvalue in feat_params.items():
+            #     print_params(pname, pvalue)
 
             # -- Apply functions ----------------------------------------------
-            print("Generating features...", flush=True)
+            # print("Generating features...", flush=True)
             features = generate_features(input_dir, feat_params)
 
-            # -- Checks -------------------------------------------------------
-            for output_name, df in features.items():
-                print(f" {output_name} data shape:", df.shape)
+            # # -- Checks -------------------------------------------------------
+            # for output_name, df in features.items():
+            #     print(f" {output_name} data shape:", df.shape)
 
             # -- Saving -------------------------------------------------------
-            print(f"Saving to {output_dir_features}", flush=True)
+            # print(f"Saving to {output_dir_features}", flush=True)
             for output_name, df in features.items():
                 df.to_parquet(output_dir_features / f"{output_name}.parquet")
 
-            # %%
+            #
             # == Prediction ===========================================
             # Adapt parameters
             input_dir_features = output_dir_features
@@ -357,7 +284,7 @@ def main(
 
             y_proba = estimator.predict_proba(feature_df)
             y_outcome = estimator.predict(feature_df)
-            ebm_results = pd.DataFrame(
+            ebm_results = pl.DataFrame(
                 {
                     "person_id": feature_df.index,
                     "ebm_proba_0": y_proba[:, 0],
@@ -366,10 +293,121 @@ def main(
                     "ebm_outcome": y_outcome,
                 }
             )
+            # Define two groups within the ebm
+            # A) HCC risk: for outcome == 1
+            # B) no HCC risk: for the rest
+            ebm_results = ebm_results.with_columns(
+                pl.when(pl.col("ebm_outcome") == 1)
+                .then(pl.lit("HCC risk"))
+                .otherwise(pl.lit("No HCC risk"))
+                .alias("ebm_group")
+            )
 
-            # %%
+            #
             # risk computation
-            risks = y_test
+            risks = data_survival.join(
+                ebm_results, on="person_id", how="left"
+            ).to_pandas()
+
+            # Define columns
+            GROUP_COL_score = f"{score}_group"
+            GROUP_COL_ebm = "ebm_group"
+            TIME_COL = "months_since_index_date"
+            EVENT_COL = "event"
+            EVENT_LABEL = "label"
+
+            # == Gray test ============================================
+            gray_test_tmp = {}
+
+            # Gray test score
+            gray_res = gray_test(
+                time=risks[TIME_COL],
+                event=risks[EVENT_COL],
+                group=risks[GROUP_COL_score],
+                cause=1,  # Event code identifying the cause of interest.
+            )
+            gray_test_tmp[f"gray_test"] = gray_res
+
+            # Gray test ebm
+            gray_res = gray_test(
+                time=risks[TIME_COL],
+                event=risks[EVENT_COL],
+                group=risks[GROUP_COL_ebm],
+                cause=1,  # Event code identifying the cause of interest.
+            )
+            gray_test_tmp[f"gray_test_ebm"] = gray_res
+
+            results_tmp.update(gray_test_tmp)
+
+            # == CIF ==================================================
+            cif_results_tmp = {}
+
+            # -- Score computation
+            group_list = risks[GROUP_COL_score].unique()
+            for group in group_list:
+
+                mask = risks[GROUP_COL_score] == group
+                times = risks.loc[mask, TIME_COL]
+                events = risks.loc[mask, EVENT_COL]
+
+                ci = CumulativeIncidence().fit(time=times, event=events)
+
+                cif_results_tmp[f"{group}"] = ci
+
+            # ebm computation
+            group_list = risks[GROUP_COL_ebm].unique()
+            for group in group_list:
+
+                mask = risks[GROUP_COL_ebm] == group
+                times = risks.loc[mask, TIME_COL]
+                events = risks.loc[mask, EVENT_COL]
+
+                ci = CumulativeIncidence().fit(time=times, event=events)
+
+                cif_results_tmp[f"ebm_{group}"] = ci
+
+            # Update the temporary dict
+            results_tmp.update(cif_results_tmp)
+
+            # Append to the final list
+            results.append(results_tmp)
+
+    # == Plot =========================================================
+
+    # fig, axes = plt.subplots(1,3,figsize=(8,8))
+
+    # for
+    # if ci.curves_:
+    #     curve = ci.curves_[(None, 1)]
+    # else:
+    #     continue
+
+    # x = np.asarray(curve.times)
+    # y = np.asarray(curve.cif)
+
+    # if len(x) > 0 and x[-1] < max_time:
+    #     x = np.append(x, max_time)
+    #     y = np.append(y, y[-1])
+
+    # # Plot cif curve and the add the censoring marks
+    # ax.step(
+
+    #     if ci.curves_:
+    #         curve = ci.curves_[(None, 1)]
+    #     else:
+    #         continue
+
+    #     x = np.asarray(curve.times)
+    #     y = np.asarray(curve.cif)
+
+    #     if len(x) > 0 and x[-1] < max_time:
+    #         x = np.append(x, max_time)
+    #         y = np.append(y, y[-1])
+
+    #     # Plot cif curve and the add the censoring marks
+    #     ax.step(x, y, where="post", linestyle="--", linewidth=1.5, label=group)
+
+    # ax.legend()
 
     # %%
     # -- Restore original stdout and close file -----------------------
