@@ -23,6 +23,7 @@ from sklearn.preprocessing import label_binarize
 
 from src.featurize import generate_features
 from src.set_history import filter_history, get_date_columns
+from src.survival.survival import set_segmentation
 from src.train import combine_features
 from src.utils.files import read_params
 from src.utils.metrics import (
@@ -40,7 +41,10 @@ CLASS_COLORS = {0: "#4C72B0", 1: "#DD8452", 2: "#55A868"}
 
 
 # %%
-def main(params_file: str = "./params.yaml"):
+def main(
+    params_file: str = "./params.yaml",
+    params_segmentation: str = "./params_segmentation.yaml",
+):
     # %%
     # -- Parameters ---------------------------------------------------
     print("Reading params...", flush=True)
@@ -50,6 +54,7 @@ def main(params_file: str = "./params.yaml"):
     train_params = params["train_params"]
     evaluate_params = params["evaluate_params"]
     comparison_params = params["comparison_params"]
+    segmentation_params = read_params(params_segmentation)
 
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
@@ -196,6 +201,26 @@ def main(params_file: str = "./params.yaml"):
             # Limit to patients in the test
             score_tmp = score_tmp.filter(pl.col("person_id").is_in(person_id_test))
 
+            # Generate the survival data
+            segmentation = segmentation_params["score_segmentation"]
+            score_segmentation = {
+                key: value for key, value in segmentation.items() if key == score
+            }
+            data_survival = set_segmentation(score_tmp, score_segmentation)
+            # Append a label
+            data_survival = data_survival.with_columns(
+                pl.col("event")
+                .cast(str)
+                .replace(
+                    {
+                        "0": "CENSORED",
+                        "1": "HCC",
+                        "2": "DEATH/TRANSPLANT",
+                    }
+                )
+                .alias("label")
+            )
+
             # Retrieve the ML-outcome for these patients
             outcome_tmp = pl.DataFrame(outcome_raw)
             outcome_tmp = outcome_tmp.filter(pl.col("person_id").is_in(person_id_test))
@@ -332,15 +357,19 @@ def main(params_file: str = "./params.yaml"):
 
             y_proba = estimator.predict_proba(feature_df)
             y_outcome = estimator.predict(feature_df)
-            y_test = pd.DataFrame(
+            ebm_results = pd.DataFrame(
                 {
                     "person_id": feature_df.index,
-                    "y_proba_0": y_proba[:, 0],
-                    "y_proba_1": y_proba[:, 1],
-                    "y_proba_2": y_proba[:, 2],
-                    "y_outcome": y_outcome,
+                    "ebm_proba_0": y_proba[:, 0],
+                    "ebm_proba_1": y_proba[:, 1],
+                    "ebm_proba_2": y_proba[:, 2],
+                    "ebm_outcome": y_outcome,
                 }
             )
+
+            # %%
+            # risk computation
+            risks = y_test
 
     # %%
     # -- Restore original stdout and close file -----------------------
