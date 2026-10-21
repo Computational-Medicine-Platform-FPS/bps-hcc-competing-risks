@@ -23,6 +23,7 @@ from sklearn.preprocessing import label_binarize
 
 from src.featurize import generate_features
 from src.set_history import filter_history, get_date_columns
+from src.train import combine_features
 from src.utils.files import read_params
 from src.utils.metrics import (
     calculate_confusion_matrix_metrics,
@@ -321,8 +322,25 @@ def main(params_file: str = "./params.yaml"):
 
             # %%
             # == Prediction ===========================================
+            # Adapt parameters
+            input_dir_features = output_dir_features
             # Now we recreate the feature preparation here and then use
             # the estimator from the test
+            feature_df, _transformers = combine_features(
+                input_dir_features, train_params
+            )
+
+            y_proba = estimator.predict_proba(feature_df)
+            y_outcome = estimator.predict(feature_df)
+            y_test = pd.DataFrame(
+                {
+                    "person_id": feature_df.index,
+                    "y_proba_0": y_proba[:, 0],
+                    "y_proba_1": y_proba[:, 1],
+                    "y_proba_2": y_proba[:, 2],
+                    "y_outcome": y_outcome,
+                }
+            )
 
     # %%
     # -- Restore original stdout and close file -----------------------
