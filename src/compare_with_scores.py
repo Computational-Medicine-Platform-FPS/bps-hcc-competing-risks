@@ -9,30 +9,20 @@ import os
 import pathlib
 import shutil
 import sys
-from datetime import datetime, timedelta
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import polars as pl
 from comprisk import CumulativeIncidence, FineGrayRegression, Surv, gray_test
-from dvclive import Live
 from joblib import load as joblib_load
-from sklearn.metrics import confusion_matrix, precision_recall_curve, roc_curve
-from sklearn.preprocessing import label_binarize
 
 from src.featurize import generate_features
 from src.set_history import filter_history, get_date_columns
 from src.survival.survival import set_segmentation
 from src.train import combine_features
 from src.utils.files import read_params
-from src.utils.metrics import (
-    calculate_confusion_matrix_metrics,
-    compute_classification_metrics,
-    get_splits,
-    plot_roc_pr_curves,
-    print_metrics_summary,
-)
+from src.utils.metrics import get_splits
 from src.utils.TeeOutput import TeeOutput, print_params
 
 # %%
@@ -50,7 +40,6 @@ def main(
     print("Reading params...", flush=True)
     params = read_params(params_file)
     gen_params = params["general_params"]
-    history_params = params["set_history_params"]
     train_params = params["train_params"]
     evaluate_params = params["evaluate_params"]
     comparison_params = params["comparison_params"]
@@ -60,7 +49,6 @@ def main(
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
     input_dir_history = repo_data_folder / "history/"
     input_dir_train = repo_data_folder / "train/"
-    input_dir_validate = repo_data_folder / "validate/"
     input_dir_scores = repo_data_folder / "scores_restricted/"
     output_dir = repo_data_folder / "compare_with_scores/"
     os.makedirs(output_dir, exist_ok=True)
@@ -83,22 +71,10 @@ def main(
     X_train = pd.read_parquet(input_dir_train / "X.parquet")
     y_train = pd.read_parquet(input_dir_train / "y.parquet")
     outcome_raw = pd.read_parquet(input_dir_history / "outcome.parquet")
-    optimal_thresholds = pl.read_csv(input_dir_validate / "optimal_thresholds.csv")
-    score_raw = pd.read_parquet(repo_data_folder / "scores_raw/scores.parquet")
-    event_raw = pd.read_parquet(repo_data_folder / "scores_raw/events.parquet")
 
     # Unpack parameters
-    N_CLASSES = len(set(y_train["outcome"]))
-    CLASSES = evaluate_params["classes"]
     N_REPEATS = train_params["n_repeats"]
     N_FOLDS = train_params["n_folds"]
-
-    # Generate variables relevant to class loops for binary and multiclass
-    classes_available = {c: CLASSES[c] for c in sorted(y_train["outcome"].unique())}
-    # In the binary case, we add a fake class so labelbinarize always return a proper vector
-    if N_CLASSES == 2:
-        classes_available.update({99: "fake"})
-    classes_to_loop = {1: CLASSES[1]} if N_CLASSES == 2 else CLASSES
 
     # %%
     # -- Collect metrics per fold -------------------------------------
@@ -454,6 +430,8 @@ def main(
             axes_dict[score_lbl].set_title(f"{score} vs ebm")
 
     plt.tight_layout()
+
+    fig.savefig(output_dir / "comparison_plot.png", dpi=300)
 
     # %%
     # -- Restore original stdout and close file -----------------------
