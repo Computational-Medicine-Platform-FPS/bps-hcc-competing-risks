@@ -153,6 +153,18 @@ stages:
     - params_segmentation.yaml:
     outs:
     - ${general_params.repo_data_folder}/scores_restricted/
+  compare_score_vs_model:
+    cmd: pixi run python src/compare_with_scores.py
+    deps:
+    - src/compare_with_scores.py
+    - ${general_params.repo_data_folder}/scores_raw/
+    - ${general_params.repo_data_folder}/validate/
+    params:
+    - general_params.repo_data_folder
+    - comparison_params
+    - params_segmentation.yaml:
+    outs:
+    - ${general_params.repo_data_folder}/compare_with_scores/
   compute_survival:
     cmd: pixi run python src/compute_survival.py
     deps:
