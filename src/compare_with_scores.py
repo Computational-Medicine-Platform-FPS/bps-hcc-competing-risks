@@ -298,8 +298,8 @@ def main(
             # B) no HCC risk: for the rest
             ebm_results = ebm_results.with_columns(
                 pl.when(pl.col("ebm_outcome") == 1)
-                .then(pl.lit("HCC risk"))
-                .otherwise(pl.lit("No HCC risk"))
+                .then(pl.lit("HCC_risk"))
+                .otherwise(pl.lit("No_HCC_risk"))
                 .alias("ebm_group")
             )
 
@@ -352,7 +352,7 @@ def main(
 
                 ci = CumulativeIncidence().fit(time=times, event=events)
 
-                cif_results_tmp[f"{group}"] = ci
+                cif_results_tmp[f"{score}_{group}"] = ci
 
             # ebm computation
             group_list = risks[GROUP_COL_ebm].unique()
@@ -372,42 +372,88 @@ def main(
             # Append to the final list
             results.append(results_tmp)
 
+    # %%
     # == Plot =========================================================
+    MAX_TIME = 60
+    # Style per group: (color, linestyle).
+    STYLES = {
+        # Toronto score: Blues, light -> dark
+        "toronto_score_low_risk": ("#94c4df", "-"),
+        "toronto_score_int_risk": ("#3585bf", "-"),
+        "toronto_score_high_risk": ("#083c7d", "-"),
+        # aMAP risk score: Greens, light -> dark
+        "aMAP_risk_score_low_risk": ("#98d594", "-"),
+        "aMAP_risk_score_high_risk": ("#005321", "-"),
+        # EBM: Oranges, light -> dark, dashed
+        "ebm_No_HCC_risk": ("#fda762", "--"),
+        "ebm_HCC_risk": ("#8e2d04", "--"),
+    }
+    DEFAULT_STYLE = ("gray", ":")  # fallback so unknown groups still plot
 
-    # fig, axes = plt.subplots(1,3,figsize=(8,8))
+    # Code
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5), sharey=True)
 
-    # for
-    # if ci.curves_:
-    #     curve = ci.curves_[(None, 1)]
-    # else:
-    #     continue
+    axes_dict = {"toronto_score": axes[0], "aMAP_risk_score": axes[1]}
 
-    # x = np.asarray(curve.times)
-    # y = np.asarray(curve.cif)
+    for result in results:
+        # Retrieve the data
+        score_lbl = result["score"]
 
-    # if len(x) > 0 and x[-1] < max_time:
-    #     x = np.append(x, max_time)
-    #     y = np.append(y, y[-1])
+        score_groups = [g for g in result.keys() if g.startswith(score_lbl)]
+        ebm_groups = [g for g in result.keys() if g.startswith("ebm")]
 
-    # # Plot cif curve and the add the censoring marks
-    # ax.step(
+        # Plot the normal groups
+        for g in score_groups:
+            est = result[g]
+            if est.curves_:
+                curve = est.curves_[(None, 1)]
+                x = np.asarray(curve.times)
+                y = np.asarray(curve.cif)
+            else:
+                x = [0]
+                y = [0]
 
-    #     if ci.curves_:
-    #         curve = ci.curves_[(None, 1)]
-    #     else:
-    #         continue
+            # Extend curve to end of follow-up
+            if len(x) > 0 and x[-1] < MAX_TIME:
+                x = np.append(x, MAX_TIME)
+                y = np.append(y, y[-1])
 
-    #     x = np.asarray(curve.times)
-    #     y = np.asarray(curve.cif)
+            # Plot the curve
 
-    #     if len(x) > 0 and x[-1] < max_time:
-    #         x = np.append(x, max_time)
-    #         y = np.append(y, y[-1])
+            color, ls = STYLES.get(g, DEFAULT_STYLE)
+            axes_dict[score_lbl].step(
+                x, y, where="post", linewidth=1, label=g, color=color, linestyle=ls
+            )
 
-    #     # Plot cif curve and the add the censoring marks
-    #     ax.step(x, y, where="post", linestyle="--", linewidth=1.5, label=group)
+        # Plot the ebm groups
+        for g in ebm_groups:
+            est = result[g]
+            if est.curves_:
+                curve = est.curves_[(None, 1)]
+                x = np.asarray(curve.times)
+                y = np.asarray(curve.cif)
+            else:
+                x = [0]
+                y = [0]
+                continue
 
-    # ax.legend()
+            x = np.asarray(curve.times)
+            y = np.asarray(curve.cif)
+            # Extend curve to end of follow-up
+            if len(x) > 0 and x[-1] < MAX_TIME:
+                x = np.append(x, MAX_TIME)
+                y = np.append(y, y[-1])
+
+            color, ls = STYLES.get(g, DEFAULT_STYLE)
+            axes_dict[score_lbl].step(
+                x, y, where="post", linewidth=1, label=g, color=color, linestyle=ls
+            )
+
+        if result["idx"] == 0:
+            axes_dict[score_lbl].legend()
+            axes_dict[score_lbl].set_title(f"{score} vs ebm")
+
+    plt.tight_layout()
 
     # %%
     # -- Restore original stdout and close file -----------------------
