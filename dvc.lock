@@ -68,12 +68,12 @@ stages:
           remove_with_previous_transplant: true
           patients_monitored_less_than: 180
           remove_with_pregnancy: true
-          remove_with_death_n_days_before_index: 180
+          remove_with_death_n_days_before_index: 0
     outs:
     - path: ./data//clean/
       hash: md5
-      md5: e18c739eb41a1aa324ef2f7285969c22.dir
-      size: 981590869
+      md5: 1aa7f594abe7efce60bc419a4ea213a0.dir
+      size: 981590867
       nfiles: 15
   set_population:
     cmd: pixi run python src/set_population.py

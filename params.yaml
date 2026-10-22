@@ -14,8 +14,8 @@ general_params:
 
 # -- initial_clean params --
 initial_clean_params:
-  remove_without_cirrhosis: True
-  remove_hcc_without_cirrhosis: True
+  remove_without_cirrhosis: true
+  remove_hcc_without_cirrhosis: true
   remove_without_alpha1: false
   remove_with_previous_cancer: true
   remove_with_previous_transplant: true
@@ -42,7 +42,7 @@ outcome_generation_params:
 
 # -- set_history params --
 set_history_params:
-  horizon: 365
+  horizon: 1
   history: 1095
 
 # -- Feature generation params --
@@ -85,7 +85,7 @@ featurize_params:
 
 # -- train_params --
 train_params:
-  n_repeats: 1
+  n_repeats: 20
   n_folds: 5
   validate_size: 0.2
   train_with_class_weight: true
@@ -117,9 +117,9 @@ validate_params:
 # -- Evaluate params --
 evaluate_params:
   classes:
-    0: controls
-    1: hcc
-    2: deaths
+    0: "Event-free"
+    1: "HCC"
+    2: "Death without HCC"
 
 # -- Predict risk params --
 predict_risk_params:
@@ -146,8 +146,8 @@ comparison_params:
 
 # -- Survival Analysis params --
 survival_analysis_params:
-  duration_col: months_since_index_date # days_since_index_date, months_since_index_date, months_since_landmark
-  max_duration: 60
+  # duration_col: months_since_index_date # days_since_index_date, months_since_index_date, months_since_landmark
+  # max_duration: 60
 
 # -- History score params --
 set_history_score_params:
