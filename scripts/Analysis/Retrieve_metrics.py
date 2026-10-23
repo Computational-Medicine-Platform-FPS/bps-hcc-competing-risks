@@ -66,19 +66,24 @@ if __name__ == "__main__":
 
     # %%
     # Load data
-    revs = [
-        "ternary_1-1095_main-features",
-        "ternary_30-1095_main-features",
-        "ternary_180-1095_main-features",
-        "ternary_365-1095_main-features",
-        "binary_180-1095_main-features",
-        "binary_365-1095_main-features",
-        "ternary_365-1095_full-features",
-    ]
+    revs = {
+        "c012219": "ternary_1-1095_main-features",
+        "88cf646": "ternary_30-1095_main-features",
+        "af1be6b": "binary_30-1095_main-features",
+        "5025e14": "binary_365-1095_main-features",
+        "20b7a68": "ternary_365-1095_main-features",
+        "376b5a1": "binary_180-1095_main-features",
+        "2e8339a": "ternary_1-1095_full-features",
+        "4e0c505": "ternary_180-1095_full-features",
+        "af0e5e1": "ternary_365-1095_full-features",
+        "d6b4a0c": "binary_1-1095_main-features",
+        "e5bc0fc": "ternary_30-1095_full-features",
+        "b59f5a7": "ternary_180-1095_main-features",
+    }
 
-    for rev in revs:
+    for rev, name in revs.items():
 
-        print(rev)
+        print(rev, name)
         # Get data and model
         try:
             rev_data = load_rev_data(rev)
@@ -98,7 +103,7 @@ if __name__ == "__main__":
         repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
         input_dir_train = repo_data_folder / "train/"
         input_dir_validate = repo_data_folder / "validate/"
-        save_dir = pathlib.Path(f"data/analysis/paper/{rev}")
+        save_dir = pathlib.Path(f"data/analysis/paper/{name}")
         os.makedirs(save_dir, exist_ok=True)
 
         with open(save_dir / "params.yaml", "w") as f:
