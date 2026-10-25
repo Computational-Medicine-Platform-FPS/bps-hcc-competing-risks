@@ -5,6 +5,7 @@ AutogluonModels
 TODO.md
 src/scores/score_A3B.py
 hcc.md
+.local/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
