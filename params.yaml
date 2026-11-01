@@ -96,6 +96,9 @@ train_params:
   n_folds: 5
   validate_size: 0.2
   train_with_class_weight: true
+  # HCC against the rest (death merged into event-free) instead of three classes;
+  # the train_binary stage trains that model alongside, into data/train_binary/
+  binary_outcome: false
   features_to_use: # Define the features file to use and which preprocessor to apply
     sociodemo_age: sociodemo_age_prep
     sociodemo_gender: sociodemo_gender_prep
@@ -115,6 +118,10 @@ train_params:
     # -- EBM
     name: ebm
     params:
+      # Main effects only: the shape functions are the whole model (pairs,
+      # interpret's default, matched its discrimination on the same folds
+      # and are not plotted for three classes)
+      interactions: 0
 
 # -- Validation params --
 validate_params:

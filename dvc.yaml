@@ -96,6 +96,20 @@ stages:
     - train_params
     outs:
     - ${general_params.repo_data_folder}/train/
+  train_binary:
+    cmd: pixi run python src/train.py --binary
+    deps:
+    - src/train.py
+    - src/preprocessors/
+    - src/models/
+    - ${general_params.repo_data_folder}/features/
+    - ${general_params.repo_data_folder}/history/
+    params:
+    - general_params.repo_data_folder
+    - general_params.random_state
+    - train_params
+    outs:
+    - ${general_params.repo_data_folder}/train_binary/
   validate:
     cmd: pixi run python src/validate.py
     deps:
