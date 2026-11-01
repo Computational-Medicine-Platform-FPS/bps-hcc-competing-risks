@@ -158,6 +158,28 @@ comparison_params:
     - aMAP_risk_score
     - toronto_score
 
+# -- Landmark comparison ml vs scores (src/run_score_comparison.py) --
+score_comparison_params:
+  scores_to_compare:
+    - aMAP_risk_score
+    - toronto_score
+    # Bound for the unrecorded SVR after hepatitis C: THRI with all HCV cured
+    - toronto_score_hcv_cured
+  segmentation_of:
+    toronto_score_hcv_cured: toronto_score
+  landmark_horizon: 0 # features end at the landmark, as the score does
+  # Follow-up from the study start (2020) to the end of 2024: 36 months for the
+  # landmarks of 2020-2021, the later ones censored (IPCW). The concordance
+  # difference runs to the longest.
+  horizons_months: [6, 12, 24, 36]
+  flag_fracs: [0.05, 0.10, 0.20, 0.30, 0.40, 0.50]
+  n_bootstrap: 200 # paired resamples for the CI of the AUC difference
+  washout_months: [0, 6]
+  calibration_months: [12, 24] # decile calibration plots at these horizons
+  # The released recalibration (src/train_final.py) is fitted on lab visits:
+  # the first per patient in each window of this length, stacked
+  visit_window_months: 6
+
 # -- Survival Analysis params --
 survival_analysis_params:
   # duration_col: months_since_index_date # days_since_index_date, months_since_index_date, months_since_landmark
