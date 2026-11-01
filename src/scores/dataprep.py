@@ -11,6 +11,8 @@ import pandas as pd
 import polars as pl
 from dotenv import find_dotenv
 
+from src.scores.score_computation import THRI_ETIOLOGY_POINTS
+from src.utils.icd import cirrhosis_dates, translate_icd9
 from src.utils.tables import add_concept_name_column
 
 # change to root dir
@@ -139,156 +141,112 @@ def prepare_measurement(omopdata: dict):
 
 def fix_measurements(measurement: pl.DataFrame):
     # == IMPLEMENT FIXES
+    # Bilirubin (CLC00522) is delivered in umol/L, the unit ALBI and aMAP take.
+    return measurement.with_columns(
+        # Asparte
+        pl.when(pl.col("measurement_source_value") == "CLC00541")
+        .then(pl.col("value_as_number") / 0.0167)
+        .otherwise(pl.col("value_as_number")),
+    ).with_columns(
+        # Alanine
+        pl.when(pl.col("measurement_source_value") == "CLC00542")
+        .then(pl.col("value_as_number") / 0.0167)
+        .otherwise(pl.col("value_as_number")),
+    )
+
+
+# THRI etiology categories (Sharma et al., J Hepatol 2018;68:92-99, Table 3), as
+# ICD-10-CM prefixes of condition_source_value (ICD-9-CM records translated,
+# see src/utils/icd.py). Same codes as the paper's
+# description table, restricted where that table is broader than the category:
+# K76.0 (fatty liver) rather than all of K76, which includes portal hypertension.
+THRI_ETIOLOGY_CODES = {
+    "HCV": ["B17.1", "B18.2", "B19.2"],
+    "HBV": ["B16", "B17.0", "B18.0", "B18.1", "B19.1"],
+    # Steatohepatitis: alcohol-related and non-alcoholic fatty liver disease.
+    "Steatohepatitis": ["K70", "K75.81", "K76.0"],
+    # Autoimmune: autoimmune hepatitis, primary biliary cholangitis, PSC.
+    "Autoimmune": ["K75.4", "K74.3", "K83.01"],
+    # Other: haemochromatosis, Wilson's, alpha-1 antitrypsin deficiency, porphyria.
+    "Other": ["E83.11", "E83.01", "E88.01", "E80.0", "E80.1", "E80.2"],
+}
+# Chronic-pathology records, as for the EBM's condition features
+# (featurize_params: flag_icd10cm_groups, included_type_concepts).
+CHRONIC_TYPE_CONCEPT = 32840
+
+
+def _thri_etiology_timeline(categories: pl.DataFrame, col: str) -> pl.DataFrame:
+    """From each date on, the etiology with the most THRI points recorded so far,
+    as the score's derivation classed viral hepatitis with steatohepatitis as
+    viral. One row per patient and date on which that etiology changes, sorted
+    by date for an as-of join."""
+    points = pl.col(col).replace_strict(THRI_ETIOLOGY_POINTS, return_dtype=pl.Int16)
     return (
-        measurement.with_columns(
-            # Bilirubin
-            pl.when(pl.col("measurement_source_value") == "CLC00522")
-            .then(pl.col("value_as_number") / 17.1)
-            .otherwise(pl.col("value_as_number"))
-        )
-        .with_columns(
-            # Asparte
-            pl.when(pl.col("measurement_source_value") == "CLC00541")
-            .then(pl.col("value_as_number") / 0.0167)
-            .otherwise(pl.col("value_as_number")),
-        )
-        .with_columns(
-            # Alanine
-            pl.when(pl.col("measurement_source_value") == "CLC00542")
-            .then(pl.col("value_as_number") / 0.0167)
-            .otherwise(pl.col("value_as_number")),
-        )
-    )
-
-
-def gen_toronto_etiology(omopdata: dict):
-
-    # == PARAMS ==
-    # Define concept_id codes by etiology
-    Autoimmune = [200762]
-    HCV_SVR = []
-    Steatohepatitis = [40484532]  # Metabolic dysfunction-associated steatohepatitis
-    HCV = [192242, 197494, 198964, 439672, 763021, 46270037]  # Hepatitis C Virus
-    HBV = [
-        192240,
-        197493,
-        197795,
-        198683,
-        200031,
-        439673,
-        439674,
-        439675,
-        4308946,
-    ]  # Hepatitis B Virus
-
-    # == CODE ==
-    # Unpack for convenience
-    condition = omopdata["condition_raw"]
-    concept = omopdata["concept"]
-
-    # Get the names of the *_concept_id columns that are relevant
-    condition = add_concept_name_column(
-        condition, "condition_concept_id", concept, "polars"
-    )
-    condition = add_concept_name_column(
-        condition, "condition_source_concept_id", concept, "polars"
-    )
-
-    # For others, take all hepatitis codes and remove anything that was previously defined.
-    hepatitis_conditions = (
-        condition.filter(
-            pl.col("condition_source_concept_name")
-            .str.to_lowercase()
-            .str.contains("hepatitis")
-        )
-        .group_by(
-            "condition_source_value",
-            "condition_source_concept_name",
-            "condition_concept_id",
-        )
-        .len()
-        .sort("len", descending=True)
-    )
-
-    Other = set(hepatitis_conditions["condition_concept_id"].unique().to_list())
-
-    Other = list(
-        Other.difference(set(Autoimmune + HCV_SVR + Steatohepatitis + HCV + HBV))
-    )
-
-    # Create a dataframe with person_id and the etiology
-    toronto_etiology = (
-        (
-            condition.with_columns(
-                pl.when(pl.col("condition_concept_id").is_in(Autoimmune))
-                .then(pl.lit("Autoimmune"))
-                .when(pl.col("condition_concept_id").is_in(HCV_SVR))
-                .then(pl.lit("HCV_SVR"))
-                .when(pl.col("condition_concept_id").is_in(Other))
-                .then(pl.lit("Other"))
-                .when(pl.col("condition_concept_id").is_in(Steatohepatitis))
-                .then(pl.lit("Steatohepatitis"))
-                .when(pl.col("condition_concept_id").is_in(HCV))
-                .then(pl.lit("HCV"))
-                .when(pl.col("condition_concept_id").is_in(HBV))
-                .then(pl.lit("HBV"))
-                .otherwise(pl.lit(None))
-                .alias("toronto_etiology")
-            )
-            .with_columns(
-                pl.col("toronto_etiology")
-                .cast(
-                    pl.Enum(
-                        [
-                            "HBV",
-                            "HCV",
-                            "Steatohepatitis",
-                            "Other",
-                            "HCV_SVR",
-                            "Autoimmune",
-                        ]
-                    )
-                )
-                .alias("toronto_etiology")
-            )
-            .select("person_id", "toronto_etiology")
-            .unique()
-        )
-        .group_by(["person_id"], maintain_order=True)
+        categories.group_by("person_id", col)
+        .agg(pl.col("etiology_date").min())
+        .sort("person_id", "etiology_date", points, col)
+        .filter(points == points.cum_max().over("person_id"))
+        .group_by("person_id", "etiology_date", maintain_order=True)
         .last()
-        .sort("person_id", "toronto_etiology")
+        .sort("etiology_date")
     )
 
-    return toronto_etiology
+
+def gen_toronto_etiology(omopdata: dict) -> list[pl.DataFrame]:
+    """THRI etiology from ICD-10-CM codes, read as the EBM reads them:
+    chronic-pathology records whose source concept is in ICD10CM, or in ICD9CM
+    translated to ICD-10-CM. Returns the timelines of toronto_etiology and
+    toronto_etiology_hcv_cured.
+
+    THRI gives hepatitis C after sustained virological response 0 points, but
+    diagnosis codes do not record SVR. toronto_etiology scores every HCV patient
+    as viraemic, toronto_etiology_hcv_cured as cured: the true THRI lies between
+    the two."""
+    icd = omopdata["concept"].filter(
+        pl.col("vocabulary_id").is_in(["ICD10CM", "ICD9CM"])
+    )["concept_id"]
+    condition = translate_icd9(
+        omopdata["condition_raw"].filter(
+            pl.col("condition_type_concept_id") == CHRONIC_TYPE_CONCEPT
+        ),
+        omopdata["concept"],
+    ).filter(pl.col("condition_source_concept_id").is_in(icd.implode()))
+    # A patient with no matching record by a date has no etiology then, which
+    # the score counts as Other (cryptogenic). The prefixes are disjoint, so
+    # each record matches at most one category.
+    category = pl.coalesce(
+        pl.when(
+            pl.any_horizontal(
+                pl.col("condition_source_value").str.starts_with(p) for p in prefixes
+            )
+        ).then(pl.lit(name))
+        for name, prefixes in THRI_ETIOLOGY_CODES.items()
+    )
+    categories = condition.select(
+        "person_id",
+        pl.col("condition_start_date").alias("etiology_date"),
+        category.alias("toronto_etiology"),
+    ).drop_nulls()
+    cured = categories.select(
+        "person_id",
+        "etiology_date",
+        pl.col("toronto_etiology")
+        .replace("HCV", "HCV_SVR")
+        .alias("toronto_etiology_hcv_cured"),
+    )
+    return [
+        _thri_etiology_timeline(categories, "toronto_etiology"),
+        _thri_etiology_timeline(cured, "toronto_etiology_hcv_cured"),
+    ]
 
 
 def retrieve_cirrhosis_dates() -> pl.DataFrame:
-
-    codes_cirrhosis = [
-        "K70.30",
-        "K70.31",
-        "K71.7",
-        "K74.0",
-        "K74.00",
-        "K74.01",
-        "K74.02",
-        "K74.1",
-        "K74.2",
-        "K74.3",
-        "K74.4",
-        "K74.5",
-        "K74.60",
-        "K74.69",
-    ]
-    cirrhosis_dates = (
-        pl.read_parquet("data/raw/CONDITION_OCCURRENCE.parquet")
-        .filter(pl.col("condition_source_value").is_in(codes_cirrhosis))
-        .select(["person_id", pl.col("condition_start_date").alias("cirrhosis_date")])
-        .group_by("person_id")
-        .agg(pl.col("cirrhosis_date").min())
+    """The first cirrhosis record of each patient, at any date, as the cohort
+    defines it (src/utils/icd.py)."""
+    return cirrhosis_dates(
+        pl.read_parquet("data/raw/CONDITION_OCCURRENCE.parquet"),
+        pl.read_parquet("data/raw/CONCEPT.parquet"),
     )
-
-    return cirrhosis_dates
 
 
 def gen_scores_raw(omopdata) -> pl.DataFrame:
@@ -300,20 +258,31 @@ def gen_scores_raw(omopdata) -> pl.DataFrame:
     measurement = prepare_measurement(omopdata)
     measurement_fixed = fix_measurements(measurement)
 
-    # This prepares the etiology field from condition_occurrence
-    toronto_etiology = gen_toronto_etiology(omopdata)
+    # This prepares the etiology timelines from condition_occurrence
+    etiology_timelines = gen_toronto_etiology(omopdata)
 
     # start with measurement to have every possible measurement date
+    scores_raw = measurement_fixed.select(
+        "person_id",
+        "measurement_date",
+        "measurement_source_value",
+        "measurement_concept_shortname",
+        "value_as_number",
+    ).sort("measurement_date")
+    # THRI etiology as recorded on or before each measurement date, so the score
+    # at a landmark uses no later diagnosis, as the EBM's features do not.
+    for timeline in etiology_timelines:
+        scores_raw = scores_raw.join_asof(
+            timeline.with_columns(
+                pl.col("etiology_date").cast(scores_raw.schema["measurement_date"])
+            ),
+            left_on="measurement_date",
+            right_on="etiology_date",
+            by="person_id",
+            check_sortedness=False,
+        ).drop("etiology_date")
     scores_raw = (
-        measurement_fixed.select(
-            "person_id",
-            "measurement_date",
-            "measurement_source_value",
-            "measurement_concept_shortname",
-            "value_as_number",
-        )
-        # Join with toronto etiology
-        .join(toronto_etiology, on="person_id", how="left")
+        scores_raw
         # Join with person to get gender and birth
         .join(
             person.select(["person_id", "gender_concept_name", "birth_datetime"]),
@@ -332,6 +301,7 @@ def gen_scores_raw(omopdata) -> pl.DataFrame:
             "age_years",
             "gender_concept_name",
             "toronto_etiology",
+            "toronto_etiology_hcv_cured",
             "measurement_date",
             "measurement_source_value",
             "measurement_concept_shortname",

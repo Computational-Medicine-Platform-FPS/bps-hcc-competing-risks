@@ -56,12 +56,14 @@ def get_random_date_from_cases(
     outcome_controls: pl.DataFrame,
     deaths: pl.DataFrame,
     date_seed: int,
+    eligibility: tuple[pl.DataFrame, pl.Expr] | None = None,
 ) -> pl.DataFrame:
     """
     Assign random index dates to controls from the pool of case dates.
 
     For each control, randomly selects a date from cases' index dates that occurs
-    before the control's death date (or any date if no death date exists).
+    before the control's death date (or any date if no death date exists) and,
+    if eligibility is given, meets its condition.
 
     Parameters
     ----------
@@ -73,6 +75,10 @@ def get_random_date_from_cases(
         DataFrame with 'person_id' and 'death_date' columns
     date_seed : int
         Random seed for reproducible date selection
+    eligibility : (pl.DataFrame, pl.Expr), optional
+        Per-control columns, joined on 'person_id' (a control without a row gets
+        no index date), and the condition on them and 'index_date' that a
+        candidate date must meet.
 
     Returns
     -------
@@ -81,6 +87,12 @@ def get_random_date_from_cases(
     """
     # Create the pool of dates from cases
     date_pool = outcome_cases.get_column("index_date").unique().to_frame()
+
+    # Only controls with eligibility columns, if given
+    if eligibility is not None:
+        outcome_controls = outcome_controls.join(
+            eligibility[0], on="person_id", how="inner"
+        )
 
     # Perform the join to get all valid date candidates
     outcome_controls = (
@@ -94,6 +106,11 @@ def get_random_date_from_cases(
             | pl.col("death_date").is_null()
         )
     )
+    if eligibility is not None:
+        outcome_controls = outcome_controls.filter(eligibility[1])
+    # A fixed row order, so the seed draws the same dates in every run (the
+    # joins and unique() above keep none)
+    outcome_controls = outcome_controls.sort(["person_id", "index_date"])
 
     # Use NumPy to generate a truly random float for every single row
     rng = np.random.default_rng(date_seed)

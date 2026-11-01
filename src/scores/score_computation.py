@@ -4,11 +4,31 @@ Script with the fomulas in polars for the main scores
 
 import polars as pl
 
-from src.scores.score_A3B import (
-    calculate_a3b_score,
-    calculate_a3b_score_3,
-    calculate_a3b_score_8,
-)
+try:
+    from src.scores.score_A3B import (
+        calculate_a3b_score,
+        calculate_a3b_score_3,
+        calculate_a3b_score_8,
+    )
+
+    A3B_SCORES = {
+        "A3B_score_old": calculate_a3b_score,
+        "A3B_score_8": calculate_a3b_score_8,
+        "A3B_score_3": calculate_a3b_score_3,
+    }
+except ImportError:  # score_A3B is not versioned (see .gitignore)
+    A3B_SCORES = {}
+
+# THRI etiology points (Sharma et al., J Hepatol 2018;68:92-99, Table 3).
+# Cryptogenic cirrhosis, i.e. no recorded etiology, counts as Other.
+THRI_ETIOLOGY_POINTS = {
+    "HCV": 97,
+    "HBV": 97,
+    "Steatohepatitis": 54,
+    "Other": 36,
+    "Autoimmune": 0,
+    "HCV_SVR": 0,
+}
 
 
 def pivot_data(df_raw, req_measurements):
@@ -20,6 +40,7 @@ def pivot_data(df_raw, req_measurements):
             "gender_concept_name",
             "age_years",
             "toronto_etiology",
+            "toronto_etiology_hcv_cured",
             "measurement_date",
             "measurement_source_value",
             "measurement_concept_shortname",
@@ -61,6 +82,7 @@ def pivot_data(df_raw, req_measurements):
             "gender_concept_name",
             "age_years",
             "toronto_etiology",
+            "toronto_etiology_hcv_cured",
             "measurement_date",
         ],
         aggregate_function="mean",
@@ -190,13 +212,16 @@ def calculate_toronto_score(df: pl.DataFrame) -> pl.DataFrame:
 
     Required columns:
         - age_years: numeric age in years
-        - toronto_etiology: categorical (Other, Steatohepatitis, HCV)
+        - toronto_etiology: a THRI_ETIOLOGY_POINTS key, or null
+        - toronto_etiology_hcv_cured: the same with HCV taken as cured
         - gender_concept_name: categorical (FEMALE, MALE)
         - Platelets: numeric platelet count
 
     Returns:
         DataFrame with additional columns: tor_risk_age, tor_etiology,
-        tor_risk_gender, tor_risk_platelets, toronto_score
+        tor_risk_gender, tor_risk_platelets, toronto_score and
+        toronto_score_hcv_cured (diagnosis codes do not record SVR, which THRI
+        scores as 0 etiology points: the two scores bound the true THRI)
     """
 
     # Age risk points
@@ -209,16 +234,15 @@ def calculate_toronto_score(df: pl.DataFrame) -> pl.DataFrame:
         .then(pl.lit(100))
     ).alias("tor_risk_age")
 
-    # Etiology risk points
-    tor_etiology = (
-        pl.when(pl.col("toronto_etiology") == "Other")
-        .then(pl.lit(36))
-        .when(pl.col("toronto_etiology") == "Steatohepatitis")
-        .then(pl.lit(54))
-        .when(pl.col("toronto_etiology") == "HCV")
-        .then(pl.lit(97))
-        .otherwise(pl.lit(0))
-    ).alias("tor_etiology")
+    # Etiology risk points; no recorded etiology is cryptogenic, i.e. Other.
+    def etiology_points(col):
+        return (
+            pl.col(col)
+            .fill_null("Other")
+            .replace_strict(THRI_ETIOLOGY_POINTS, return_dtype=pl.Int64)
+        )
+
+    tor_etiology = etiology_points("toronto_etiology").alias("tor_etiology")
 
     # Gender risk points
     tor_risk_gender = (
@@ -229,15 +253,15 @@ def calculate_toronto_score(df: pl.DataFrame) -> pl.DataFrame:
         .otherwise(pl.lit(0))  # Added for safety
     ).alias("tor_risk_gender")
 
-    # Platelet risk points
+    # Platelet risk points (Table 3: 140-200 scores 20, above 200 nothing)
     tor_risk_platelets = (
         pl.when(pl.col("Platelets") < 80)
         .then(pl.lit(89))
         .when((pl.col("Platelets") >= 80) & (pl.col("Platelets") < 140))
         .then(pl.lit(70))
-        .when((pl.col("Platelets") >= 140) & (pl.col("Platelets") < 200))
+        .when((pl.col("Platelets") >= 140) & (pl.col("Platelets") <= 200))
         .then(pl.lit(20))
-        .when(pl.col("Platelets") >= 200)
+        .when(pl.col("Platelets") > 200)
         .then(pl.lit(0))
     ).alias("tor_risk_platelets")
 
@@ -249,6 +273,13 @@ def calculate_toronto_score(df: pl.DataFrame) -> pl.DataFrame:
         + pl.col("tor_risk_platelets")
     ).alias("toronto_score")
 
+    toronto_score_hcv_cured = (
+        pl.col("tor_risk_age")
+        + etiology_points("toronto_etiology_hcv_cured")
+        + pl.col("tor_risk_gender")
+        + pl.col("tor_risk_platelets")
+    ).alias("toronto_score_hcv_cured")
+
     # Apply all calculations
     return df.with_columns(
         tor_risk_age,
@@ -257,13 +288,12 @@ def calculate_toronto_score(df: pl.DataFrame) -> pl.DataFrame:
         tor_risk_platelets,
     ).with_columns(
         toronto_score,
+        toronto_score_hcv_cured,
     )
 
 
 scores_func_dict = {
-    "A3B_score_old": calculate_a3b_score,
-    "A3B_score_8": calculate_a3b_score_8,
-    "A3B_score_3": calculate_a3b_score_3,
+    **A3B_SCORES,
     "ALBI_score": calculate_albi_score,
     "aMAP_risk_score": calculate_amap_score,
     "APRI_score": calculate_apri_score,

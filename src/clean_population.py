@@ -14,6 +14,7 @@ import sys
 import polars as pl
 
 from src.utils.files import read_params, read_population_table
+from src.utils.icd import translate_icd9
 from src.utils.TeeOutput import TeeOutput, print_params
 
 # %%
@@ -42,8 +43,11 @@ def get_patients_with_previous_tumors():
     """
 
     # -- Read tables --------------------------------------------------
-    cond: pl.DataFrame = read_population_table(
-        "CONDITION_OCCURRENCE", output_frame="polars"
+    # ICD-9-CM records (BPS until 2016) read as ICD-10-CM: a cancer in the
+    # chronic-pathology registry before 2016 counts too
+    cond = translate_icd9(
+        read_population_table("CONDITION_OCCURRENCE", output_frame="polars"),
+        read_population_table("CONCEPT", output_frame="polars"),
     )
     outcome: pl.DataFrame = read_population_table("outcome", output_frame="polars")
 

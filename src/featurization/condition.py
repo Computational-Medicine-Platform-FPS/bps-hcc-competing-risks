@@ -8,6 +8,7 @@ import polars as pl
 from icdmappings import Mapper
 
 from src.utils.files import root_folder
+from src.utils.icd import translate_icd9
 
 
 # %%
@@ -190,7 +191,8 @@ def _load_icd10cm_conditions(
 
     Reads CONDITION_OCCURRENCE and CONCEPT parquets, optionally filters by
     condition type concepts, and keeps only rows whose source concept belongs
-    to the ICD10CM vocabulary.
+    to the ICD10CM vocabulary, or to ICD9CM (BPS until 2016) with the code
+    translated to ICD-10-CM (src/utils/icd.py).
 
     Parameters
     ----------
@@ -204,7 +206,7 @@ def _load_icd10cm_conditions(
     Returns
     -------
     pl.DataFrame
-        Filtered DataFrame containing only ICD10CM condition occurrences.
+        Filtered DataFrame containing only ICD-10-CM condition occurrences.
     """
     cond = pl.read_parquet(root_folder / input_dir / "CONDITION_OCCURRENCE.parquet")
     concept = pl.read_parquet(root_folder / input_dir / "CONCEPT.parquet")
@@ -218,11 +220,15 @@ def _load_icd10cm_conditions(
             pl.col("condition_type_concept_id").is_in(included_type_concepts)
         )
 
-    return cond.join(
-        concept["concept_id", "vocabulary_id"],
-        left_on="condition_source_concept_id",
-        right_on="concept_id",
-    ).filter(pl.col("vocabulary_id") == "ICD10CM")
+    return (
+        translate_icd9(cond, concept)
+        .join(
+            concept["concept_id", "vocabulary_id"],
+            left_on="condition_source_concept_id",
+            right_on="concept_id",
+        )
+        .filter(pl.col("vocabulary_id").is_in(["ICD10CM", "ICD9CM"]))
+    )
 
 
 def count_sliced_icd10cm_source_codes(

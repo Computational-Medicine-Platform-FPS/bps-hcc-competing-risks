@@ -27,6 +27,7 @@ import sys
 import polars as pl
 
 from src.utils.files import read_params, read_raw_table
+from src.utils.icd import CIRRHOSIS_CODES, translate_icd9
 from src.utils.TeeOutput import TeeOutput, print_params
 
 # %%
@@ -38,26 +39,15 @@ def get_patients_with_hcc_without_cirrhosis():
     of the project so they are removed."""
 
     # -- Params -------------------------------------------------------
-    codes_cirrhosis = [
-        "K70.30",
-        "K70.31",
-        "K71.7",
-        "K74.0",
-        "K74.00",
-        "K74.01",
-        "K74.02",
-        "K74.1",
-        "K74.2",
-        "K74.3",
-        "K74.4",
-        "K74.5",
-        "K74.60",
-        "K74.69",
-    ]
+    codes_cirrhosis = CIRRHOSIS_CODES
     codes_hcc = ["C22.0"]
 
     # -- Read tables --------------------------------------------------
-    cond: pl.DataFrame = read_raw_table("CONDITION_OCCURRENCE", output_frame="polars")
+    # ICD-9-CM records (BPS until 2016) read as ICD-10-CM
+    cond = translate_icd9(
+        read_raw_table("CONDITION_OCCURRENCE", output_frame="polars"),
+        read_raw_table("CONCEPT", output_frame="polars"),
+    )
 
     # Get patients with HCC who don't have cirrhosis
     patients_with_hcc_without_cirrhosis = (
@@ -92,25 +82,14 @@ def get_patients_without_cirrhosis():
     fit the criteria of the project so they are removed."""
 
     # -- Params -------------------------------------------------------
-    codes_cirrhosis = [
-        "K70.30",
-        "K70.31",
-        "K71.7",
-        "K74.0",
-        "K74.00",
-        "K74.01",
-        "K74.02",
-        "K74.1",
-        "K74.2",
-        "K74.3",
-        "K74.4",
-        "K74.5",
-        "K74.60",
-        "K74.69",
-    ]
+    codes_cirrhosis = CIRRHOSIS_CODES
 
     # -- Read tables --------------------------------------------------
-    cond: pl.DataFrame = read_raw_table("CONDITION_OCCURRENCE", output_frame="polars")
+    # ICD-9-CM records (BPS until 2016) read as ICD-10-CM
+    cond = translate_icd9(
+        read_raw_table("CONDITION_OCCURRENCE", output_frame="polars"),
+        read_raw_table("CONCEPT", output_frame="polars"),
+    )
 
     # Get patients with HCC who don't have cirrhosis
     patients_without_cirrhosis = (
@@ -200,26 +179,15 @@ def get_patients_monitored_less_than(n_days: int = 180):
     """
 
     # -- Params -------------------------------------------------------
-    codes_cirrhosis = [
-        "K70.30",
-        "K70.31",
-        "K71.7",
-        "K74.0",
-        "K74.00",
-        "K74.01",
-        "K74.02",
-        "K74.1",
-        "K74.2",
-        "K74.3",
-        "K74.4",
-        "K74.5",
-        "K74.60",
-        "K74.69",
-    ]
+    codes_cirrhosis = CIRRHOSIS_CODES
     codes_hcc = ["C22.0"]
 
     # -- Read tables --------------------------------------------------
-    cond: pl.DataFrame = read_raw_table("CONDITION_OCCURRENCE", output_frame="polars")
+    # ICD-9-CM records (BPS until 2016) read as ICD-10-CM
+    cond = translate_icd9(
+        read_raw_table("CONDITION_OCCURRENCE", output_frame="polars"),
+        read_raw_table("CONCEPT", output_frame="polars"),
+    )
 
     # -- Filter for cirrhosis and HCC diagnoses -----------------------
     cirrhosis = (

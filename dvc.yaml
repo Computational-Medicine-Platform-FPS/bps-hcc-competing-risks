@@ -22,6 +22,7 @@ stages:
     deps:
     - src/initial_clean.py
     - src/utils/files.py
+    - src/utils/icd.py
     - ${general_params.repo_data_folder}/raw/
     params:
     - general_params.repo_data_folder
@@ -32,18 +33,25 @@ stages:
     cmd: pixi run python src/set_population.py
     deps:
     - src/set_population.py
+    - src/cohort.py
     - src/cohort_generation/
+    - src/scores/dataprep.py
+    - src/scores/score_computation.py
+    - src/utils/icd.py
     - ${general_params.repo_data_folder}/clean/
     params:
     - general_params.repo_data_folder
+    - initial_clean_params.patients_monitored_less_than
     - set_population_params
     - outcome_generation_params
+    - set_history_params
     outs:
     - ${general_params.repo_data_folder}/population/
   clean_population:
     cmd: pixi run python src/clean_population.py
     deps:
     - src/clean_population.py
+    - src/utils/icd.py
     - ${general_params.repo_data_folder}/population/
     params:
     - general_params.repo_data_folder
@@ -67,6 +75,7 @@ stages:
     - ${general_params.repo_data_folder}/history/
     - src/featurize.py
     - src/featurization/
+    - src/utils/icd.py
     params:
     - general_params.repo_data_folder
     - general_params.random_state
@@ -134,10 +143,16 @@ stages:
     cmd: pixi run python src/gen_scores_data.py
     deps:
     - src/gen_scores_data.py
+    - src/cohort.py
     - src/scores/
-    - ${general_params.repo_data_folder}/population_clean/
+    - src/utils/icd.py
+    - ${general_params.repo_data_folder}/clean/
     params:
     - general_params.repo_data_folder
+    - initial_clean_params
+    - set_population_params
+    - outcome_generation_params.positive_outcome_params
+    - set_history_params
     - params_segmentation.yaml:
     outs:
     - ${general_params.repo_data_folder}/scores_raw/

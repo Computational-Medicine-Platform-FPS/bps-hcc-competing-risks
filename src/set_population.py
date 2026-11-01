@@ -9,6 +9,13 @@ This script applies the validation scheme defined in:
 The validation does the following:
 - It restricts the data to records occurring after a 'start_date' and before an 'end_date',
 defined in section set_population_params in params.yaml
+- Index dates fall on or after 'outcome_start_date' (default 'start_date'): the
+records before it are look-back only, and a patient with the outcome in them,
+or at any earlier date, is not in the population
+- Every index date's prediction date, the set_history horizon before it, is one
+at which the patient is eligible in the study cohort (src/cohort.py: in the
+cohort, at risk, no cancer or TIPS before it), for cases, deaths and controls
+alike; controls draw their index dates among those
 - It generates a table, outcome.parquet, with columns:
     - person_id: The id of the patient
     - index_date: The date of the main diagnosis that we want to predict
@@ -30,6 +37,7 @@ import polars as pl
 
 import src.cohort_generation.cases as cohort_cases
 import src.cohort_generation.controls as cohort_controls
+from src.cohort import cohort_table, eligible_at
 from src.utils.files import read_clean_table, read_params
 from src.utils.tables import (
     get_date_columns,
@@ -186,21 +194,27 @@ def main(params):
         include_patients,
     )
 
-    # Same with the target_table, we do not want dates outside limits
+    # Same with the target_table, we do not want dates outside limits: index
+    # dates from outcome_start_date on, the records before it are look-back
     print(f" Refiltering {positive_outcome['target_table']}...")
-    target_table = read_clean_table(
+    outcome_start = population_params.get(
+        "outcome_start_date", population_params["start_date"]
+    )
+    target_table_all = read_clean_table(
         positive_outcome["target_table"], output_frame="polars"
     )
     target_table = filter_population(
-        target_table,
-        population_params["start_date"],
+        target_table_all,
+        outcome_start,
         population_params["end_date"],
         [],
         include_patients,
     )
 
-    # Remove cases and controls with a positive TARGET_CONCEPT_ID before the study period
-    prev_occurrence = target_table.filter(
+    # Remove cases and controls with a positive TARGET_CONCEPT_ID before the
+    # study period, at any date (static records included), so from the table
+    # before the date filter
+    prev_occurrence = target_table_all.filter(
         (
             pl.col(positive_outcome["target_column"]).is_in(
                 positive_outcome["target_concept_ids"]
@@ -208,7 +222,7 @@ def main(params):
         )
         & (
             pl.col("condition_start_date")
-            < datetime.strptime(population_params["start_date"], "%Y-%m-%d")
+            < datetime.strptime(outcome_start, "%Y-%m-%d")
         )
     )
 
@@ -234,6 +248,15 @@ def main(params):
         )
     )
 
+    # The prediction date of an index date, the set_history horizon before it,
+    # must be one at which the patient is eligible in the cohort
+    horizon = params["set_history_params"]["horizon"]
+    cohort_all = cohort_table(input_dir, params)
+    cohort = cohort_all.select(
+        "person_id", "entry_date", "end_date", "cancer_date", "tips_date"
+    )
+    eligible = eligible_at(pl.col("index_date") - pl.duration(days=horizon))
+
     # -- Generate the controls --
     if negative_outcome.get("method", False) == "random":
         outcome_controls = cohort_controls.get_random_visit(
@@ -242,9 +265,38 @@ def main(params):
 
     elif negative_outcome.get("method", False) == "random_from_cases":
         deaths = pl.read_parquet(input_dir / "DEATH.parquet")
+        dying = None
+        if outcome_params.get("compete_with_death", False):
+            # A control who dies in the study period takes the death date as
+            # index date below: a date drawn first could only drop them, when no
+            # eligible case date falls before the death
+            dying = (
+                outcome_controls.join(
+                    deaths.group_by("person_id").agg(pl.col("death_date").min()),
+                    on="person_id",
+                )
+                .filter(
+                    pl.col("death_date")
+                    <= datetime.strptime(population_params["end_date"], "%Y-%m-%d")
+                )
+                .select(
+                    "person_id",
+                    pl.col("death_date")
+                    .cast(outcome_cases.schema["index_date"])
+                    .alias("index_date"),
+                    "outcome",
+                )
+            )
+            outcome_controls = outcome_controls.join(dying, on="person_id", how="anti")
         outcome_controls = cohort_controls.get_random_date_from_cases(
-            outcome_cases, outcome_controls, deaths, negative_outcome["date_seed"]
+            outcome_cases,
+            outcome_controls,
+            deaths,
+            negative_outcome["date_seed"],
+            (cohort, eligible),
         )
+        if dying is not None:
+            outcome_controls = pl.concat([outcome_controls, dying])
 
     elif negative_outcome.get("method", False) == "fixed_date":
 
@@ -277,12 +329,7 @@ def main(params):
     #    We only want the first one
 
     outcome = outcome.sort(["person_id", "index_date"])
-    outcome = outcome.unique(subset=["person_id"])
-
-    # Get a list of patients that have a record
-    # -> Some patients might not have an index_date assigned. (e.g. controls)
-    #    without any visits) We want to remove these.
-    ppl_outcome = outcome.get_column("person_id").unique().to_list()
+    outcome = outcome.unique(subset=["person_id"], keep="first")
 
     # Assign deaths
     if outcome_params.get("compete_with_death", False):
@@ -328,6 +375,43 @@ def main(params):
                 .alias("index_date"),
             )
         )
+
+    # Index dates in the outcome period only (a case who died before it is
+    # out), eligible at their prediction date, for every class alike (controls
+    # drew theirs among those already)
+    dtype = outcome.schema["index_date"]
+    n_before, columns = outcome.height, outcome.columns
+    outcome = outcome.join(cohort, on="person_id", how="inner")
+    if outcome_params.get("compete_with_death", False):
+        # A liver transplant before any HCC ends the follow-up as a death does
+        # (src/cohort.py, event 2): the patient is of the death class at its
+        # date, like one who died, a case with HCC recorded after it too
+        competing = pl.col("person_id").is_in(
+            cohort_all.filter(pl.col("event") == 2)["person_id"].implode()
+        )
+        outcome = outcome.with_columns(
+            outcome=pl.when(competing).then(pl.lit(2)).otherwise(pl.col("outcome")),
+            index_date=pl.when(competing)
+            .then(pl.col("end_date").cast(dtype))
+            .otherwise(pl.col("index_date")),
+        )
+    outcome = outcome.filter(
+        (
+            pl.col("index_date")
+            >= pl.lit(datetime.strptime(outcome_start, "%Y-%m-%d")).cast(dtype)
+        )
+        & eligible
+    ).select(columns)
+    print(
+        f" Removed {n_before - outcome.height} patients with the index date before"
+        f" {outcome_start} or not eligible at the prediction date"
+    )
+
+    # Get a list of patients that have a record
+    # -> Some patients might not have an index_date assigned. (e.g. controls)
+    #    without any visits) We want to remove these.
+    ppl_outcome = outcome.get_column("person_id").unique().to_list()
+
     with pl.Config(
         set_tbl_formatting="NOTHING",
         set_float_precision=4,
@@ -338,6 +422,9 @@ def main(params):
         print(outcome["outcome"].value_counts(normalize=True).sort("outcome"))
 
     # -- Save outcome
+    # In one row order every run (the unique() and joins above keep none): the
+    # training rows follow it, and the CV folds are assigned by position
+    outcome = outcome.sort("person_id")
     outcome.write_parquet(output_dir / "outcome.parquet")
 
     # -- Resave person so it does not have the ppl without outcome

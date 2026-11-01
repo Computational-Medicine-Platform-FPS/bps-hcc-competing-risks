@@ -14,19 +14,23 @@ score_segmentation:
   #   high_risk:
   #     - 3
   #     - "inf"
-  A3B_score_3:
-    low:
-      - "-inf"
-      - 3.21
-    high:
-      - 3.21
-      - "inf"
+  # A3B_score_3: # needs src/scores/score_A3B.py, not versioned
+  #   low:
+  #     - "-inf"
+  #     - 3.21
+  #   high:
+  #     - 3.21
+  #     - "inf"
+  # Published categories (Fan et al., J Hepatol 2020;73:1368-1378)
   aMAP_risk_score:
     low_risk:
       - "-inf"
-      - 63
+      - 50
+    medium_risk:
+      - 50
+      - 60
     high_risk:
-      - 63
+      - 60
       - "inf"
   ALBI_score:
     Grade_1:
