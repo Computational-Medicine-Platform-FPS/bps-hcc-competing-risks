@@ -26,12 +26,12 @@ sociodemo:
 
 measurement stats:
   bilirubin:
-    conv_factor: 0.05847953216374269 # 1 / 17.1
+    conv_factor: 1 # the data are already in µmol/L
     title: Total Bilirubin
     xlabel: Total Bilirubin (µmol/L)
-    max: 5
+    max: 85 # 5 mg/dL
     min: 0
-    step: 0.5
+    step: 10
 
   platelets:
     conv_factor: 1

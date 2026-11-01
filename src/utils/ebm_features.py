@@ -21,14 +21,15 @@ print(os.getcwd())
 
 
 # -- Data loading --
-def load_rev_data(rev):
+def load_rev_data(rev, train_dir="data/train"):
     """
-    Get data from an experiment
+    Get data from an experiment (rev None: the workspace), its training
+    outputs in train_dir
     """
 
-    with dvc.api.open("data/train/y.parquet", rev=rev, mode="rb") as f:
+    with dvc.api.open(f"{train_dir}/y.parquet", rev=rev, mode="rb") as f:
         y = pd.read_parquet(f)
-    with dvc.api.open("data/train/X.parquet", rev=rev, mode="rb") as f:
+    with dvc.api.open(f"{train_dir}/X.parquet", rev=rev, mode="rb") as f:
         X = pd.read_parquet(f)
     with dvc.api.open("data/history/outcome.parquet", rev=rev, mode="rb") as f:
         outcome = pd.read_parquet(f)
@@ -37,12 +38,12 @@ def load_rev_data(rev):
     return {"y": y, "X": X, "outcome": outcome}
 
 
-def load_cv_results(rev, n_exp):
+def load_cv_results(rev, n_exp, train_dir="data/train"):
     """
     Get cv_results from a specific repetition
     """
     with dvc.api.open(
-        f"data/train/models/cv_results_{n_exp}.pkl", rev=rev, mode="rb"
+        f"{train_dir}/models/cv_results_{n_exp}.pkl", rev=rev, mode="rb"
     ) as f:
         cv_results = joblib.load(f)
 
@@ -57,7 +58,9 @@ def load_cv_results(rev, n_exp):
 _SPLITS_CACHE = {}
 
 
-def load_all_splits(rev, n_repeats, n_folds, concept, force_reload=False):
+def load_all_splits(
+    rev, n_repeats, n_folds, concept, force_reload=False, train_dir="data/train"
+):
     """
     Load every CV split's fitted model and cleaned feature scores for a
     rev, and cache the result in memory.
@@ -70,8 +73,8 @@ def load_all_splits(rev, n_repeats, n_folds, concept, force_reload=False):
     Pass force_reload=True to bypass the cache (e.g. if the underlying
     data changed mid-session and you want a fresh read).
     """
-    if rev in _SPLITS_CACHE and not force_reload:
-        return _SPLITS_CACHE[rev]
+    if (rev, train_dir) in _SPLITS_CACHE and not force_reload:
+        return _SPLITS_CACHE[(rev, train_dir)]
 
     splits = []
 
@@ -81,14 +84,14 @@ def load_all_splits(rev, n_repeats, n_folds, concept, force_reload=False):
         for i_split in tqdm(
             np.arange(n_repeats * n_folds), desc=f"Loading splits ({rev})"
         ):
-            cv_results = load_cv_results(rev, i_split)
+            cv_results = load_cv_results(rev, i_split, train_dir)
             model_split = cv_results["estimator"]
             feature_scores_clean = clean_feature_names(
                 get_feature_scores(model_split), concept
             )
             splits.append((model_split, feature_scores_clean))
 
-    _SPLITS_CACHE[rev] = splits
+    _SPLITS_CACHE[(rev, train_dir)] = splits
     return splits
 
 
@@ -545,7 +548,7 @@ def aggregate_curves(xp, yp, num_points):
 
     """
     # TODO: This has to come from params.yaml
-    class_names = {0: "Event-free", 1: "HCC", 2: "Death without HCC"}
+    class_names = {0: "Event-free", 1: "HCC", 2: "Death or transplant without HCC"}
 
     # xp are the bin_edges not the centers
     # Here we compute the centers of the bins so they have the same

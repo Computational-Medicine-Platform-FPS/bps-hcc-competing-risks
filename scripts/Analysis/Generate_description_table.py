@@ -22,13 +22,14 @@ from src.scores.dataprep import (
     load_exp_omopdata,
 )
 from src.scores.score_computation import (
-    calculate_a3b_score_3,
     calculate_albi_score,
     calculate_amap_score,
     calculate_apri_score,
     calculate_toronto_score,
     pivot_data,
 )
+from src.cohort import cohort_table
+from src.utils.icd import translate_icd9
 
 # %%
 os.chdir(os.path.dirname(find_dotenv()))
@@ -39,10 +40,7 @@ print(os.getcwd())
 # key: DVC exp name
 # value: Table in paper
 rev_dict = {
-    "ternary_365-1095_main-features": "Table_R1.xlsx",
-    "ternary_180-1095_main-features": "Table_SR2.xlsx",
-    "ternary_30-1095_main-features": "Table_SR3.xlsx",
-    "ternary_1-1095_main-features": "Table_SR4.xlsx",
+    "ternary_365-365_main-features-nopairs": "Table_R1.xlsx",
 }
 
 # %%
@@ -135,18 +133,17 @@ for rev in rev_dict:
     obesity_expr = pl.col("condition_source_value").str.slice(0, 3).is_in(["E66"])
 
     # Etiology
-    # Metabolic dysfunction-associated steatohepatitis
-    NAFLD_expr = pl.col("condition_source_value").str.slice(0, 3).is_in(["K76"]) | (
-        pl.col("condition_source_value").str.slice(0, 5).is_in(["K75.8"])
+    # Metabolic dysfunction-associated steatohepatitis: fatty liver (K76.0) and
+    # NASH (K75.81), not all of K76 (portal hypertension, hepatorenal...)
+    NAFLD_expr = pl.col("condition_source_value").str.slice(0, 5).is_in(["K76.0"]) | (
+        pl.col("condition_source_value").str.slice(0, 6).is_in(["K75.81"])
     )
     # Alcoholic Liver Disease
     ALD_expr = pl.col("condition_source_value").str.slice(0, 3).is_in(["K70"])
     # Autoimmune liver disease
-    Autoimmune_expr = (
-        pl.col("condition_source_value")
-        .str.slice(0, 5)
-        .is_in(["K74.3", "K75.4", "K783.0"])
-    )
+    Autoimmune_expr = pl.col("condition_source_value").str.slice(0, 5).is_in(
+        ["K74.3", "K75.4"]
+    ) | pl.col("condition_source_value").str.slice(0, 6).is_in(["K83.01"])  # PSC
 
     viral_hepatitis_codes = ["B15", "B16", "B17", "B18", "B19"]
     # Hepatitis C Virus
@@ -162,7 +159,8 @@ for rev in rev_dict:
         .is_in(["B17.0", "B18.0", "B18.1", "B19.1"])
     )
 
-    cond = omopdata["condition_raw"]
+    # ICD-9-CM records as their ICD-10-CM equivalents, as in the pipeline
+    cond = translate_icd9(omopdata["condition_raw"], omopdata["concept"])
 
     cond_groups = cond.group_by("person_id").agg(
         # -- Diabetes --
@@ -210,10 +208,21 @@ for rev in rev_dict:
     # %%
     # -- Retrieve transplant or events --
     outcome = omopdata["outcome"]
+    # The death class holds deaths and liver transplants without HCC: told
+    # apart here by the event that ended each patient's follow-up
+    transplanted = cohort_table(pathlib.Path("data/clean"), params).filter(
+        pl.col("transplant_date") == pl.col("end_date")
+    )["person_id"]
     outcome = outcome.with_columns(
-        pl.col("outcome")
-        .cast(str)
-        .replace({"0": "Controls", "1": "HCC", "2": "Death"})
+        pl.when(
+            (pl.col("outcome") == 2) & pl.col("person_id").is_in(transplanted.implode())
+        )
+        .then(pl.lit("Transplant without HCC"))
+        .otherwise(
+            pl.col("outcome")
+            .cast(str)
+            .replace({"0": "Event-free", "1": "HCC", "2": "Death without HCC"})
+        )
         .alias("End state")
     )
 
@@ -299,7 +308,7 @@ for rev in rev_dict:
     categorical = [
         # "Developed HCC",
         "End state",
-        # "Gender",
+        "Gender",
         # "Diabetes",
         # "Obesity",
         # "Primary etiology of liver disease",
@@ -330,6 +339,8 @@ for rev in rev_dict:
         columns=columns,
         categorical=categorical,
         continuous=continuous,
+        # labs are skewed (AFP above all): median [IQR] and Kruskal-Wallis
+        nonnormal=[c for c in continuous if c != "Age at index date (years)"],
         dip_test=False,
         normal_test=False,
         tukey_test=True,

@@ -1,4 +1,5 @@
 # %%
+import argparse
 import os
 from pathlib import Path
 
@@ -59,6 +60,21 @@ def load_curve_points(splits, feature_name, plot_params):
     x_orig = x_orig * plot_params.get("conv_factor", 1)
 
     return feature_info, {"ebm": (common_x, ys_classes), "pop": x_orig}
+
+
+def population_bars(ax, x, bins):
+    """The population histogram, bins of fewer than 10 patients left empty
+    (small-cell rule for released aggregates)."""
+    x = np.asarray(x, dtype=float)
+    counts, edges = np.histogram(x[~np.isnan(x)], bins=bins)
+    ax.bar(
+        edges[:-1],
+        np.where(counts < 10, 0, counts),
+        width=np.diff(edges),
+        align="edge",
+        edgecolor="white",
+        facecolor="#8e9094",
+    )
 
 
 def plot_paper_binary_feature(plot_params_dict, feature_data):
@@ -149,13 +165,7 @@ def plot_paper_binary_feature(plot_params_dict, feature_data):
             y_min = curve_min if y_min is None else min(y_min, curve_min)
             y_max = curve_max if y_max is None else max(y_max, curve_max)
 
-        hist, _, _ = ax2.hist(
-            x_orig.astype(float),
-            bins=2,
-            edgecolor="white",
-            facecolor="#8e9094",
-            density=False,
-        )
+        population_bars(ax2, x_orig.astype(float), 2)
 
         # Legend
         if i_f == 0:
@@ -281,9 +291,7 @@ def plot_paper_numeric_feature(plot_params_dict, feature_data):
             )
 
         # Plot population
-        hist, _, _ = ax2.hist(
-            x_orig, bins=bins, density=False, edgecolor="white", facecolor="#8e9094"
-        )
+        population_bars(ax2, x_orig, bins)
 
         # Legend
         if i_f == 0:
@@ -331,12 +339,20 @@ def plot_paper_numeric_feature(plot_params_dict, feature_data):
 # both plot_targeted_features and plot_category_raw below can be called
 # (and re-called, as many times as you like while you explore) without
 # re-reading anything from disk.
-rev = "ternary_365-1095_main-features"
+# The dvc experiment (or git rev) to plot, or the workspace without --rev,
+# and the training outputs to read (data/train_binary for the binary model).
+parser = argparse.ArgumentParser()
+parser.add_argument("--rev", default=None)
+parser.add_argument("--train_dir", default="data/train")
+parser.add_argument("--name", default=None, help="output subfolder")
+args, _ = parser.parse_known_args()  # known only: also runs in a notebook
+rev, train_dir = args.rev, args.train_dir
+name = args.name or rev or "ternary_workspace"
 
 params_path = Path("./scripts/Analysis/Plot_ebm_features_params.yaml")
 params_plot = load_params(params_path)
 
-rev_data = load_rev_data(rev)
+rev_data = load_rev_data(rev, train_dir)
 
 with dvc.api.open("data/raw/CONCEPT.parquet", rev=rev, mode="rb") as f:
     concept = pl.read_parquet(f)
@@ -346,7 +362,7 @@ with dvc.api.open("params.yaml", rev=rev, mode="rb") as f:
     n_repeats = train_params["train_params"]["n_repeats"]
     n_folds = train_params["train_params"]["n_folds"]
 
-save_dir = Path(f"data/analysis/paper/{rev}/")
+save_dir = Path(f"data/analysis/paper/{name}/")
 save_dir.mkdir(parents=True, exist_ok=True)
 
 # Load splits
@@ -354,7 +370,7 @@ save_dir.mkdir(parents=True, exist_ok=True)
 # each item is 2-tuple:
 #   1st item is the model pipeline object
 #   2nd item is the featre_score_clean dataframe
-splits = load_all_splits(rev, n_repeats, n_folds, concept)
+splits = load_all_splits(rev, n_repeats, n_folds, concept, train_dir=train_dir)
 
 # == == == == == == == == == == == == == == == == == == == == == == ==
 #
@@ -392,7 +408,7 @@ for feature_name in plot_params_dict:
 fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
 # fig.tight_layout()
 fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
+plt.show()
 plt.close(fig)
 
 # %% Gender
@@ -428,7 +444,7 @@ for feature_name in plot_params_dict:
 fig = plot_paper_binary_feature(plot_params_dict, feature_data)
 # fig.tight_layout()
 fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
+plt.show()
 plt.close(fig)
 
 # %% AFP
@@ -469,7 +485,7 @@ for feature_name in plot_params_dict:
 fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
 # fig.tight_layout()
 fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
+plt.show()
 plt.close(fig)
 
 
@@ -511,7 +527,7 @@ for feature_name in plot_params_dict:
 fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
 # fig.tight_layout()
 fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
+plt.show()
 plt.close(fig)
 
 
@@ -539,11 +555,11 @@ plot_params_dict = {
         "num_points": 1000,
     },
     "median Bilirubin.total [Moles/volume] in Serum or Plasma": {
-        "conv_factor": 1 / 17.1,
+        "conv_factor": 1,  # stored in µmol/L
         "x_label": "Total Bilirubin (µmol/L)",
-        "x_max": 5,
+        "x_max": 100,
         "x_min": 0,
-        "x_step": 1,
+        "x_step": 20,
         "num_points": 1000,
         "y_score_max": 0.2,
         "y_score_min": -0.3,
@@ -565,7 +581,7 @@ for feature_name in plot_params_dict:
 fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
 # fig.tight_layout()
 fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
+plt.show()
 plt.close(fig)
 
 # %% AST and ALT
@@ -610,7 +626,7 @@ for feature_name in plot_params_dict:
 fig = plot_paper_numeric_feature(plot_params_dict, feature_data)
 # fig.tight_layout()
 fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
+plt.show()
 plt.close(fig)
 
 
@@ -661,7 +677,7 @@ for feature_name in plot_params_dict:
 fig = plot_paper_binary_feature(plot_params_dict, feature_data)
 # fig.tight_layout()
 fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
+plt.show()
 plt.close(fig)
 
 # %% K71, K73 and K75
@@ -711,7 +727,7 @@ for feature_name in plot_params_dict:
 fig = plot_paper_binary_feature(plot_params_dict, feature_data)
 # fig.tight_layout()
 fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
+plt.show()
 plt.close(fig)
 
 # %% I10-I15, I30-I52
@@ -754,7 +770,7 @@ for feature_name in plot_params_dict:
 fig = plot_paper_binary_feature(plot_params_dict, feature_data)
 # fig.tight_layout()
 fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
+plt.show()
 plt.close(fig)
 
 
@@ -805,7 +821,7 @@ for feature_name in plot_params_dict:
 fig = plot_paper_binary_feature(plot_params_dict, feature_data)
 # fig.tight_layout()
 fig.savefig(save_dir / f"{savename}.png", dpi=300)
-plt.show(fig)
+plt.show()
 plt.close(fig)
 
 # %%
