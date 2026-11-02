@@ -135,9 +135,8 @@ def fix_measurements(measurement: pl.DataFrame):
 
 # THRI etiology categories (Sharma et al., J Hepatol 2018;68:92-99, Table 3), as
 # ICD-10-CM prefixes of condition_source_value (ICD-9-CM records translated,
-# see src/utils/icd.py). Same codes as the paper's
-# description table, restricted where that table is broader than the category:
-# K76.0 (fatty liver) rather than all of K76, which includes portal hypertension.
+# see src/utils/icd.py). Fatty liver is K76.0, not all of K76, which also holds
+# portal hypertension and hepatorenal syndrome.
 THRI_ETIOLOGY_CODES = {
     "HCV": ["B17.1", "B18.2", "B19.2"],
     "HBV": ["B16", "B17.0", "B18.0", "B18.1", "B19.1"],
