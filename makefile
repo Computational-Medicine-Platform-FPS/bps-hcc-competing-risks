@@ -1,6 +1,6 @@
 #!make
 include .env
-.PHONY: all install dvc-config format strip-notebook precommit test git-alias
+.PHONY: all install dvc-config format readme strip-notebook precommit test git-alias
 SHELL = /bin/bash
 
 all: install dvc-config strip-notebook git-alias precommit test
@@ -25,6 +25,9 @@ strip-notebook:
 precommit:
 	pixi run -e dev pre-commit install
 	pixi run -e dev pre-commit run --all-files
+
+readme:
+	pixi run python scripts/readme_stages.py
 
 test:
 	pixi run -e dev pytest tests
