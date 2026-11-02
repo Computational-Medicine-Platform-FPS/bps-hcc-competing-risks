@@ -1,3 +1,8 @@
+"""
+Laboratory features: summary statistics of each test over the history window,
+and (full-feature variant) the slope of each test over time.
+"""
+
 import pandas as pd
 import polars as pl
 
@@ -26,14 +31,11 @@ def measurements(
     if missing_cols:
         raise ValueError(f"Missing required columns: {missing_cols}")
 
-    # -- Clean MEASUREMENT --
-    # Remove or keep instances of condition_type_concept_id
     if excluded_type_concepts:
         df = df[~df["measurement_type_concept_id"].isin(excluded_type_concepts)]
     if included_type_concepts:
-        df = df[df["measurement_type_concept_id"].isin(excluded_type_concepts)]
+        df = df[df["measurement_type_concept_id"].isin(included_type_concepts)]
 
-    # Remove or keep instances of measurement_concept_id
     if excluded_concept_id:
         df = df[~df["measurement_concept_id"].isin(excluded_concept_id)]
     if included_concept_id:
@@ -84,8 +86,6 @@ def measurement_slope(
 ) -> pd.DataFrame:
     df = pl.read_parquet(root_folder / input_dir / "MEASUREMENT.parquet")
 
-    # -- Clean MEASUREMENT --
-    # Remove or keep instances of condition_type_concept_id
     if excluded_type_concepts:
         df = df.filter(
             ~(pl.col("measurement_type_concept_id").is_in(excluded_type_concepts))
@@ -95,7 +95,6 @@ def measurement_slope(
             (pl.col("measurement_type_concept_id").is_in(included_type_concepts))
         )
 
-    # Remove or keep instances of measurement_concept_id
     if excluded_concept_id:
         df = df.filter(~(pl.col("measurement_concept_id").is_in(excluded_concept_id)))
     if included_concept_id:
