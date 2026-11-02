@@ -2,13 +2,6 @@
 general_params:
   remote_raw_data_folders: # relative to REMOTE_DATA_DIR @ REMOTE_HOST
     - omop/20260123/
-  remote_raw_bps_data_folders:
-    - 20250403/
-    - 20250407/
-    - 20250409/
-    - 20250623_Farmacia_calle/
-    - 20250707/
-    - 20250716/
   repo_data_folder: ./data/
   random_state: 42
 
@@ -135,29 +128,6 @@ evaluate_params:
     1: "HCC"
     2: "Death or transplant without HCC"
 
-# -- Predict risk params --
-predict_risk_params:
-  # idx_split: 0
-  # max_duration: 60
-
-# -- Yearly sensitivity analysis --
-yearly_predictions_params:
-  # train_years:
-  # - 2019
-  # test_years:
-  # - 2019
-
-# -- Score generation params --
-restricted_score_params:
-  date_to_pick: first
-  remove_patients_6_month_index_to_hcc: false
-
-# -- Comparison ml vs scores params --
-comparison_params:
-  scores_to_compare:
-    - aMAP_risk_score
-    - toronto_score
-
 # -- Landmark comparison ml vs scores (src/run_score_comparison.py) --
 score_comparison_params:
   scores_to_compare:
@@ -179,29 +149,3 @@ score_comparison_params:
   # The released recalibration (src/train_final.py) is fitted on lab visits:
   # the first per patient in each window of this length, stacked
   visit_window_months: 6
-
-# -- Survival Analysis params --
-survival_analysis_params:
-  # duration_col: months_since_index_date # days_since_index_date, months_since_index_date, months_since_landmark
-  # max_duration: 60
-
-# -- History score params --
-set_history_score_params:
-  # score: toronto_score
-
-# -- Segmentation of predictor --
-predictor_segmentation:
-  # Prob_1:
-  #   low_risk:
-  #     - 0
-  #     - 0.0005
-  #   high_risk:
-  #     - 0.0005
-  #     - 1.0
-  # ebm_score_mean:
-  #   low_risk:
-  #     - -10
-  #     - -5
-  #   high_risk:
-  #     - -5
-  #     - 0

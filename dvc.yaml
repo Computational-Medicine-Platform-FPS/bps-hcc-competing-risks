@@ -1,13 +1,4 @@
 stages:
-  retrieve_raw_bps_data:
-    cmd: pixi run python src/retrieve_raw_bps_data.py
-    deps:
-    - src/retrieve_raw_bps_data.py
-    params:
-    - general_params.remote_raw_bps_data_folders
-    - general_params.repo_data_folder
-    outs:
-    - ${general_params.repo_data_folder}/raw_bps/
   retrieve_raw_data:
     cmd: pixi run python src/retrieve_raw_data.py
     deps:
@@ -133,27 +124,6 @@ stages:
     - evaluate_params
     outs:
     - ${general_params.repo_data_folder}/evaluate/
-  predict_risk:
-    cmd: pixi run python src/predict_risk.py
-    deps:
-    - src/predict_risk.py
-    - src/survival/
-    - ${general_params.repo_data_folder}/train/
-    params:
-    - general_params.repo_data_folder
-    - predict_risk_params
-    outs:
-    - ${general_params.repo_data_folder}/predict_risk/
-  compute_yearly_predictions:
-    cmd: pixi run python src/compute_yearly_predictions.py
-    deps:
-    - src/compute_yearly_predictions.py
-    - ${general_params.repo_data_folder}/train/
-    params:
-    - general_params.repo_data_folder
-    - yearly_predictions_params
-    outs:
-    - ${general_params.repo_data_folder}/yearly_predictions/
   gen_scores_data:
     cmd: pixi run python src/gen_scores_data.py
     deps:
@@ -171,30 +141,6 @@ stages:
     - params_segmentation.yaml:
     outs:
     - ${general_params.repo_data_folder}/scores_raw/
-  gen_restricted_scores:
-    cmd: pixi run python src/gen_restricted_scores.py
-    deps:
-    - src/gen_restricted_scores.py
-    - src/scores/
-    - ${general_params.repo_data_folder}/scores_raw/
-    params:
-    - general_params.repo_data_folder
-    - restricted_score_params
-    - params_segmentation.yaml:
-    outs:
-    - ${general_params.repo_data_folder}/scores_restricted/
-  compare_score_vs_model:
-    cmd: pixi run python src/compare_with_scores.py
-    deps:
-    - src/compare_with_scores.py
-    - ${general_params.repo_data_folder}/scores_raw/
-    - ${general_params.repo_data_folder}/validate/
-    params:
-    - general_params.repo_data_folder
-    - comparison_params
-    - params_segmentation.yaml:
-    outs:
-    - ${general_params.repo_data_folder}/compare_with_scores/
   run_score_comparison:
     cmd: pixi run python src/run_score_comparison.py
     deps:
@@ -279,55 +225,5 @@ stages:
     - score_comparison_params.visit_window_months
     outs:
     - ${general_params.repo_data_folder}/final_model/
-  compute_survival:
-    cmd: pixi run python src/compute_survival.py
-    deps:
-    - ${general_params.repo_data_folder}/scores_restricted/
-    - src/compute_survival.py
-    params:
-    - general_params.repo_data_folder
-    - survival_analysis_params
-    - params_segmentation.yaml:
-    outs:
-    - ${general_params.repo_data_folder}/survival_analysis/
-  set_history_scores:
-    cmd: pixi run python src/set_history_scores.py
-    deps:
-    - src/set_history_scores.py
-    - ${general_params.repo_data_folder}/scores_restricted/
-    params:
-    - general_params.repo_data_folder
-    - set_history_score_params
-    - set_population_params.static_type_concept_ids
-    - set_history_params.history
-    outs:
-    - ${general_params.repo_data_folder}/scores_history/
-  scores_featurize:
-    cmd: pixi run python src/scores_featurize.py
-    deps:
-    - ${general_params.repo_data_folder}/scores_history/
-    - src/scores_featurize.py
-    - src/featurization/
-    params:
-    - general_params.repo_data_folder
-    - featurize_params
-    outs:
-    - ${general_params.repo_data_folder}/scores_features/
-  scores_predict_risk:
-    cmd: pixi run python src/scores_predict_risk.py
-    deps:
-    - ${general_params.repo_data_folder}/scores_features/
-    - src/scores_predict_risk.py
-    params:
-    - general_params.repo_data_folder
-    - set_history_score_params
-    - predictor_segmentation
-    outs:
-    - ${general_params.repo_data_folder}/scores_predict_risk/
-
-artifacts:
-  best_model:
-    path: data/train/best_model.pkl
-    type: model
 metrics:
 - data/evaluate/metrics.json
