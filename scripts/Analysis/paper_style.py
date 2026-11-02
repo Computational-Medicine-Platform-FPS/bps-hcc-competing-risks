@@ -6,7 +6,7 @@ with 25 mm margins and of US Letter with 1-inch margins), so the font sizes
 below are the sizes on the page. Colour says which outcome (Okabe-Ito palette,
 safe for colour-blind readers); grey level and line style say which model.
 Images carry panel letters, axes, legends and data labels only: titles,
-captions and footnotes live in the manuscript text (.local/paper_display_items.md).
+captions and footnotes live in the manuscript.
 """
 
 import matplotlib as mpl

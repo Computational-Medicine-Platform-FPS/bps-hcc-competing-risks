@@ -26,10 +26,9 @@ horizon moves the study start (src/cohort.py), so each would train on another
 cohort. The landmark comparison (src/run_score_comparison.py) scores the
 reference at 6, 12, 24 and 36 months instead.
 
-Adapted from the preliminary notebook compare_models.ipynb. Writes aggregate
-tables and a figure to data/analysis/model_comparison/; on the remote:
+Writes aggregate tables and a figure to data/analysis/model_comparison/:
 
-    ./sync.sh py scripts/Analysis/Compare_models.py
+    pixi run python scripts/Analysis/Compare_models.py
 """
 
 import pathlib
