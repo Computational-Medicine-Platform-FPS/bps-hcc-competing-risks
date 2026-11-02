@@ -213,6 +213,40 @@ stages:
     - score_comparison_params.visit_window_months
     outs:
     - ${general_params.repo_data_folder}/final_model/
+  calibration_sensitivity:
+    cmd: pixi run python src/calibration_sensitivity.py
+    deps:
+    - src/calibration_sensitivity.py
+    - src/run_score_comparison.py
+    - src/train_final.py
+    - src/cohort.py
+    - src/featurize.py
+    - src/featurization/
+    - src/set_history.py
+    - src/train.py
+    - src/utils/icd.py
+    - ${general_params.repo_data_folder}/clean/
+    - ${general_params.repo_data_folder}/scores_raw/events.parquet
+    - ${general_params.repo_data_folder}/features/
+    - ${general_params.repo_data_folder}/train/
+    - ${general_params.repo_data_folder}/final_model/
+    params:
+    - general_params.repo_data_folder
+    - initial_clean_params.patients_monitored_less_than
+    - set_population_params.start_date
+    - set_population_params.outcome_start_date
+    - set_population_params.end_date
+    - set_population_params.static_type_concept_ids
+    - set_history_params.history
+    - set_history_params.horizon
+    - featurize_params
+    - train_params
+    - score_comparison_params.landmark_horizon
+    - score_comparison_params.horizons_months
+    - score_comparison_params.calibration_months
+    - score_comparison_params.visit_window_months
+    outs:
+    - ${general_params.repo_data_folder}/calibration_sensitivity/
   flow_counts:
     cmd: pixi run python scripts/Analysis/Flow_counts.py
     deps:
