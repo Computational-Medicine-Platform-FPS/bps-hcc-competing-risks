@@ -42,7 +42,8 @@ small enough to read and to pull) and visits_*.csv: the recalibration fitted
 in each CV repeat (recalibration_deploy) and refitted without each fold
 (recalibration_folds, which src/run_score_comparison.py uses to score it
 cross-fitted), with its cross-fitted Brier score, AUC, calibration, and
-observed/expected by landmark year.
+observed/expected by landmark year; visits/predictions.parquet holds the
+out-of-fold predictions at the visits (per patient, stays on the remote).
 """
 
 import argparse
@@ -283,6 +284,10 @@ def main(params_file: str = "./params.yaml"):
             .assign(window=k)
         )
     visits = pd.concat(visits, ignore_index=True)
+    # Per patient, so in a subdirectory, which sync.sh never pulls;
+    # src/calibration_sensitivity.py refits the recalibration on it.
+    (save_dir / "visits").mkdir(exist_ok=True)
+    visits.to_parquet(save_dir / "visits/predictions.parquet")
     recal = over_repeats(visits, lambda d: visits_repeat(d, cfg), parallel=True)
     # Standard errors would treat a patient's visits as independent.
     for k in ("recalibration_deploy", "recalibration_folds"):
