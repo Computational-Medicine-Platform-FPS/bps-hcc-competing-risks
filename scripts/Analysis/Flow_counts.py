@@ -14,24 +14,18 @@ data and functions (not typed in):
 
 Writes the counts (Figure1_flow_counts.csv) to data/analysis/paper/; the
 figure is drawn from them by scripts/Analysis/Plot_paper_design.py (panel b),
-counts under 10 shown as "<10". On the remote:
-
-    pixi run python scripts/Analysis/Plot_flow_diagram.py
+counts under 10 shown as "<10". DVC stage flow_counts.
 """
 
 # %%
-import os
 import pathlib
 
 import pandas as pd
 import polars as pl
-from dotenv import find_dotenv
 
 from src import initial_clean
 from src.cohort import cohort_table
 from src.utils.files import read_params, read_raw_table
-
-os.chdir(os.path.dirname(find_dotenv()))
 
 OUTDIR = pathlib.Path("data/analysis/paper")
 

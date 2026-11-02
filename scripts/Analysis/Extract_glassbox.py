@@ -38,7 +38,6 @@ Writes to data/analysis/paper/glassbox/:
 
 # %%
 import argparse
-import os
 import pathlib
 import re
 import sys
@@ -49,7 +48,6 @@ import numpy as np
 import pandas as pd
 import polars as pl
 import yaml
-from dotenv import find_dotenv
 
 from src.scores.score_computation import calculate_amap_score, calculate_toronto_score
 
@@ -608,16 +606,9 @@ def main(out):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument(
-        "--root",
-        type=pathlib.Path,
-        default=None,
-        help="project root (default: the .env folder)",
-    )
-    parser.add_argument(
         "--output",
         type=pathlib.Path,
         default=pathlib.Path("data/analysis/paper/glassbox"),
     )
     args = parser.parse_args()
-    os.chdir(args.root or os.path.dirname(find_dotenv()))
     main(args.output)

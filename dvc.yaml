@@ -214,5 +214,48 @@ stages:
     - score_comparison_params.visit_window_months
     outs:
     - ${general_params.repo_data_folder}/final_model/
+  flow_counts:
+    cmd: pixi run python scripts/Analysis/Flow_counts.py
+    deps:
+    - scripts/Analysis/Flow_counts.py
+    - src/initial_clean.py
+    - src/cohort.py
+    - src/utils/icd.py
+    - ${general_params.repo_data_folder}/raw/
+    - ${general_params.repo_data_folder}/clean/
+    - ${general_params.repo_data_folder}/population/
+    params:
+    - initial_clean_params
+    - set_population_params
+    - set_history_params
+    outs:
+    - ${general_params.repo_data_folder}/analysis/paper/Figure1_flow_counts.csv
+  table1:
+    cmd: pixi run python scripts/Analysis/Generate_description_table.py
+    deps:
+    - scripts/Analysis/Generate_description_table.py
+    - src/cohort.py
+    - src/scores/
+    - src/utils/icd.py
+    - ${general_params.repo_data_folder}/clean/
+    - ${general_params.repo_data_folder}/history/
+    params:
+    - initial_clean_params
+    - set_population_params
+    - set_history_params
+    outs:
+    - ${general_params.repo_data_folder}/analysis/paper/Table_R1.xlsx
+  extract_glassbox:
+    cmd: pixi run python scripts/Analysis/Extract_glassbox.py
+    deps:
+    - scripts/Analysis/Extract_glassbox.py
+    - deploy/hcc_ebm.py
+    - src/scores/score_computation.py
+    - ${general_params.repo_data_folder}/raw/CONCEPT.parquet
+    - ${general_params.repo_data_folder}/train/
+    - ${general_params.repo_data_folder}/train_binary/
+    - ${general_params.repo_data_folder}/final_model/
+    outs:
+    - ${general_params.repo_data_folder}/analysis/paper/glassbox/
 metrics:
 - data/evaluate/metrics.json

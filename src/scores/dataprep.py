@@ -12,7 +12,8 @@ from src.utils.icd import cirrhosis_dates, translate_icd9
 from src.utils.tables import add_concept_name_column
 
 
-def load_exp_omopdata(rev: str, stage="population"):
+def load_exp_omopdata(stage: str = "population", rev: str | None = None):
+    """The OMOP tables of a pipeline stage, from the workspace or a git/DVC rev."""
 
     # Load raw data
     with dvc.api.open(f"data/{stage}/CONCEPT.parquet", rev=rev, mode="rb") as f:

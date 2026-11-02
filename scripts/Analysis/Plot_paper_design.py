@@ -4,7 +4,7 @@ The paper's design figure, in the style of scripts/Analysis/paper_style.py:
   (history window, prediction date, outcome window) and the comparison with
   the scores (history window, landmark, follow-up with the washout);
 - b: the flow of patients, from the counts of
-  scripts/Analysis/Plot_flow_diagram.py (Figure1_flow_counts.csv; counts
+  scripts/Analysis/Flow_counts.py (Figure1_flow_counts.csv; counts
   under 10 shown as "<10");
 - c: how the released model turns features into an absolute risk, with the
   reference model's shape functions as sparklines when the glass-box
