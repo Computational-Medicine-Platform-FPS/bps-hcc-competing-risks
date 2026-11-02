@@ -516,7 +516,7 @@ def compare_repeat(d, score, labels, cfg, washout):
     }
 
 
-def subgroup_repeat(d, score, cfg):
+def subgroup_repeat(d, score, cfg, subgroups=SUBGROUPS):
     """Discrimination within each level of each subgroup, for one CV repeat and
     without washout: AUC(t) of the score and the EBM, and the concordance
     difference to the last horizon with its CI (as in compare_repeat). A
@@ -525,7 +525,7 @@ def subgroup_repeat(d, score, cfg):
     horizons = np.asarray(cfg["horizons_months"], dtype=float)
     tau = horizons.max()
     rows = []
-    for sub in [c for c in SUBGROUPS if c in d.columns and d[c].nunique() > 1]:
+    for sub in [c for c in subgroups if c in d.columns and d[c].nunique() > 1]:
         for level, g in d.groupby(sub):
             t, e = g["t_months"].to_numpy(), g["event"].to_numpy()
             markers = {"score": g[score].to_numpy(), "ebm": g["p_hcc"].to_numpy()}
@@ -566,6 +566,25 @@ def subgroup_repeat(d, score, cfg):
 
 
 # -- Recalibration --------------------------------------------------------
+def observed_expected(t, e, labels, horizons, expected):
+    """Calibration in the large per level of `labels`: the Aalen-Johansen
+    incidence of HCC against the mean of each prediction in `expected` (name
+    -> rows x horizons). Observed is NaN past everyone's follow-up in a level
+    (late landmark years)."""
+    frames = []
+    for level, (observed, _) in cif_by_group(t, e, labels, horizons).items():
+        m = labels == level
+        observed = np.where([(t[m] > h).any() for h in horizons], observed, np.nan)
+        frame = pd.DataFrame(
+            {"level": level, "horizon": horizons, "observed": observed}
+        )
+        for name, pred in expected.items():
+            frame[f"expected_{name}"] = pred[m].mean(axis=0)
+            frame[f"oe_{name}"] = observed / frame[f"expected_{name}"]
+        frames.append(frame)
+    return pd.concat(frames, ignore_index=True)
+
+
 def _design(d, score):
     """Recalibration covariates per marker: the EBM's two log-odds against
     event-free, and the score standardised (only so the solver converges).
@@ -707,28 +726,19 @@ def recalibrate_repeat(d, score, cfg, released=None):
 
     out = {"brier": brier, "ibs": res.ibs, "calibration": res.calibration}
     # Calibration in the large within subgroups: is the mapping fitted on the
-    # whole cohort right for each subgroup? Observed is Aalen-Johansen.
-    calibration_subgroups = []
-    for sub in [c for c in SUBGROUPS if c in d.columns and d[c].nunique() > 1]:
-        labels = d[sub].to_numpy()
-        for level, (observed, _) in cif_by_group(t, e, labels, horizons).items():
-            m = labels == level
-            # Not estimable past everyone's follow-up (late landmark years).
-            observed = np.where([(t[m] > h).any() for h in horizons], observed, np.nan)
-            frame = pd.DataFrame(
-                {
-                    "subgroup": sub,
-                    "level": level,
-                    "horizon": horizons,
-                    "observed": observed,
-                }
-            )
-            for model in ("recalibrated", "released"):
-                if f"ebm_{model}" in predictions:
-                    expected = predictions[f"ebm_{model}"][m].mean(axis=0)
-                    frame[f"expected_{model}"] = expected
-                    frame[f"oe_{model}"] = observed / expected
-            calibration_subgroups.append(frame)
+    # whole cohort right for each subgroup?
+    expected = {
+        model: predictions[f"ebm_{model}"]
+        for model in ("recalibrated", "released")
+        if f"ebm_{model}" in predictions
+    }
+    calibration_subgroups = [
+        observed_expected(t, e, d[sub].to_numpy(), horizons, expected).assign(
+            subgroup=sub
+        )
+        for sub in SUBGROUPS
+        if sub in d.columns and d[sub].nunique() > 1
+    ]
     if calibration_subgroups:
         out["calibration_subgroups"] = pd.concat(
             calibration_subgroups, ignore_index=True
