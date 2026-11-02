@@ -247,6 +247,27 @@ stages:
     - score_comparison_params.visit_window_months
     outs:
     - ${general_params.repo_data_folder}/calibration_sensitivity/
+  province_validation:
+    cmd: pixi run python src/province_validation.py
+    deps:
+    - src/province_validation.py
+    - src/run_score_comparison.py
+    - src/train.py
+    - src/preprocessors/
+    - src/models/
+    - ${general_params.repo_data_folder}/clean/PERSON.parquet
+    - ${general_params.repo_data_folder}/clean/LOCATION.parquet
+    - ${general_params.repo_data_folder}/features/
+    - ${general_params.repo_data_folder}/train/
+    - ${general_params.repo_data_folder}/score_comparison/
+    params:
+    - general_params.repo_data_folder
+    - general_params.random_state
+    - train_params
+    - score_comparison_params.scores_to_compare
+    - score_comparison_params.horizons_months
+    outs:
+    - ${general_params.repo_data_folder}/province_validation/
   flow_counts:
     cmd: pixi run python scripts/Analysis/Flow_counts.py
     deps:

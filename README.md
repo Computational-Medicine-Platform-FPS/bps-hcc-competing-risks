@@ -61,6 +61,10 @@ flowchart TD
   initial_clean --> calibration_sensitivity
   train --> calibration_sensitivity
   train_final --> calibration_sensitivity
+  featurize --> province_validation
+  initial_clean --> province_validation
+  run_score_comparison --> province_validation
+  train --> province_validation
   initial_clean --> flow_counts
   retrieve_raw_data --> flow_counts
   set_population --> flow_counts
@@ -88,6 +92,7 @@ flowchart TD
 | plot_score_comparison | `scripts/Analysis/Plot_score_comparison.py` | `data/score_comparison_paper` |
 | train_final | `src/train_final.py` | `data/final_model` |
 | calibration_sensitivity | `src/calibration_sensitivity.py` | `data/calibration_sensitivity` |
+| province_validation | `src/province_validation.py` | `data/province_validation` |
 | flow_counts | `scripts/Analysis/Flow_counts.py` | `data/analysis/paper/Figure1_flow_counts.csv` |
 | table1 | `scripts/Analysis/Generate_description_table.py` | `data/analysis/paper/Table_R1.xlsx` |
 | extract_glassbox | `scripts/Analysis/Extract_glassbox.py` | `data/analysis/paper/glassbox` |
