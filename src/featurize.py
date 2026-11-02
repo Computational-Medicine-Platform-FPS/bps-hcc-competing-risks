@@ -57,9 +57,9 @@ def generate_features(input_dir: str | pathlib.Path, feat_params: dict) -> dict:
         print(f"- Applying '{func_name}' with params:\n  {func_params}", flush=True)
         func = featurizers[func_name]
         # Make sure we have the output name and get it
-        assert func_params.get(
-            "output_name", False
-        ), " (!) No output_name for this function"
+        assert func_params.get("output_name", False), (
+            " (!) No output_name for this function"
+        )
         output_name = func_params.pop("output_name")
         # Apply and save
         features[output_name] = func(**func_params)
@@ -73,6 +73,14 @@ def main(params_file: str = "./params.yaml"):
     params = read_params(params_file)
     gen_params = params["general_params"]
     feat_params = params["featurize_params"]
+    # In training, index_date is the outcome date and time zero the prediction
+    # date, the set_history horizon before it: age is taken there, as it is at
+    # the landmarks and visits (index_date = time zero, horizon 0).
+    for func_details in feat_params["apply_func"]:
+        if "sociodemo_age_features" in func_details:
+            func_details["sociodemo_age_features"]["horizon_days"] = params[
+                "set_history_params"
+            ]["horizon"]
 
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))

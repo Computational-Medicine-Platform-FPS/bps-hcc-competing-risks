@@ -233,8 +233,13 @@ for rev in rev_dict:
         how="left",
     ).with_columns(
         (
-            (pl.col("index_date") - pl.col("birth_datetime")).dt.total_days() / 365.25
-        ).alias("Age at index date (years)")
+            (
+                pl.col("index_date")
+                - pl.duration(days=params["set_history_params"]["horizon"])
+                - pl.col("birth_datetime")
+            ).dt.total_days()
+            / 365.25
+        ).alias("Age at prediction date (years)")
     )
 
     # %%
@@ -282,7 +287,7 @@ for rev in rev_dict:
         # "Developed HCC",
         "End state",
         "Gender",
-        "Age at index date (years)",
+        "Age at prediction date (years)",
         # # -- Etiology
         # "Diabetes",
         # "Obesity",
@@ -314,7 +319,7 @@ for rev in rev_dict:
         # "Primary etiology of liver disease",
     ]
     continuous = [
-        "Age at index date (years)",
+        "Age at prediction date (years)",
         # "year_of_birth",
         # "year_of_death",
         # "Leukocytes (10^9/L)",
@@ -340,7 +345,7 @@ for rev in rev_dict:
         categorical=categorical,
         continuous=continuous,
         # labs are skewed (AFP above all): median [IQR] and Kruskal-Wallis
-        nonnormal=[c for c in continuous if c != "Age at index date (years)"],
+        nonnormal=[c for c in continuous if c != "Age at prediction date (years)"],
         dip_test=False,
         normal_test=False,
         tukey_test=True,

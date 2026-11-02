@@ -85,7 +85,7 @@ def timeline(ax, params):
     follow = max(sc["horizons_months"])
     washout = max(sc["washout_months"])
     lanes = {
-        "Development\n(cross-validation)": [
+        "Development\n(outcome-anchored)": [
             (-history, 0, GREY, "Features: 12 months of records"),
             (
                 0,
@@ -94,7 +94,7 @@ def timeline(ax, params):
                 "Outcome: HCC, death\nor transplant, event-free",
             ),
         ],
-        "Comparison with\naMAP and THRI": [
+        "Evaluation\n(routine encounters)": [
             (-history, 0, GREY, "Features: 12 months of records"),
             (0, washout, "#FFFFFF", "Washout"),
             (
@@ -141,7 +141,7 @@ def timeline(ax, params):
     ax.set_xlim(-history, follow)
     ax.set_xticks([-history, 0, 6, horizon, 24, follow])
     ax.set_xlabel(
-        "Months from the prediction date (development) or the score's landmark (comparison)"
+        "Months from the prediction date (development) or the landmark (evaluation)"
     )
 
 
@@ -167,7 +167,7 @@ def flow(ax, counts):
     main = [
         (0.90, "Raw extract", c["Raw extract"]),
         (0.58, "Adults with cirrhosis", c["Cohort with cirrhosis"]),
-        (0.30, "Analytical cohort", n_final),
+        (0.30, "Development set", n_final),
     ]
     for y, name, n in main:
         box(ax, xm, y - 0.04, wm, 0.08, f"{name}\n{n:,}", bold=False)

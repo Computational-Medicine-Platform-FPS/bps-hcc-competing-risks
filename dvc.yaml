@@ -80,6 +80,7 @@ stages:
     - general_params.repo_data_folder
     - general_params.random_state
     - featurize_params
+    - set_history_params.horizon
     outs:
     - ${general_params.repo_data_folder}/features/
   train:

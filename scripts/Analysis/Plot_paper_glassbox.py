@@ -4,16 +4,16 @@ scripts/Analysis/Extract_glassbox.py (pulled to remote_results/glassbox/), in
 the style of scripts/Analysis/paper_style.py:
 - fig_glassbox: a, signal map (each feature group's mean absolute contribution
   to the log-odds of HCC and of death or transplant, against event-free);
-  b-g, shape functions of AFP, platelets and age (cancer signal) and of
-  albumin, prothrombin time and bilirubin (liver reserve) as contrasts
-  against event-free, with the patients' density. The binary EBM's curve,
+  b-j, shape functions of age and of all eight laboratory tests (AFP,
+  platelets; albumin, prothrombin time, bilirubin; AST, ALT, platelet volume)
+  as contrasts against event-free, with the patients' density. The binary EBM's curve,
   nearly the HCC contrast (it is g_hcc - q g_death, q about 0.2), is shown
   against its prediction in ed_binary_relation, not here.
 - ed_binary_relation: the binary EBM's curve against its first-order
   prediction from the ternary contrasts, h ~ g_hcc - q g_death.
 - ed_lab_statistics: the five statistics of each laboratory test.
-- ed_other_shape_functions: AST, ALT, platelet volume, and the binary
-  features (sex, diagnosis groups) present against absent.
+- ed_other_shape_functions: the binary features (sex, diagnosis groups),
+  present against absent.
 - ed_released_shr: the released model on the absolute-risk scale: each
   variable's subdistribution hazard ratio for HCC.
 Prints the numbers the legends quote (ED2 correlations).
@@ -47,9 +47,12 @@ VARS = {
     "Bilirubin": ("median", "Bilirubin, 12-month median (µmol/L)", [34, 51]),
     "AST": ("median", "AST, 12-month median (IU/L)", []),
     "ALT": ("median", "ALT, 12-month median (IU/L)", []),
-    "MPV": ("median", "Platelet volume, 12-month median (fL)", []),
+    "MPV": ("median", "MPV, 12-month median (fL)", []),
 }
 MAIN = ["AFP", "Platelets", "Age", "Albumin", "PT", "Bilirubin"]
+# Fig. 3: age, then every laboratory test of the model (cancer markers, liver
+# reserve, liver injury)
+SHAPES = ["Age", "AFP", "Platelets", "Albumin", "PT", "Bilirubin", "AST", "ALT", "MPV"]
 LABS = ["AFP", "Platelets", "MPV", "Albumin", "PT", "Bilirubin", "AST", "ALT"]
 STAT_STYLE = {
     "median": ("black", "-"),
@@ -319,19 +322,19 @@ def signal_map(ax, imp):
 
 
 def fig_glassbox(curves, dens, imp, out):
-    fig = ps.figure(180)
-    gs = fig.add_gridspec(3, 3, height_ratios=[1.25, 1, 1])
+    fig = ps.figure(205)
+    gs = fig.add_gridspec(4, 3, height_ratios=[1.15, 1, 1, 1])
     ax = fig.add_subplot(gs[0, :2])
     signal_map(ax, imp)
     ps.letter(ax, "a", dx_mm=-14)
     key = fig.add_subplot(gs[0, 2])
     key.axis("off")
     key.legend(handles=curve_handles(), loc="center left")
-    for k, var in enumerate(MAIN):
+    for k, var in enumerate(SHAPES):
         a = shape_panel(
             fig, gs[1 + k // 3, k % 3], curves, dens, var, ylabel=k % 3 == 0
         )
-        ps.letter(a, "bcdefg"[k])
+        ps.letter(a, "bcdefghij"[k])
     ps.save(fig, out, "fig_glassbox")
 
 
@@ -411,13 +414,10 @@ def ed_lab_statistics(curves, out):
 
 
 def ed_other(curves, dens, imp, out, n_flags=20):
-    fig = ps.figure(150)
-    gs = fig.add_gridspec(2, 3, height_ratios=[1, 1.4])
-    for k, var in enumerate(["AST", "ALT", "MPV"]):
-        a = shape_panel(fig, gs[0, k], curves, dens, var, ylabel=k == 0)
-        ps.letter(a, "abc"[k])
-    # Binary features: the contribution when present minus when absent.
-    ax = fig.add_subplot(gs[1, :])
+    fig = ps.figure(95)
+    # Binary features: the contribution when present minus when absent (the
+    # continuous variables are all in fig_glassbox).
+    ax = fig.add_subplot(fig.add_gridspec(1, 1)[0])
     t = curves[(curves["model"] == "ternary") & (curves["x"].isin([0.0, 1.0]))]
     t = t[~t["variable"].isin(VARS)]
     eff = t.pivot_table(index=["variable", "contrast"], columns="x", values="mean")
@@ -457,6 +457,8 @@ def ed_other(curves, dens, imp, out, n_flags=20):
         [
             "Male sex"
             if v == "Male"
+            else GROUP_NAMES[v]
+            if v in GROUP_NAMES and f"({v})" in GROUP_NAMES[v]
             else f"{GROUP_NAMES[v]} ({v})"
             if v in GROUP_NAMES
             else v
@@ -466,7 +468,6 @@ def ed_other(curves, dens, imp, out, n_flags=20):
     ax.tick_params(axis="y", length=0)
     ax.set_xlabel("Log-odds contribution, present minus absent")
     ax.legend(loc="lower right")
-    ps.letter(ax, "d", dx_mm=-12)
     ps.save(fig, out, "ed_other_shape_functions")
 
 

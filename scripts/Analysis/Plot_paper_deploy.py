@@ -116,7 +116,7 @@ def visit_calibration(ax, cal):
     ax.plot([0, top * 1.05], [0, top * 1.05], color="black", lw=0.5, ls=":")
     ax.set_xlim(0, top * 1.05)
     ax.set_ylim(0, top * 1.05)
-    ax.set_xlabel("Predicted risk of HCC (released)")
+    ax.set_xlabel("Predicted risk of HCC\n(visit-based recalibration)")
     ax.set_ylabel("Observed risk at laboratory visits")
     ax.legend(loc="upper left")
 
