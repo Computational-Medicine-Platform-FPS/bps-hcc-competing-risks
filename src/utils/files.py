@@ -1,15 +1,12 @@
 """This script contains functions that help with file management."""
 
-import os
 from pathlib import Path
 
 import pandas as pd
 import polars as pl
 import yaml
-from dotenv import find_dotenv
-
-# Retrieve the root folder
-root_folder = Path(os.path.dirname(find_dotenv()))
+# The repository root, which data paths are relative to
+root_folder = Path(__file__).resolve().parents[2]
 
 
 def read_params(params_file: str = "./params.yaml") -> dict:

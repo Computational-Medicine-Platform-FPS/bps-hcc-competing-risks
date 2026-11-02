@@ -3,18 +3,13 @@ data preparation script for computation of scores
 """
 
 # %%
-import os
 
 import dvc.api
 import polars as pl
-from dotenv import find_dotenv
 
 from src.scores.score_computation import THRI_ETIOLOGY_POINTS
 from src.utils.icd import cirrhosis_dates, translate_icd9
 from src.utils.tables import add_concept_name_column
-
-# change to root dir
-os.chdir(os.path.dirname(find_dotenv()))
 
 
 def load_exp_omopdata(rev: str, stage="population"):
