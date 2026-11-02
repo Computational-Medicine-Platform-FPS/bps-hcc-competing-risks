@@ -72,7 +72,6 @@ def filter_population(
     pd.Series
         Series of bools indicating which records fulfil the conditions
     """
-    # == PREPARATION ==================================================
     if isinstance(df, pd.DataFrame):
         df = pl.from_pandas(df)
 
@@ -83,17 +82,11 @@ def filter_population(
         start_date_col, end_date_col = get_date_columns(df)
         print(f"  Using: start = {start_date_col}, end = {end_date_col}")
 
-    # -- Define date condition
     filter_start, filter_end = getfilter_between_start_end(df, start_date, end_date)
 
-    # -- Define the condition of protected records
     filter_static_records = getfilter_type_concept(df, static_type_concept_ids)
 
-    # We want records that:
-    # - Happen before end_date end_date
-    # - Either:
-    #   - Happen after start_date
-    #   - Are static records
+    # Before end_date, and after start_date unless static (chronic registry)
     filtered_df = df.filter(filter_end & (filter_start | filter_static_records))
 
     return filtered_df
@@ -147,24 +140,9 @@ def main(params):
     # -- Generate Outcome ---------------------------------------------
     print("Generating outcomes table...", flush=True)
 
-    # Load required tables
     person_table: pl.DataFrame = read_clean_table("PERSON", output_frame="polars")
-    if population_params.get("include_cohort_definition_id", False):
-        cohort: pd.DataFrame = read_clean_table("COHORT")
-        include_patients = (
-            cohort[
-                cohort.cohort_definition_id.isin(
-                    population_params["include_cohort_definition_id"]
-                )
-            ]
-            .subject_id.unique()
-            .tolist()
-        )
-    else:
-        include_patients = None
 
-    # Same with the target_table, we do not want dates outside limits: index
-    # dates from outcome_start_date on, the records before it are look-back
+    # Index dates from outcome_start_date on; the records before are look-back
     print(f" Refiltering {positive_outcome['target_table']}...")
     outcome_start = population_params.get(
         "outcome_start_date", population_params["start_date"]
@@ -177,12 +155,10 @@ def main(params):
         outcome_start,
         population_params["end_date"],
         [],
-        include_patients,
     )
 
-    # Remove cases and controls with a positive TARGET_CONCEPT_ID before the
-    # study period, at any date (static records included), so from the table
-    # before the date filter
+    # A patient with HCC before outcome_start_date is out, whatever the record
+    # type, so this reads the table before the date filter
     prev_occurrence = target_table_all.filter(
         (
             pl.col(positive_outcome["target_column"]).is_in(
@@ -195,18 +171,14 @@ def main(params):
         )
     )
 
-    # save person_id with a positive occurrence before the study period
     prev_occurrence = prev_occurrence.get_column("person_id").unique().to_list()
 
-    # Generate the outcome
-    # build the target_table identifier
     target_id_column = f"{positive_outcome['target_table'].lower()}_id"
 
     assert target_id_column in target_table.columns, (
         f"{target_id_column} not present in target_table"
     )
 
-    # Retrieve the cases
     outcome_cases, outcome_controls, target_table_keep_id = (
         cohort_cases.genby_record_presence(
             person_table,
@@ -265,24 +237,17 @@ def main(params):
     else:
         raise KeyError("negative_outcome_params.method must be 'random_from_cases'.")
 
-    # -- Clean up
-    # Join cases and controls
     outcome = pl.concat([outcome_cases, outcome_controls])
 
-    # Remove prev_occurrences that were found
     outcome = outcome.filter(~pl.col("person_id").is_in(prev_occurrence))
 
-    # Sort by person and date to remove duplicates
-    # -> Some patients might have several records that confirm the diagnosis/test
-    #    We only want the first one
-
+    # A case keeps the first of its HCC records
     outcome = outcome.sort(["person_id", "index_date"])
     outcome = outcome.unique(subset=["person_id"], keep="first")
 
-    # Assign deaths
     if outcome_params.get("compete_with_death", False):
         print("Processing deaths...")
-        # Make sure we only see death that occurred before the end of the study period
+        # Deaths after the study period do not count
         deaths_tmp = deaths.with_columns(
             pl.when(
                 pl.col("death_date")
@@ -293,13 +258,12 @@ def main(params):
             .alias("death_date")
         ).drop_nulls("death_date")
 
-        # Control that has died, just needs to change index_date to death_date
+        # Death becomes the outcome, at its date, for a control who died and
+        # for a case who died before the HCC record
         case_A = (pl.col("outcome") == 0) & (pl.col("death_date").is_not_null())
-        # For cases, if death happened before hcc, then change it
         case_B = (pl.col("outcome") == 1) & (
             pl.col("death_date") < pl.col("index_date")
         )
-        # Otherwise, leave it as is.
 
         outcome = (
             outcome.join(
@@ -307,17 +271,12 @@ def main(params):
             )
             .with_columns((pl.col("death_date").is_not_null()).alias("death"))
             .with_columns(
-                # Outcome column
-                # If CASE A or B, change the outcome
                 pl.when(case_A | case_B)
                 .then(pl.lit(2))
                 .otherwise(pl.col("outcome"))
                 .alias("outcome"),
-                # index_date column
-                # If death_date is null, leave as is
                 pl.when(pl.col("death_date").is_null())
                 .then(pl.col("index_date"))
-                # If CASE A or B, change the index_date
                 .when(case_A | case_B)
                 .then(pl.col("death_date"))
                 .otherwise(pl.col("index_date"))
@@ -356,9 +315,7 @@ def main(params):
         f" {outcome_start} or not eligible at the prediction date"
     )
 
-    # Get a list of patients that have a record
-    # -> Some patients might not have an index_date assigned. (e.g. controls)
-    #    without any visits) We want to remove these.
+    # Patients without an index date leave the population
     ppl_outcome = outcome.get_column("person_id").unique().to_list()
 
     with pl.Config(
@@ -370,23 +327,18 @@ def main(params):
         print("Outcome classes proportions:")
         print(outcome["outcome"].value_counts(normalize=True).sort("outcome"))
 
-    # -- Save outcome
     # In one row order every run (the unique() and joins above keep none): the
     # training rows follow it, and the CV folds are assigned by position
     outcome = outcome.sort("person_id")
     outcome.write_parquet(output_dir / "outcome.parquet")
 
-    # -- Resave person so it does not have the ppl without outcome
-    # Get number of initial ppl
     n_ppl_initial = person_table.select(pl.col("person_id")).n_unique()
 
     person_table = person_table.filter(pl.col("person_id").is_in(ppl_outcome))
     person_table.write_parquet(output_dir / "PERSON.parquet")
 
-    # Get number of remaining ppl
     n_ppl_remaining = person_table.select(pl.col("person_id")).n_unique()
 
-    # Report
     print("History of n:")
     print(f" Initial number of unique patients: {n_ppl_initial}", flush=True)
     print(f" Remaining number of unique patients: {n_ppl_remaining}", flush=True)
@@ -395,23 +347,18 @@ def main(params):
         flush=True,
     )
 
-    # -- Restrict to population time range ----------------------------
-    # Iterate over OMOP tables and erase any records outside the population range
+    # -- Restrict every table to the population and the study period --
     print("Processing files...")
 
     file_list = os.listdir(input_dir)
     file_list = [f for f in file_list if f.endswith(".parquet")]
 
-    # Iterate over files
     for f in file_list:
         table_name = f.split(".")[0]
 
-        # -- Do not process if:
-        # Table has been processed already
         if table_name == "PERSON":
             continue
 
-        # we should not filter dates on this table
         if table_name in ignored_tables:
             shutil.copyfile(
                 input_dir / f,
@@ -419,25 +366,20 @@ def main(params):
             )
             continue
 
-        # -- Read the file
         print(f" Processing {table_name}")
         df = read_clean_table(table_name, output_frame="polars")
 
-        # -- Filter the dataframe
-        # Only keep things in the past if they are chronic/static
+        # Records before start_date stay only if static (chronic registry)
         df = filter_population(
             df,
             population_params["start_date"],
             population_params["end_date"],
             population_params["static_type_concept_ids"],
-            include_patients,
         )
 
-        # -- Keep only ppl with outcome
         df = df.filter(pl.col("person_id").is_in(ppl_outcome))
 
-        # -- Clean target table
-        # Keeps ids not used for generating outcome
+        # The HCC records that define the outcome must not reach the features
         if table_name == positive_outcome["target_table"]:
             _n_init = df.shape[0]
             df = df.filter(
@@ -449,7 +391,6 @@ def main(params):
                 f" -> Removed {_n_init - df.shape[0]} records used in outcome generation."
             )
 
-        # -- Save
         df.write_parquet(output_dir / f)
 
     print("Done!")
