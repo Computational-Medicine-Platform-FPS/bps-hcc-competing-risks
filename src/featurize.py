@@ -1,6 +1,6 @@
 """
-This scripts applies the feature engineering defined in params.yaml using
-the featurization functions defined in src/featurization/featurization.py
+Stage featurize: run the featurizers listed in featurize_params on the history
+window (data/history -> data/features, one parquet per output_name).
 """
 
 import argparse

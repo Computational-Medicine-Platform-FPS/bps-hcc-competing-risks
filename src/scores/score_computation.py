@@ -1,5 +1,5 @@
 """
-Script with the fomulas in polars for the main scores
+aMAP and THRI formulas, and their published risk categories.
 """
 
 import polars as pl

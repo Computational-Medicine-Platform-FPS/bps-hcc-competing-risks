@@ -1,15 +1,14 @@
 """
-This script restricts the data for each patient to a time window preceding their
-respective index_date defined by a history and an horizon.
-- The horizon is the number of days inmediately before the index_date.
-- The history is the number of days before the horizon.
-- The data within the interval (index_date - horizon - history, index_date - horizon)
-    will be used for training. Everything else will be removed.
+Stage set_history: keep, for each patient, only the records of the history
+window before time zero (data/population -> data/history).
 
-Visually:
-            history         horizon   index_point
+            history         horizon   index_date
 <------------- |✓✓✓✓✓✓✓✓✓✓✓✓✓✓✓|----------|
-We want to keep everything marked with an ✓ and discard the rest
+
+The horizon is the gap between time zero (the prediction date) and the
+outcome-anchored index_date, so no record from the prediction window reaches
+the features. Static records (chronic-condition registry) from before the
+window are kept too: a chronic diagnosis stays true.
 """
 
 import argparse

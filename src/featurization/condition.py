@@ -1,6 +1,7 @@
 """
-Example featurization script.
-Simple function that reads an omop table and count the number of occurrences.
+Diagnosis flags from ICD-10-CM codes (ICD-9-CM translated first): grouped by
+block or chapter (the reference model) or cut to n characters (full-feature
+variant).
 """
 
 import pandas as pd

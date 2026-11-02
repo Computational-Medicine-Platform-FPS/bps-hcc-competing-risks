@@ -1,5 +1,5 @@
 """
-Utility model to print and plot metrics.
+Classification metrics, CV split helpers and the ROC/PR figure of evaluate.
 """
 
 import matplotlib.pyplot as plt

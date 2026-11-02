@@ -1,4 +1,6 @@
-"""This script contains functions that help with OMOP tables processing."""
+"""
+Helpers for OMOP tables: date columns, date and type filters, concept names.
+"""
 
 import pandas as pd
 import polars as pl

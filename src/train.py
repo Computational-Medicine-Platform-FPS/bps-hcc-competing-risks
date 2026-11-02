@@ -1,6 +1,10 @@
 """
-Code to train the model in the pipeline.
-Relies on the parameters on params.yaml
+Stage train (and train_binary): fit the pipeline (column validation,
+per-table preprocessing, EBM) in repeated stratified K-fold cross-validation.
+Each fold's training part is split again into train and validate (threshold
+selection, src/validate.py). The binary model (HCC against the rest) is
+stratified on the three-class outcome, so both share their folds and can be
+compared fold by fold.
 """
 
 import argparse

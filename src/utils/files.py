@@ -1,4 +1,6 @@
-"""This script contains functions that help with file management."""
+"""
+Parameters and stage-table paths, relative to the repository root.
+"""
 
 from pathlib import Path
 

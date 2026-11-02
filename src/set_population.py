@@ -1,27 +1,17 @@
 """
-This script applies the validation scheme defined in:
+Stage set_population: one index date and outcome per patient
+(data/clean -> data/population/outcome.parquet), after the validation scheme
+of Yeh et al., J Med Internet Res 2021;23:e26256 (doi:10.2196/26256).
 
-    Yeh MCH, Wang YH, Yang HC, Bai KJ, Wang HH, Li YCJ
-    Artificial Intelligence–Based Prediction of Lung Cancer Risk Using Nonimaging Electronic Medical Records: Deep Learning Approach
-    J Med Internet Res 2021;23(8):e26256
-    https://doi.org/10.2196/26256
-
-The validation does the following:
-- It restricts the data to records occurring after a 'start_date' and before an 'end_date',
-defined in section set_population_params in params.yaml
-- Index dates fall on or after 'outcome_start_date' (default 'start_date'): the
-records before it are look-back only, and a patient with the outcome in them,
-or at any earlier date, is not in the population
-- Every index date's prediction date, the set_history horizon before it, is one
-at which the patient is eligible in the study cohort (src/cohort.py: in the
-cohort, at risk, no cancer or TIPS before it), for cases, deaths and controls
-alike; controls draw their index dates among those
-- It generates a table, outcome.parquet, with columns:
-    - person_id: The id of the patient
-    - index_date: The date of the main diagnosis that we want to predict
-        - For patients with the diagnosis this date will be the actual diagnosis date.
-        - For patients without the diagnosis this date will be assigned at random.
-    - outcome: Bool indicating if the patient has the main diagnosis (1) or not (0).
+- Cases: the date of the first HCC record (outcome 1). Patients who die or
+  receive a transplant first take that date (outcome 2).
+- Controls (outcome 0): a date drawn from the cases' index dates
+  (src/cohort_generation/controls.py), so both groups share the calendar.
+- Index dates fall from outcome_start_date to end_date; the records before
+  are look-back only, and a patient with HCC in them is not in the population.
+- Every index date's prediction date (index date minus the set_history
+  horizon) is one at which the patient is eligible in the study cohort
+  (src/cohort.py), the same rule the score comparison uses at its landmarks.
 """
 
 import argparse

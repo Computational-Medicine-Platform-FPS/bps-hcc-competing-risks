@@ -1,21 +1,10 @@
 """
-This scripts iterates over the raw data to remove patients or records
-that should not be present in the dataset.
-
-This script has limited parameters due to the heterogenity of projects.
-For the pipeline to work, the next stage needs all tables.
-At the end of this script, all tables must be present in the save_dir,
-whether they were processed or not.
-
-Add functions as needed. They only need to return:
-- a list of values, eg, [1234,1314,1512]
-- the column name where those values need to be removed from, eg. "person_id",
-- a short string to print during processing to clarify why the records are being removed.
-
-This could be further extended by adding and external parameters file
-and creating some general functions that used them and do
-common tasks (remove people that has some record from every table, etc.).
-This is not a priority at the moment.
+Stage initial_clean: remove patients who can never enter the study, from every
+raw table (data/raw -> data/clean): no cirrhosis record, HCC without
+cirrhosis, HCC within patients_monitored_less_than days of the first
+cirrhosis record, or a pregnancy-related code. Each rule is a function
+returning (ids, column, reason); every table is written, changed or not,
+because the next stages read them all.
 """
 
 import argparse

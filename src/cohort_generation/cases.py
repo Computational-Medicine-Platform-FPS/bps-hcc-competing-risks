@@ -1,13 +1,6 @@
 """
-This script contains functions to generate the cohort of positive patients,
-defined as 'cases', ie outcome = 1.
-
-Related parameters are defined in the 'positive_outcome_params' section
-of 'params.yaml' file.
-
-Currently, the only option is to define cohorts by presence of a record.
-See genby_record_presence function docstring.
-
+Cases: patients with a record of the target concept (the HCC diagnosis), with
+its date as index date; everyone else is a control candidate.
 """
 
 import pandas as pd

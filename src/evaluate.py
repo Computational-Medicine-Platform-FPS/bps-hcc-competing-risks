@@ -1,6 +1,7 @@
 """
-Code to train the model in the pipeline.
-Relies on the parameters on params.yaml
+Stage evaluate: per-fold metrics of every CV model on its train, validate and
+test patients (data/evaluate/metrics.parquet), at the threshold chosen on the
+validate split, plus the ROC and PR curves and the DVC metrics file.
 """
 
 # -- Imports --

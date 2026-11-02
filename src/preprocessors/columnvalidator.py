@@ -1,5 +1,6 @@
 """
-A class to validate and align the columns that will be used by a preprocessor
+ColumnValidator: give a feature table the training columns, in training order,
+whatever arrives at prediction time.
 """
 
 import warnings

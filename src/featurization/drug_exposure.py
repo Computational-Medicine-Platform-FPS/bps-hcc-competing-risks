@@ -1,5 +1,5 @@
 """
-Featurization submodule for drug_exposure table.
+Drug counts by active ingredient (full-feature variant).
 """
 
 import numpy as np

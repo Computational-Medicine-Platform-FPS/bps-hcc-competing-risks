@@ -1,6 +1,6 @@
 """
-Code to find the optimized threhold of the model.
-Relies on the parameters on params.yaml
+Stage validate: for each CV model, the HCC probability threshold with a 10%
+false-positive rate (validate_params.fpr_target) on its validate split.
 """
 
 import argparse

@@ -1,5 +1,7 @@
 """
-data preparation script for computation of scores
+Inputs of the scores from OMOP tables: laboratory results in the scores' units,
+THRI etiology as recorded by each date, and the cirrhosis, transplant and
+TIPS dates.
 """
 
 import dvc.api
