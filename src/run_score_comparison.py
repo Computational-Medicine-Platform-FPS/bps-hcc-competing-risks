@@ -36,7 +36,8 @@ part of an HCC work-up.
 
 Without washout, the AUCs, the concordance difference and the calibration of
 the recalibrated EBM are also reported within subgroups at the landmark (sex,
-age, etiology, prevalent or incident cirrhosis).
+age, etiology, prevalent or incident cirrhosis, landmark year, and whether the
+key labs were all measured: see KEY_LABS).
 
 The same comparisons pit the ternary EBM against a binary one (HCC against
 the rest, src/train.py --binary) trained on the same patients and folds, its
@@ -103,8 +104,17 @@ T_MONTHS = (
     (pl.col("end_date") - pl.col("index_date")).dt.total_days() / MONTH_DAYS
 ).alias("t_months")
 # Subgroups of the robustness analysis, columns of the landmark cohort; those a
-# cohort lacks are skipped (landmark_year exists at train_final's lab visits only).
-SUBGROUPS = ["sex", "age", "etiology", "cirrhosis", "landmark_year"]
+# cohort lacks are skipped (complete_labs exists at the score landmarks only,
+# recent_lab at src/calibration_sensitivity.py's calendar landmarks only).
+SUBGROUPS = [
+    "sex",
+    "age",
+    "etiology",
+    "cirrhosis",
+    "landmark_year",
+    "complete_labs",
+    "recent_lab",
+]
 # Etiology for the subgroups: the first group recorded by the landmark, viral
 # hepatitis first as in THRI, with THRI's steatohepatitis split by cause.
 ETIOLOGY_GROUPS = {
@@ -115,6 +125,16 @@ ETIOLOGY_GROUPS = {
 }
 # HCC cases below which a subgroup's AUC or concordance is not computed.
 MIN_CASES = 10
+# Testing is clinician-driven, so a missing lab carries information. The
+# sensitivity subgroup complete_labs holds the patients with all of these
+# measured in the history window: the three of aMAP and AFP, the lab of the
+# EBM's strongest cancer signal, so no key value of theirs is imputed.
+KEY_LABS = {
+    "3039783": "AFP",
+    "3024929": "platelets",
+    "3024561": "albumin",
+    "3006140": "bilirubin",
+}
 
 
 # -- Landmark -----------------------------------------------------------
@@ -157,7 +177,8 @@ def subgroups_at_landmark(lm, data, start):
     """Per patient, the subgroups at the landmark: sex, age, etiology (see
     ETIOLOGY_GROUPS; from the chronic-pathology records THRI's etiology uses,
     ICD-9-CM translated), prevalent or incident cirrhosis (first recorded before
-    or after `start`). A value that cannot be determined is "Unknown"."""
+    or after `start`), and the calendar year of the landmark. A value that
+    cannot be determined is "Unknown"."""
     index = lm.select("person_id", "index_date", "cirrhosis_date")
     dtype = index.schema["index_date"]
     person = pl.read_parquet(data / "clean/PERSON.parquet")
@@ -211,6 +232,7 @@ def subgroups_at_landmark(lm, data, start):
             cirrhosis=pl.when(pl.col("cirrhosis_date") >= start)
             .then(pl.lit("Incident"))
             .otherwise(pl.lit("Prevalent")),
+            landmark_year=pl.col("index_date").dt.year().cast(pl.String),
         )
         .fill_null("Unknown")
     )
@@ -263,6 +285,21 @@ def landmark_features(lm, data, work_dir, params):
         df.to_parquet(feat_dir / f"{name}.parquet")
     feature_df, _ = combine_features(feat_dir, params["train_params"])
     return feature_df.loc[feature_df.index.isin(lm["person_id"].to_list())]
+
+
+def complete_labs(feature_df, person_ids):
+    """Per patient, whether every one of KEY_LABS was measured in the history
+    window (any statistic of a lab is missing exactly when it was not)."""
+    measured = pd.concat(
+        [feature_df[f"{c}_mean"].notna() for c in KEY_LABS], axis=1
+    ).all(axis=1)
+    measured = measured.reindex(person_ids, fill_value=False)
+    return pl.DataFrame(
+        {
+            "person_id": measured.index.to_numpy(),
+            "complete_labs": np.where(measured, "All measured", "Some missing"),
+        }
+    )
 
 
 def unseen_fold(person_ids, repeat, n_folds):
@@ -919,6 +956,7 @@ def main(params_file="./params.yaml", params_segment_file="./params_segmentation
         else:
             print(" Rebuilding features at the landmark...", flush=True)
             feature_df = landmark_features(lm, data, work_dir, params)
+            labs = complete_labs(feature_df, lm["person_id"].to_list())
             print(" Predicting each fold's test patients...", flush=True)
             pred = predict_out_of_fold(
                 feature_df, X_train, n_models, train_dir, n_folds
@@ -927,6 +965,7 @@ def main(params_file="./params.yaml", params_segment_file="./params_segmentation
                 feature_df, X_train, n_models, data / "train_binary/", n_folds
             )
             previous = landmark
+        lm = lm.join(labs, on="person_id")
         both, labels = paired(pred, lm, score, segmentation, cfg)
         both.to_parquet(work_dir / "predictions.parquet")
         evaluate(both, score, labels, cfg, released, score, output_dir)
