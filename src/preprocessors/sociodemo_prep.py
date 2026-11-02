@@ -1,5 +1,6 @@
 """
-Preprocessor for sociodemo and chronic bps.
+Pipelines for age and sex. Both are required: ColumnValidator raises if the
+column is missing.
 """
 
 import numpy as np
@@ -8,7 +9,6 @@ from sklearn.preprocessing import StandardScaler
 
 from src.preprocessors.columnvalidator import ColumnValidator
 
-# One hot encoder for categories
 sociodemo_age = Pipeline(
     steps=[
         (
@@ -22,7 +22,6 @@ sociodemo_age = Pipeline(
     ]
 )
 
-#
 sociodemo_gender = Pipeline(
     steps=[
         (

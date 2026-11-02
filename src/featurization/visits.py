@@ -1,8 +1,7 @@
 """
-Featurization submodule for visit_occurrence and visit_detail table.
+Visit counts by visit type (full-feature variant).
 """
 
-# %%
 import pandas as pd
 import polars as pl
 
@@ -10,61 +9,17 @@ from src.utils.files import root_folder
 from src.utils.tables import add_concept_name_column
 
 
-# %%
-def count_visit_concepts(
-    excluded_type_concepts=None,
-    included_type_concepts=None,
-    prefix=None,
-    input_dir: str = "data/history/",
-) -> pd.DataFrame:
-    """
-    Count occurrences of sliced ICD10CM codes by patient.
-
-    Maps standard condition_concept_ids to ICD10CM codes, slices them to specified
-    length, and returns patient-level counts in wide format.
-
-    Parameters
-    ----------
-    excluded_type_concepts : list, optional. By default None
-        List of condition_type_concept_ids to exclude from analysis. (ie. Black list)
-    included_type_concepts : list, optional. By default None
-        List of condition_type_concept_ids to include from analysis. (ie. White list)
-    prefix : str, optional. By default None
-        Prefix to append to column names. Useful to avoid column names conflicts.
-    input_dir : str, default = "data/history/"
-        Path to the data directory. Path is relative from git main directory.
-
-    Returns
-    -------
-    pd.DataFrame
-        Wide format DataFrame with person_id as index and sliced ICD10CM codes
-        as columns containing occurrence counts. Missing combinations are filled with 0.
-    """
-    # -- LOAD --
+def count_visit_concepts(prefix=None, input_dir: str = "data/history/") -> pd.DataFrame:
+    """Visits per patient and visit type in the history window, one column per
+    type (its concept name, after prefix); 0 for a type the patient never had."""
     df = pl.read_parquet(root_folder / input_dir / "VISIT_OCCURRENCE.parquet")
     concept = pl.read_parquet(root_folder / input_dir / "CONCEPT.parquet")
-
-    # -- Clean CONDITION OCCURRENCE --
-    # Remove or keep instances of condition_type_concept_id
-    if excluded_type_concepts:
-        df = df.filter(
-            ~(pl.col("condition_type_concept_id").is_in(excluded_type_concepts))
-        )
-    if included_type_concepts:
-        df = df.filter(
-            (pl.col("condition_type_concept_id").is_in(included_type_concepts))
-        )
-
     df = add_concept_name_column(df, "visit_concept_id", concept, output_frame="polars")
 
-    # -- Compute counting and return --
-    # Count visit_concept_names by patient
     df = (
         df.group_by(["person_id", "visit_concept_name"])
         .len()
-        # Pivot to wide format
         .pivot(on="visit_concept_name", index="person_id", values="len")
-        # Fill NaN values with 0 since these represent no events
         .fill_null(0)
     )
 

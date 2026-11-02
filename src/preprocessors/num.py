@@ -1,6 +1,5 @@
 """
-Example preprocessor.
-Simple scaler with 0 imputing intended for counting-based features
+Pipelines for numeric feature tables.
 """
 
 import numpy as np
@@ -10,7 +9,8 @@ from sklearn.preprocessing import RobustScaler, StandardScaler
 
 from src.preprocessors.columnvalidator import ColumnValidator
 
-# Robust Scaler with median imputing
+# Laboratory statistics: robust scaling, then the training median for a test
+# not done in the window (imputed after scaling, so it is the scaled median).
 num_median_robust = Pipeline(
     steps=[
         ("validator", ColumnValidator(default_fill_value=np.nan)),
@@ -22,7 +22,7 @@ num_median_robust = Pipeline(
     ]
 )
 
-# Standard scaler for counting features, filling nans with zero.
+# Counts (full-feature variant): no record means zero.
 count_num = Pipeline(
     steps=[
         ("validator", ColumnValidator(default_fill_value=0)),

@@ -1,14 +1,9 @@
 """
-This script contains functions to generate the cohort of negative patients,
-defined as 'controls', ie outcome = 0.
-
-Related parameters are defined in the 'negative_outcome_params' section
-of 'params.yaml' file.
+Index dates for controls (patients without HCC), drawn from the cases' dates so
+both groups share the calendar (outcome_generation_params.negative_outcome_params).
 """
 
 import numpy as np
-
-# %%
 import polars as pl
 
 
@@ -46,22 +41,17 @@ def get_random_date_from_cases(
     pl.DataFrame
         Controls with randomly assigned index dates (person_id, index_date, outcome)
     """
-    # Create the pool of dates from cases
     date_pool = outcome_cases.get_column("index_date").unique().to_frame()
 
-    # Only controls with eligibility columns, if given
     if eligibility is not None:
         outcome_controls = outcome_controls.join(
             eligibility[0], on="person_id", how="inner"
         )
 
-    # Perform the join to get all valid date candidates
+    # Every case date before the control's death is a candidate
     outcome_controls = (
-        # Join with deaths to get the deaths dates
         outcome_controls.join(deaths, on="person_id", how="left")
-        # Cross join with date_pool to have all possible combinations death_date vs index_date
         .join(date_pool, how="cross")
-        # Retrieve only valid dates
         .filter(
             (pl.col("index_date") < pl.col("death_date"))
             | pl.col("death_date").is_null()
@@ -73,21 +63,15 @@ def get_random_date_from_cases(
     # joins and unique() above keep none)
     outcome_controls = outcome_controls.sort(["person_id", "index_date"])
 
-    # Use NumPy to generate a truly random float for every single row
+    # One uniform draw per candidate; each control keeps its largest
     rng = np.random.default_rng(date_seed)
     random_values = rng.random(len(outcome_controls))
-
-    # Append the random values
-    # Then pick the row with the maximum value for each person
     outcome_controls = (
         outcome_controls.with_columns(rng_val=pl.Series(random_values))
         .filter(pl.col("rng_val") == pl.col("rng_val").max().over("person_id"))
         .select("person_id", "index_date", "outcome")
-        # Handle the rare case of a tie in float values
+        # Ties of two floats are near impossible, but keep one row per person
         .unique(subset=["person_id"])
-    ).select("person_id", "index_date", "outcome")
+    )
 
     return outcome_controls
-
-
-# %%

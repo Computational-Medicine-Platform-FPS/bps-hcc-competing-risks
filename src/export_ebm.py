@@ -94,9 +94,8 @@ def export_pipeline(clf: Pipeline) -> dict:
         "format": FORMAT,
         "classes": ["Event-free", "HCC", "Death or transplant without HCC"],
         "class_order_in_model": [int(c) for c in ebm.classes_],
-        # As ColumnValidator does: a critical feature only matters if it is one
-        # of the training columns (the repo lists gender_concept_id, which the
-        # features name differently, so the pipeline never enforces it).
+        # As ColumnValidator does: a critical feature counts only if it is one
+        # of the training columns
         "critical_features": [
             c for c in validator._critical_features if c in validator.feature_names_
         ],
