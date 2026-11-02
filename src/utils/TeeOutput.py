@@ -21,12 +21,12 @@ def print_params(pname: str, pvalue: dict | str, _n_space=1):
     """
     # If it is a dict, rerun the function
     if isinstance(pvalue, dict):
-        print(f"{' '*_n_space}{pname}:", flush=True)
+        print(f"{' ' * _n_space}{pname}:", flush=True)
         _n_space += 1
         for pname_inner, pvalue_inner in pvalue.items():
             print_params(pname_inner, pvalue_inner, _n_space)
     else:
-        print(f"{' '*_n_space}{pname}: {pvalue}", flush=True)
+        print(f"{' ' * _n_space}{pname}: {pvalue}", flush=True)
 
 
 class TeeOutput:

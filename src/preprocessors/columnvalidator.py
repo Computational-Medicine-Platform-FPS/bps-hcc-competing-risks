@@ -90,7 +90,6 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
 
         # Add missing columns using internal attribute from fit()
         if missing_cols:
-
             # Prepare all missing columns
             missing_data = {
                 col: self._feature_defaults.get(col, self.default_fill_value)

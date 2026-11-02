@@ -40,12 +40,16 @@ def mock_mapped_conditions():
 
 
 def run_function(mock_cond, mock_mapped, **kwargs):
-    with patch(
-        "src.featurization.condition._load_icd10cm_conditions", return_value=mock_cond
-    ), patch(
-        "src.featurization.condition._map_icd10cm_to_group", return_value=mock_mapped
-    ), patch(
-        "polars.read_parquet", return_value=pl.DataFrame()
+    with (
+        patch(
+            "src.featurization.condition._load_icd10cm_conditions",
+            return_value=mock_cond,
+        ),
+        patch(
+            "src.featurization.condition._map_icd10cm_to_group",
+            return_value=mock_mapped,
+        ),
+        patch("polars.read_parquet", return_value=pl.DataFrame()),
     ):
         return flag_icd10cm_groups(**kwargs)
 
@@ -103,28 +107,32 @@ def test_no_duplicate_person_group_pairs(mock_conditions, mock_mapped_conditions
 
 
 def test_excluded_type_concepts_passed_through(mock_conditions, mock_mapped_conditions):
-    with patch(
-        "src.featurization.condition._load_icd10cm_conditions",
-        return_value=mock_conditions,
-    ) as mock_load, patch(
-        "src.featurization.condition._map_icd10cm_to_group",
-        return_value=mock_mapped_conditions,
-    ), patch(
-        "polars.read_parquet", return_value=pl.DataFrame()
+    with (
+        patch(
+            "src.featurization.condition._load_icd10cm_conditions",
+            return_value=mock_conditions,
+        ) as mock_load,
+        patch(
+            "src.featurization.condition._map_icd10cm_to_group",
+            return_value=mock_mapped_conditions,
+        ),
+        patch("polars.read_parquet", return_value=pl.DataFrame()),
     ):
         flag_icd10cm_groups(excluded_type_concepts=[32020])
         mock_load.assert_called_once_with("data/history/", [32020], None)
 
 
 def test_included_type_concepts_passed_through(mock_conditions, mock_mapped_conditions):
-    with patch(
-        "src.featurization.condition._load_icd10cm_conditions",
-        return_value=mock_conditions,
-    ) as mock_load, patch(
-        "src.featurization.condition._map_icd10cm_to_group",
-        return_value=mock_mapped_conditions,
-    ), patch(
-        "polars.read_parquet", return_value=pl.DataFrame()
+    with (
+        patch(
+            "src.featurization.condition._load_icd10cm_conditions",
+            return_value=mock_conditions,
+        ) as mock_load,
+        patch(
+            "src.featurization.condition._map_icd10cm_to_group",
+            return_value=mock_mapped_conditions,
+        ),
+        patch("polars.read_parquet", return_value=pl.DataFrame()),
     ):
         flag_icd10cm_groups(included_type_concepts=[38000245])
         mock_load.assert_called_once_with("data/history/", None, [38000245])
@@ -132,12 +140,12 @@ def test_included_type_concepts_passed_through(mock_conditions, mock_mapped_cond
 
 def test_empty_conditions_returns_empty_dataframe():
     empty = pl.DataFrame({"person_id": [], "icd10_group": []})
-    with patch(
-        "src.featurization.condition._load_icd10cm_conditions", return_value=empty
-    ), patch(
-        "src.featurization.condition._map_icd10cm_to_group", return_value=empty
-    ), patch(
-        "polars.read_parquet", return_value=pl.DataFrame()
+    with (
+        patch(
+            "src.featurization.condition._load_icd10cm_conditions", return_value=empty
+        ),
+        patch("src.featurization.condition._map_icd10cm_to_group", return_value=empty),
+        patch("polars.read_parquet", return_value=pl.DataFrame()),
     ):
         result = flag_icd10cm_groups()
         assert isinstance(result, pd.DataFrame)

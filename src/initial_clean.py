@@ -115,7 +115,6 @@ def get_patients_without_cirrhosis():
     return patients_without_cirrhosis, "person_id", "no cirrhosis"
 
 
-
 def get_patients_monitored_less_than(n_days: int = 180):
     """
     Identify HCC patients with n_days days or less between cirrosis and hcc diagnosis.
@@ -338,7 +337,7 @@ def main(params_file: str = "./params.yaml"):
                 df = df.filter(~pl.col(col).is_in(codes))
                 n_f = df.get_column(col).n_unique()
                 print(
-                    f"\n   - Removed {n_i-n_f} records due to {reason}. ",
+                    f"\n   - Removed {n_i - n_f} records due to {reason}. ",
                     flush=True,
                     end="",
                 )
@@ -356,7 +355,9 @@ def main(params_file: str = "./params.yaml"):
             str_1 = "\nHistory of n:\n"
             str_2 = f" Initial number of unique patients: {n_initial}\n"
             str_3 = f" Remaining number of unique patients: {n_final}\n"
-            str_4 = f" Number of people removed at initial_clean: {n_initial-n_final}\n"
+            str_4 = (
+                f" Number of people removed at initial_clean: {n_initial - n_final}\n"
+            )
 
             history_msg = str_1 + str_2 + str_3 + str_4
 

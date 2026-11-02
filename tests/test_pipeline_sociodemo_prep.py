@@ -107,7 +107,6 @@ class TestPipelineEdgeCases:
 
         return copy.deepcopy(sociodemo_age)
 
-
     def test_age_pipeline_all_same_values(self, fresh_age_pipeline):
         """Test age pipeline when all values are identical."""
         data = pd.DataFrame({"age_at_index_days": [10000, 10000, 10000, 10000]})
@@ -115,7 +114,6 @@ class TestPipelineEdgeCases:
         transformed = fresh_age_pipeline.fit_transform(data)
         # When all values are the same, StandardScaler returns 0
         assert np.allclose(transformed, 0)
-
 
     def test_age_pipeline_extreme_outliers(self, fresh_age_pipeline):
         """Test age pipeline with extreme outliers."""

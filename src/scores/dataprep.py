@@ -343,5 +343,3 @@ def retrieve_shunt_patients(omopdata):
     )
 
     return patients_shunt
-
-

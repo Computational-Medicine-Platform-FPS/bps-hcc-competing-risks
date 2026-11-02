@@ -90,7 +90,6 @@ def main(params_file: str = "./params.yaml"):
     folds_aucs_points = []
 
     for idx in range(N_REPEATS * N_FOLDS):
-
         # Retrieve fold data
         cv_results = joblib_load(input_dir_train / f"models/cv_results_{idx}.pkl")
         estimator = cv_results["estimator"]
@@ -98,7 +97,6 @@ def main(params_file: str = "./params.yaml"):
 
         splits_aucs_points = {}
         for split_name, split_dict in splits_data.items():
-
             X_split = split_dict["X"]
             y_split = split_dict["y"]
 
@@ -107,7 +105,6 @@ def main(params_file: str = "./params.yaml"):
 
             classes_aucs_points = {}
             for i_class, class_name in classes_to_loop.items():
-
                 # -- 0. Define class variables ------------------------
                 y_true_class = y_bin[:, i_class]
                 y_proba_class = y_proba[:, i_class]

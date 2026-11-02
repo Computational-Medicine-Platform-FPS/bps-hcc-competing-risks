@@ -112,7 +112,7 @@ def combine_features(
     for i, (table_file, table_preproc) in enumerate(features_to_use.items()):
         if table_file is None:
             raise ValueError("No files to use. Check features_to_use at params.yaml")
-        print(f" {i+1} {table_file}", end=" ", flush=True)
+        print(f" {i + 1} {table_file}", end=" ", flush=True)
 
         # Retrieve the file
         file_path = input_dir_features / f"{table_file}.parquet"
@@ -124,9 +124,9 @@ def combine_features(
         tmp_file = pd.read_parquet(file_path).set_index("person_id")
 
         # Make sure we have one row per patient
-        assert (
-            not tmp_file.index.has_duplicates
-        ), f"{table_file} has duplicated person_id values."
+        assert not tmp_file.index.has_duplicates, (
+            f"{table_file} has duplicated person_id values."
+        )
 
         print(f"{tmp_file.shape}", flush=True)
 
@@ -341,7 +341,6 @@ def train_cv_folds(
 
     folds = []
     for repeat_idx in range(train_params["n_repeats"]):
-
         # Here we do a StratifiedKFold so folds are different each repetition
         skf = StratifiedKFold(
             n_splits=n_folds,
@@ -414,7 +413,6 @@ def main(params_file: str = "./params.yaml", binary_dir: bool = False):
     save_dir = repo_data_folder / ("train_binary/" if binary_dir else "train/")
     os.makedirs(save_dir, exist_ok=True)
     binary = binary_dir or train_params.get("binary_outcome", False)
-
 
     # Configure scoring
     # TODO: move this to a specific script

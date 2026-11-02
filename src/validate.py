@@ -34,7 +34,6 @@ def main(params_file: str = "./params.yaml"):
     save_dir = repo_data_folder / "validate"
     os.makedirs(save_dir, exist_ok=True)
 
-
     # %%
     # -- Start TeeOutput ----------------------------------------------
     original_stdout = sys.stdout

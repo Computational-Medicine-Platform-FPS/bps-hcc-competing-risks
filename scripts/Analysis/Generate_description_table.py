@@ -8,6 +8,7 @@ import yaml
 from dotenv import find_dotenv
 from tableone import TableOne
 
+from src.cohort import cohort_table
 from src.scores.dataprep import (
     gen_scores_raw,
     load_exp_omopdata,
@@ -15,7 +16,6 @@ from src.scores.dataprep import (
 from src.scores.score_computation import (
     pivot_data,
 )
-from src.cohort import cohort_table
 from src.utils.icd import translate_icd9
 
 # %%
@@ -33,7 +33,6 @@ rev_dict = {
 # %%
 # rev = "ternary_30-1095_main-features"
 for rev in rev_dict:
-
     print(f"{rev}")
     with dvc.api.open("./params.yaml", rev=rev, mode="rb") as f:
         params = yaml.safe_load(f)

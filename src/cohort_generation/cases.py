@@ -78,19 +78,19 @@ def genby_record_presence(
         ~pl.col(target_column).is_in(target_concept_ids)
     ).get_column(target_id_column)
 
-    assert case_patients.issubset(
-        all_patients
-    ), "Some case patients are not in PERSON table"
+    assert case_patients.issubset(all_patients), (
+        "Some case patients are not in PERSON table"
+    )
 
     # -- Retrieve everyone else
     control_patients = set(person_table["person_id"]).difference(case_patients)
 
-    assert control_patients.issubset(
-        all_patients
-    ), "Some control patients are not in PERSON table"
-    assert control_patients.isdisjoint(
-        case_patients
-    ), "Some patients are both in case and control groups"
+    assert control_patients.issubset(all_patients), (
+        "Some control patients are not in PERSON table"
+    )
+    assert control_patients.isdisjoint(case_patients), (
+        "Some patients are both in case and control groups"
+    )
 
     # %%
     # == CREATE OUTCOME TABLE =========================================

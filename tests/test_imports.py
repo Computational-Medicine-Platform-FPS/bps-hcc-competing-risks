@@ -7,7 +7,6 @@ Unit testing for utils module.
 
 def test_import_general():
 
-
     assert True
 
 

@@ -210,12 +210,12 @@ class TestIndexIntegrity:
 
         for repeat_idx, test_indices in by_repeat.items():
             counts = Counter(test_indices)
-            assert (
-                len(counts) == n
-            ), f"Repeat {repeat_idx}: not all samples appeared in test"
-            assert all(
-                c == 1 for c in counts.values()
-            ), f"Repeat {repeat_idx}: some samples appeared in test more than once"
+            assert len(counts) == n, (
+                f"Repeat {repeat_idx}: not all samples appeared in test"
+            )
+            assert all(c == 1 for c in counts.values()), (
+                f"Repeat {repeat_idx}: some samples appeared in test more than once"
+            )
 
     def test_validate_size_respected_approximately(
         self, simple_pipeline, classification_data, train_params, gen_params

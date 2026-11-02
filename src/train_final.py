@@ -60,19 +60,19 @@ import pandas as pd
 import polars as pl
 from sklearn.metrics import make_scorer, matthews_corrcoef
 
+from src.cohort import eligible_at, entry_lag_days, study_start
 from src.export_ebm import export_pipeline
 from src.models.models import models
-from src.cohort import eligible_at, entry_lag_days, study_start
 from src.run_score_comparison import (
     T_MONTHS,
     cif_by_group,
     fit_recalibration,
     landmark_features,
-    with_years_since_diagnosis,
     over_repeats,
     predict_out_of_fold,
     recalibrate_repeat,
     released_design,
+    with_years_since_diagnosis,
 )
 from src.train import build_pipeline, combine_features, compute_sample_weights
 from src.utils.files import read_params

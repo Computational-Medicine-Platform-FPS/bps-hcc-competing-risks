@@ -5,6 +5,7 @@ from pathlib import Path
 import pandas as pd
 import polars as pl
 import yaml
+
 # The repository root, which data paths are relative to
 root_folder = Path(__file__).resolve().parents[2]
 
@@ -124,7 +125,6 @@ def read_population_table(
         return df
     else:
         raise ValueError("Requested output_frame not supported")
-
 
 
 def read_history_table(

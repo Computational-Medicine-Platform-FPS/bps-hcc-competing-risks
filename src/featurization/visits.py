@@ -60,7 +60,8 @@ def count_visit_concepts(
     # -- Compute counting and return --
     # Count visit_concept_names by patient
     df = (
-        df.group_by(["person_id", "visit_concept_name"]).len()
+        df.group_by(["person_id", "visit_concept_name"])
+        .len()
         # Pivot to wide format
         .pivot(on="visit_concept_name", index="person_id", values="len")
         # Fill NaN values with 0 since these represent no events

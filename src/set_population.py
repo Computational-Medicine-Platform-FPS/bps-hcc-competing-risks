@@ -217,9 +217,9 @@ def main(params):
     # build the target_table identifier
     target_id_column = f"{positive_outcome['target_table'].lower()}_id"
 
-    assert (
-        target_id_column in target_table.columns
-    ), f"{target_id_column} not present in target_table"
+    assert target_id_column in target_table.columns, (
+        f"{target_id_column} not present in target_table"
+    )
 
     # Retrieve the cases
     outcome_cases, outcome_controls, target_table_keep_id = (
@@ -330,7 +330,8 @@ def main(params):
                 .alias("outcome"),
                 # index_date column
                 # If death_date is null, leave as is
-                pl.when(pl.col("death_date").is_null()).then(pl.col("index_date"))
+                pl.when(pl.col("death_date").is_null())
+                .then(pl.col("index_date"))
                 # If CASE A or B, change the index_date
                 .when(case_A | case_B)
                 .then(pl.col("death_date"))
@@ -406,7 +407,7 @@ def main(params):
     print(f" Initial number of unique patients: {n_ppl_initial}", flush=True)
     print(f" Remaining number of unique patients: {n_ppl_remaining}", flush=True)
     print(
-        f" Number of people without an outcome or a positive outcome before the study period: {n_ppl_initial-n_ppl_remaining}",
+        f" Number of people without an outcome or a positive outcome before the study period: {n_ppl_initial - n_ppl_remaining}",
         flush=True,
     )
 
@@ -461,7 +462,7 @@ def main(params):
                 )
             )
             print(
-                f" -> Removed {_n_init-df.shape[0]} records used in outcome generation."
+                f" -> Removed {_n_init - df.shape[0]} records used in outcome generation."
             )
 
         # -- Save

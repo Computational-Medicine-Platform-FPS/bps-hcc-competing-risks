@@ -133,7 +133,7 @@ def print_metrics_summary(df: pl.DataFrame, splits=("test",)):
             print(
                 f"\nSplit: {split.upper()}  |  Class: {cls}  |  N Repeats: {n_repeats}  |  N Folds: {n_folds}"
             )
-            print(f"\nConfusion Matrix Breakdown: \n{'-'*72}")
+            print(f"\nConfusion Matrix Breakdown: \n{'-' * 72}")
             m, s = get(split, cls, "TNR")
             print(
                 f"{'True Negative Rate (TNR)':<33}: {m:>7.4f} ± {s:.4f} (Specificity)"
@@ -156,7 +156,7 @@ def print_metrics_summary(df: pl.DataFrame, splits=("test",)):
             print(
                 f"{'False Negative Rate (FNR)':<33}: {m:>7.4f} ± {s:.4f} (Miss Rate, Type II Error)"
             )
-            print(f"{'-'*72}")
+            print(f"{'-' * 72}")
             m, s = get(split, cls, "PV")
             print(f"{'Prevalence':<33}: {m:>7.4f} ± {s:.4f}")
             m, s = get(split, cls, "ACC")
@@ -177,14 +177,14 @@ def print_metrics_summary(df: pl.DataFrame, splits=("test",)):
             print(f"{'Informedness':<33}: {m:>7.4f} ± {s:.4f} (Youden's J Statistic)")
             m, s = get(split, cls, "MCC")
             print(f"{'MCC - Phi Coefficient':<33}: {m:>7.4f} ± {s:.4f}")
-            print(f"{'-'*72}")
+            print(f"{'-' * 72}")
             m, s = get(split, cls, "LR_plus")
             print(f"{'Positive Likelihood Ratio (LR+)':<33}: {m:>7.4f} ± {s:.4f}")
             m, s = get(split, cls, "LR_minus")
             print(f"{'Negative Likelihood Ratio (LR-)':<33}: {m:>7.4f} ± {s:.4f}")
             m, s = get(split, cls, "DOR")
             print(f"{'Diagnostic Odds Ratio (DOR)':<33}: {m:>7.4f} ± {s:.4f}")
-            print(f"{'-'*72}\n")
+            print(f"{'-' * 72}\n")
 
     return metric_order
 
@@ -367,7 +367,6 @@ def plot_roc_pr_curves(folds_aucs_points, metrics_df, classes_to_loop, CLASS_COL
     for split_name, (ax_roc, ax_pr) in axes_dict.items():
         for fold_idx, _ in enumerate(folds_aucs_points):
             for i_class, class_name in classes_to_loop.items():
-
                 tmp_points = folds_aucs_points[fold_idx][split_name][class_name]
                 ax_roc.plot(
                     tmp_points["fpr_roc"],

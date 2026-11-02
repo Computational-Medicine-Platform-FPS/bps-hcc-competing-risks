@@ -86,5 +86,3 @@ def sociodemo_age_features(
     )
 
     return df.to_pandas()
-
-

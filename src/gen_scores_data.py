@@ -129,13 +129,13 @@ def main(
     print("Distribution of end dates:")
     remaining = events["person_id"].n_unique()
     val = events.filter(pl.col("event") == 1).n_unique()
-    print(f" Due to hcc:                 {val:>7} ({val/remaining*100:>4.1f}%)")
+    print(f" Due to hcc:                 {val:>7} ({val / remaining * 100:>4.1f}%)")
     val = events.filter(pl.col("event") == 2).n_unique()
-    print(f" Due to death or transplant: {val:>7} ({val/remaining*100:>4.1f}%)")
+    print(f" Due to death or transplant: {val:>7} ({val / remaining * 100:>4.1f}%)")
     # val = events.filter(pl.col("event") == 3).n_unique()
     # print(f" Due to transplant:          {val:>7} ({val/remaining*100:>4.1f}%)")
     val = events.filter(pl.col("event") == 0).n_unique()
-    print(f" Censored:                   {val:>7} ({val/remaining*100:>4.1f}%)")
+    print(f" Censored:                   {val:>7} ({val / remaining * 100:>4.1f}%)")
 
     # %%
     print("Saving data...", flush=True)

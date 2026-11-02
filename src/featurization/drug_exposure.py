@@ -235,7 +235,7 @@ def create_drug_concept_map(
     print(f"Original concepts: {original_count}")
     print(f"Successfully mapped to RxNorm ingredients: {mapped_count}")
     print(
-        f"Unmapped concepts: {unmapped_count} ({unmapped_count/original_count*100:.2f}%)"
+        f"Unmapped concepts: {unmapped_count} ({unmapped_count / original_count * 100:.2f}%)"
     )
 
     # Get list of unmapped concept_ids if needed
@@ -334,7 +334,8 @@ def count_active_ingredient(
     # -- Compute counting and return --
     # Count occurrences by patient and specified column
     df = (
-        df.group_by(["person_id", "ingredient"]).len()
+        df.group_by(["person_id", "ingredient"])
+        .len()
         # Pivot to wide format
         .pivot(on="ingredient", index="person_id", values="len")
         # Fill NaN values with 0 since these represent no events
