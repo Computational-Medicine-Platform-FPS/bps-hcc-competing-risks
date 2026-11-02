@@ -150,3 +150,20 @@ refit the recalibration (at least its baseline risk) before use.
 `make format` (ruff), `make test` (pytest). The pre-commit hooks refuse large
 files, private keys and patient identifiers, and a git filter strips notebook
 outputs, which may hold patient data.
+
+
+## Personnel
+
+### Contributors
+
+Isidoro Gutiérrez-Álvarez [![ORCID](https://img.shields.io/badge/orcid-0000--0002--9078--3007-A6CE39?style=for-the-badge&logo=orcid&logoColor=white)](https://orcid.org/0000-0002-9078-3007)
+
+### Scientific Management
+Carlos Loucera [![ORCID](https://img.shields.io/badge/orcid-0000--0001--9598--6965-A6CE39?style=for-the-badge&logo=orcid&logoColor=white)](https://orcid.org/0000-0001-9598-6965)
+
+### Management
+Joaquin Dopazo [![ORCID](https://img.shields.io/badge/orcid-0000--0003--3318--120X-A6CE39?style=for-the-badge&logo=orcid&logoColor=white)](https://orcid.org/0000-0003-3318-120X)
+
+### Clinical Management
+Manuel romero [![ORCID](https://img.shields.io/badge/orcid-0000--0001--8494--8947-A6CE39?style=for-the-badge&logo=orcid&logoColor=white)](https://orcid.org/0000-0001-8494-8947)
+
