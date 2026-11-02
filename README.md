@@ -105,14 +105,16 @@ it is out of date.
 ## Reproducing the paper
 
 1. `pixi run dvc repro`: cohort, cross-validated models, the comparison with the
-   scores, the deployment model, Table 1, the flow counts and the glass-box
-   aggregates.
+   scores, the deployment model, the sensitivity analyses (recalibration by sex
+   and at time zeros without a lab visit; leave-one-province-out validation),
+   Table 1, the flow counts and the glass-box aggregates.
 2. `bash exprun_helper_scripts/exprun_model_variants.sh`: the binary,
    pair-interaction and full-record variants as DVC experiments, then
    `pixi run python scripts/Analysis/Compare_models.py` for their comparison.
 3. Bring the aggregates out of the secure environment into `remote_results/`
-   (`score_comparison/`, the CSVs of `final_model/`, `paper/` from
-   `data/analysis/paper/`, `glassbox/`) and draw the figures locally with
+   (`score_comparison/`, the CSVs of `final_model/`, `calibration_sensitivity/`,
+   `province_validation/`, `paper/` from `data/analysis/paper/`, `glassbox/`)
+   and draw the figures locally with
    `scripts/Analysis/Plot_paper_{design,glassbox,deploy}.py` and
    `Plot_score_comparison.py --input remote_results/score_comparison`; each
    script's `--help` lists its inputs.
