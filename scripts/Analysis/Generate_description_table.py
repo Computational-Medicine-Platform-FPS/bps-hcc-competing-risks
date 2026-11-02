@@ -106,9 +106,7 @@ Autoimmune_expr = pl.col("condition_source_value").str.slice(0, 5).is_in(
 viral_hepatitis_codes = ["B15", "B16", "B17", "B18", "B19"]
 # Hepatitis C Virus
 HCV_expr = (
-    pl.col("condition_source_value")
-    .str.slice(0, 5)
-    .is_in(["B17.1", "B18.2", "B19.2"])
+    pl.col("condition_source_value").str.slice(0, 5).is_in(["B17.1", "B18.2", "B19.2"])
 )
 # Hepatitis B Virus
 HBV_expr = (
