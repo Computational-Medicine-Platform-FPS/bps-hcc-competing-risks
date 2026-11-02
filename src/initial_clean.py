@@ -115,45 +115,6 @@ def get_patients_without_cirrhosis():
     return patients_without_cirrhosis, "person_id", "no cirrhosis"
 
 
-def get_patients_without_alpha1_marker():
-    """
-    The measurement 3039783-OMOP, Alpha-1-fetoprotein.tumor marker [Mass/volume]
-    in Serum or Plasma, seems to be a good feature.
-
-    It might be interesting to test what happens if we only include ppl with at
-    least one measurement of it.
-
-    This function returns those patients that DO NOT HAVE any measurement of this
-    marker, so only people with at least 1 remain.
-    """
-
-    # -- Params -------------------------------------------------------
-    code_alpha1 = [3039783]
-
-    # -- Read tables --------------------------------------------------
-    meas: pl.DataFrame = read_raw_table("MEASUREMENT", output_frame="polars")
-
-    # Get patients with HCC who don't have cirrhosis
-    patients_without_alpha1 = (
-        meas.group_by("person_id")
-        .agg(
-            [
-                pl.col("measurement_concept_id")
-                .is_in(code_alpha1)
-                .any()
-                .alias("has_alpha1"),
-            ]
-        )
-        .filter(~pl.col("has_alpha1"))
-        .get_column("person_id")
-        .unique()
-        .to_list()
-    )
-    # Return the list of patients that need to be removed because they
-    # DO NOT HAVE any alpha1 measurements
-    # Also returns the column where these patients codes are
-    return patients_without_alpha1, "person_id", "no alpha1"
-
 
 def get_patients_monitored_less_than(n_days: int = 180):
     """
@@ -323,10 +284,6 @@ def main(params_file: str = "./params.yaml"):
     if clean_params.get("remove_hcc_without_cirrhosis", False):
         print(" - remove patients with hcc but without cirrhosis")
         codes_to_remove.append(get_patients_with_hcc_without_cirrhosis())
-
-    if clean_params.get("remove_without_alpha1", False):
-        print(" - remove patients with no alpha-1-fetoprotein marker")
-        codes_to_remove.append(get_patients_without_alpha1_marker())
 
     if clean_params.get("patients_monitored_less_than", False):
         n_days = clean_params["patients_monitored_less_than"]

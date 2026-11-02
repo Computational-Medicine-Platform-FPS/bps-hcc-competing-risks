@@ -129,38 +129,6 @@ def read_population_table(
         raise ValueError("Requested output_frame not supported")
 
 
-def read_population_clean_table(
-    omop_table_name: str, output_frame: str = "pandas"
-) -> pd.DataFrame | pl.DataFrame:
-    """Reads a file from the set_population stage and returns
-    a dataframe with its contents.
-
-    Parameters
-    ----------
-    omop_table_name : str
-        Name of the requested OMOP table
-    output_frame : str, default pandas
-        Type of dataframe to return. Currently supports:
-        - pandas dataframe
-        - polars dataframe
-
-    Returns
-    -------
-    pd.DataFrame
-        Dataframe with the data contained in the OMOP table
-    """
-
-    params = read_params(root_folder / "params.yaml")
-    repo_data_folder = root_folder / params["general_params"]["repo_data_folder"]
-    filename = f"{repo_data_folder}/population_clean/{omop_table_name}.parquet"
-    df = pl.read_parquet(filename)
-    if output_frame == "pandas":
-        return df.to_pandas()
-    elif output_frame == "polars":
-        return df
-    else:
-        raise ValueError("Requested output_frame not supported")
-
 
 def read_history_table(
     omop_table_name: str, output_frame: str = "pandas"

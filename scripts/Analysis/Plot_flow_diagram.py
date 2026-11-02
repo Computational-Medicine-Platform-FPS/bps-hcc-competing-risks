@@ -8,7 +8,7 @@ data and functions (not typed in):
   parameters, each counting the patients not already excluded (checked against
   data/clean);
 - the cohort (src/cohort.py cohort_table: adults with a datable follow-up);
-- the analytical cohort (data/population_clean/outcome.parquet): eligible at a
+- the analytical cohort (data/population/outcome.parquet): eligible at a
   prediction date in the study period, by outcome, deaths and liver
   transplants without HCC told apart by the event that ended the follow-up.
 
@@ -44,8 +44,6 @@ def initial_exclusions(clean_params):
         steps.append(initial_clean.get_patients_without_cirrhosis())
     if clean_params.get("remove_hcc_without_cirrhosis", False):
         steps.append(initial_clean.get_patients_with_hcc_without_cirrhosis())
-    if clean_params.get("remove_without_alpha1", False):
-        steps.append(initial_clean.get_patients_without_alpha1_marker())
     if clean_params.get("patients_monitored_less_than", False):
         n_days = clean_params["patients_monitored_less_than"]
         steps.append(initial_clean.get_patients_monitored_less_than(n_days))
@@ -79,7 +77,7 @@ def main():
     n_cohort = cohort.height
 
     # -- The cohort to the analytical cohort --
-    outcome = pl.read_parquet(data / "population_clean/outcome.parquet")
+    outcome = pl.read_parquet(data / "population/outcome.parquet")
     n_final = outcome.height
     # An event (HCC, death, transplant) before the first index date
     early = cohort.filter(

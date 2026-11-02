@@ -409,7 +409,7 @@ def main(params_file: str = "./params.yaml", binary_dir: bool = False):
 
     # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
-    input_dir_outcome = repo_data_folder / "population_clean/"
+    input_dir_outcome = repo_data_folder / "history/"
     input_dir_features = repo_data_folder / "features/"
     save_dir = repo_data_folder / ("train_binary/" if binary_dir else "train/")
     os.makedirs(save_dir, exist_ok=True)

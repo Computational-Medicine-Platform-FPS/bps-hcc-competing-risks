@@ -32,7 +32,7 @@ def load_exp(rev):
     return exps
 
 
-def load_exp_omopdata(rev: str, stage="population_clean"):
+def load_exp_omopdata(rev: str, stage="population"):
 
     # Load raw data
     with dvc.api.open(f"data/{stage}/CONCEPT.parquet", rev=rev, mode="rb") as f:

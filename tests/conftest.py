@@ -19,7 +19,7 @@ END_DATE_OUTCOME = datetime.datetime(2024, 12, 31)
 @pytest.fixture
 def test_data_dir(tmp_path):
     """Create a temporary directory structure for testing."""
-    for folder in ["population_clean", "features", "train"]:
+    for folder in ["history", "features", "train"]:
         foder_dir = tmp_path / folder
         foder_dir.mkdir()
     return tmp_path
@@ -88,7 +88,7 @@ def sample_outcome(test_data_dir):
         {"person_id": person_id, "index_date": random_dates, "outcome": outcome}
     )
 
-    file_path = test_data_dir / "population_clean" / "outcome.parquet"
+    file_path = test_data_dir / "history" / "outcome.parquet"
     df.write_parquet(file_path)
     return file_path
 

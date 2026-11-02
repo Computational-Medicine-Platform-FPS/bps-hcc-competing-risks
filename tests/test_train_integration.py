@@ -35,7 +35,7 @@ def test_full_processing(
     with patch("dvclive.Live.save_dvc_exp"):
         main(sample_params_file)
 
-    outcome = pd.read_parquet(test_data_dir / "population_clean" / "outcome.parquet")
+    outcome = pd.read_parquet(test_data_dir / "history" / "outcome.parquet")
     y = pd.read_parquet(test_data_dir / "train" / "y.parquet")
     X = pd.read_parquet(test_data_dir / "train" / "X.parquet")
     cv_results = joblib.load(test_data_dir / "train" / "cv_results.pkl")

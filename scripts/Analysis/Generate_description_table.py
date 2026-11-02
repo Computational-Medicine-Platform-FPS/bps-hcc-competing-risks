@@ -57,7 +57,7 @@ for rev in rev_dict:
 
     # # %%
     # # Check number of distinct ppl in different data stages and revs
-    # for s in ["history", "population_clean"]:
+    # for s in ["history", "population"]:
     #     for r in rev_dict:
     #         tmp_data = load_exp_omopdata(r, stage=s)
     #         unique_patients = tmp_data["measurement_raw"].get_column("person_id").n_unique()
