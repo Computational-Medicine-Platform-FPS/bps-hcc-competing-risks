@@ -32,7 +32,6 @@ tables and a figure to data/analysis/model_comparison/; on the remote:
     ./sync.sh py scripts/Analysis/Compare_models.py
 """
 
-# %%
 import pathlib
 import re
 
@@ -207,6 +206,5 @@ def main():
         fig.savefig(OUTDIR / f"model_comparison.{ext}", dpi=300)
 
 
-# %%
 if __name__ == "__main__":
     main()

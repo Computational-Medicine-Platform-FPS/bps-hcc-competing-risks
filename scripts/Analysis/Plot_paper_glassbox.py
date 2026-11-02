@@ -22,7 +22,6 @@ Prints the numbers the legends quote (ED2 correlations).
         --input remote_results/glassbox --output .local/figures
 """
 
-# %%
 import argparse
 import pathlib
 
@@ -507,7 +506,6 @@ def main(src, out):
     print(pd.read_csv(src / "model_size.csv").to_string(index=False))
 
 
-# %%
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument(

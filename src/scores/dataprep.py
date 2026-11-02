@@ -2,8 +2,6 @@
 data preparation script for computation of scores
 """
 
-# %%
-
 import dvc.api
 import polars as pl
 
@@ -15,7 +13,6 @@ from src.utils.tables import add_concept_name_column
 def load_exp_omopdata(stage: str = "population", rev: str | None = None):
     """The OMOP tables of a pipeline stage, from the workspace or a git/DVC rev."""
 
-    # Load raw data
     with dvc.api.open(f"data/{stage}/CONCEPT.parquet", rev=rev, mode="rb") as f:
         concept = pl.read_parquet(f)
     with dvc.api.open(f"data/{stage}/LOCATION.parquet", rev=rev, mode="rb") as f:
@@ -51,7 +48,6 @@ def load_exp_omopdata(stage: str = "population", rev: str | None = None):
 
 def prepare_person(omopdata: dict):
 
-    # Unravel for convenience
     person = omopdata["person_raw"]
     concept = omopdata["concept"]
     location = omopdata["location"]
@@ -81,7 +77,6 @@ def prepare_person(omopdata: dict):
 
 def prepare_measurement(omopdata: dict):
 
-    # Unravel for convenience
     measurement_raw = omopdata["measurement_raw"]
     concept = omopdata["concept"]
 
@@ -270,7 +265,6 @@ def gen_scores_raw(omopdata) -> pl.DataFrame:
             on="person_id",
             how="left",
         )
-        # Compute age
         .with_columns(
             (
                 (pl.col("measurement_date") - pl.col("birth_datetime")).dt.total_days()

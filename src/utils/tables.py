@@ -1,11 +1,9 @@
 """This script contains functions that help with OMOP tables processing."""
 
-# %%
 import pandas as pd
 import polars as pl
 
 
-# %%
 def get_date_columns(df: pl.DataFrame | pd.DataFrame) -> tuple:
     """Try to retrieve date columns from an OMOP table.
     Raise an error if not found.
@@ -36,7 +34,6 @@ def get_date_columns(df: pl.DataFrame | pd.DataFrame) -> tuple:
     return start_date_col, end_date_col
 
 
-# %%
 def getfilter_between_start_end(
     df: pl.DataFrame | pd.DataFrame,
     start_date: str,
@@ -75,7 +72,6 @@ def getfilter_between_start_end(
             f"Invalid date format: '{end_date}' must be in YYYY-MM-DD format"
         ) from e
 
-    # Retrieve the name of columns
     start_date_col, _end_date_col = get_date_columns(df)
     # Define start and end condition to filter the dataframe
     filter_start = pl.col(start_date_col) >= start_date
@@ -84,7 +80,6 @@ def getfilter_between_start_end(
     return filter_start, filter_end
 
 
-# %%
 def getfilter_type_concept(
     df: pl.DataFrame | pd.DataFrame,
     protected_type_concept: list,
@@ -115,7 +110,6 @@ def getfilter_type_concept(
     return pl.col(type_concept_col).is_in(protected_type_concept)
 
 
-# %%
 def add_concept_name_column(
     df: pl.DataFrame | pd.DataFrame,
     concept_id_column: str,
@@ -145,7 +139,6 @@ def add_concept_name_column(
     ValueError
         If concept_id_column doesn't contain "concept_id" or output_frame is invalid.
     """
-    # Transform from pandas if needed
     if isinstance(df, pd.DataFrame):
         df = pl.from_pandas(df)
     if isinstance(concept, pd.DataFrame):
@@ -167,7 +160,6 @@ def add_concept_name_column(
         how="left",
     ).rename({"concept_name": concept_name_columm})
 
-    # Return with appropriate dataframe
     if output_frame == "pandas":
         return df.to_pandas()
     elif output_frame == "polars":

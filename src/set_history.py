@@ -60,7 +60,6 @@ def filter_history(
     pl.DataFrame
         Filtered dataframe
     """
-    # Tranform from pandas if needed
     if isinstance(df, pd.DataFrame):
         df = pl.from_pandas(df)
 
@@ -113,7 +112,6 @@ def main(params):
         "outcome",
         "LOCATION",
     ]
-    # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
     input_dir = repo_data_folder / "population/"
     output_dir = repo_data_folder / "history/"
@@ -182,13 +180,11 @@ def main(params):
         # -- Save
         df.write_parquet(output_dir / f)
 
-    # -- Restore original stdout and close file -----------------------
     print("Done!")
     sys.stdout = original_stdout
     tee.close()
 
 
-# %%
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Generates outcome file from a cohort."
@@ -203,4 +199,3 @@ if __name__ == "__main__":
 
     params = read_params(args.parameters_file)
     main(params)
-    # %%

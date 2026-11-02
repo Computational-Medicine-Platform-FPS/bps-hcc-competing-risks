@@ -36,7 +36,6 @@ Writes to data/analysis/paper/glassbox/:
     pixi run python scripts/Analysis/Extract_glassbox.py
 """
 
-# %%
 import argparse
 import pathlib
 import re
@@ -602,7 +601,6 @@ def main(out):
     print(f"written to {out}")
 
 
-# %%
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument(

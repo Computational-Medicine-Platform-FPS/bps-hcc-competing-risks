@@ -52,7 +52,6 @@ def calculate_confusion_matrix_metrics(cm):
     LR_minus = FNR / TNR if TNR > 0 else float("inf")
     DOR = LR_plus / LR_minus if LR_minus > 0 else float("inf")
 
-    # Return metrics as dictionary
     return {
         "TNR": TNR,
         "TPR": TPR,

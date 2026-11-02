@@ -30,8 +30,6 @@ from src.utils.files import read_params, read_raw_table
 from src.utils.icd import CIRRHOSIS_CODES, translate_icd9
 from src.utils.TeeOutput import TeeOutput, print_params
 
-# %%
-
 
 def get_patients_with_hcc_without_cirrhosis():
     """Some patients have hepatocarcinoma, but do not have
@@ -244,7 +242,6 @@ def get_patients_with_pregnancy():
     )
 
 
-# %%
 def main(params_file: str = "./params.yaml"):
 
     # -- Parameters ---------------------------------------------------
@@ -253,7 +250,6 @@ def main(params_file: str = "./params.yaml"):
     gen_params = params["general_params"]
     clean_params = params.get("initial_clean_params") or {}
 
-    # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
     input_dir = repo_data_folder / "raw/"
     output_dir = repo_data_folder / "clean/"
@@ -272,7 +268,6 @@ def main(params_file: str = "./params.yaml"):
 
     # -- Retrieve codes to remove -------------------------------------
     print("Initial clean stage will:", flush=True)
-    # Initialize the codes_to_remove
     codes_to_remove = []
 
     # -- Add here more if clauses to add cleaning functions
@@ -295,12 +290,9 @@ def main(params_file: str = "./params.yaml"):
 
     # -- Clean the files ----------------------------------------------
 
-    # Get the columns to be checked
     cols_to_check = [col for _codes, col, _reason in codes_to_remove]
-    # Remove duplices
     cols_to_check = list(set(cols_to_check))
 
-    # Iterate over the files
     print("Cleaning files...", flush=True, end="")
     for f in os.listdir(input_dir):
         print(f"\n - {f}: ", flush=True, end="")
@@ -344,7 +336,6 @@ def main(params_file: str = "./params.yaml"):
             else:
                 pass
 
-        # Save the file after processing
         df.write_parquet(output_dir / f)
 
         # -- History of n ---------------------------------------------
@@ -364,7 +355,6 @@ def main(params_file: str = "./params.yaml"):
     # Report history of n:
     print(history_msg)
 
-    # -- Restore original stdout and close file -----------------------
     sys.stdout = original_stdout
     tee.close()
 
@@ -381,5 +371,3 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     main(args.parameters_file)
-
-    # %%

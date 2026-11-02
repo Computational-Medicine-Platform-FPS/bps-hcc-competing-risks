@@ -24,7 +24,6 @@ alike; controls draw their index dates among those
     - outcome: Bool indicating if the patient has the main diagnosis (1) or not (0).
 """
 
-# %%
 import argparse
 import os
 import pathlib
@@ -47,7 +46,6 @@ from src.utils.tables import (
 from src.utils.TeeOutput import TeeOutput, print_params
 
 
-# %%
 def filter_population(
     df: pd.DataFrame | pl.DataFrame,
     start_date: str,
@@ -85,7 +83,6 @@ def filter_population(
         Series of bools indicating which records fulfil the conditions
     """
     # == PREPARATION ==================================================
-    # Convert to polars if needed
     if isinstance(df, pd.DataFrame):
         df = pl.from_pandas(df)
 
@@ -112,7 +109,6 @@ def filter_population(
     return filtered_df
 
 
-# %%
 def main(params):
 
     # -- Parameters ---------------------------------------------------
@@ -136,7 +132,6 @@ def main(params):
         "LOCATION",
     ]
 
-    # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
     input_dir = repo_data_folder / "clean/"
     output_dir = repo_data_folder / "population/"
@@ -395,7 +390,6 @@ def main(params):
     # Get number of initial ppl
     n_ppl_initial = person_table.select(pl.col("person_id")).n_unique()
 
-    # Resave
     person_table = person_table.filter(pl.col("person_id").is_in(ppl_outcome))
     person_table.write_parquet(output_dir / "PERSON.parquet")
 
@@ -468,7 +462,6 @@ def main(params):
         # -- Save
         df.write_parquet(output_dir / f)
 
-    # -- Restore original stdout and close file -----------------------
     print("Done!")
     sys.stdout = original_stdout
     tee.close()
@@ -488,5 +481,3 @@ if __name__ == "__main__":
 
     params = read_params(args.parameters_file)
     main(params)
-
-    # %%

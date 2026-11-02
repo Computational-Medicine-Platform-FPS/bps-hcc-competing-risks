@@ -14,7 +14,6 @@ Prints the numbers the legend quotes.
     pixi run python scripts/Analysis/Plot_paper_deploy.py
 """
 
-# %%
 import argparse
 import pathlib
 
@@ -220,7 +219,6 @@ def main(sc, fm, gb, out):
     print(end.groupby("group")[["cif_hcc", "cif_death"]].median().round(3))
 
 
-# %%
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument(

@@ -3,7 +3,6 @@ Code to train the model in the pipeline.
 Relies on the parameters on params.yaml
 """
 
-# %%
 import argparse
 import os
 import pathlib
@@ -94,7 +93,6 @@ def combine_features(
         - transformers : list of tuples
             List of (name, preprocessor, columns) tuples for each feature table
     """
-    # Unpack params
     features_to_use = train_params["features_to_use"]
 
     # Make sure input_dir_features is a path
@@ -114,7 +112,6 @@ def combine_features(
             raise ValueError("No files to use. Check features_to_use at params.yaml")
         print(f" {i + 1} {table_file}", end=" ", flush=True)
 
-        # Retrieve the file
         file_path = input_dir_features / f"{table_file}.parquet"
 
         # Check if file exists
@@ -185,7 +182,6 @@ def resolve_model_params(model_params: dict | None, scoring: dict) -> dict:
 
 def compute_sample_weights(y_train):
     "Compute sample weights for the model"
-    # Sample Weights
     # HCC is usually around 4%, force the model to pay attention
     clases, conteos = np.unique(y_train, return_counts=True)
     total_muestras = len(y_train)
@@ -272,7 +268,6 @@ def fit_fold(
     original_validate_idx = [train_validate_idx[i] for i in validate_idx]
     original_train_idx = [train_validate_idx[i] for i in train_idx]
 
-    # Save indices and bookkeeping
     cv_results["repeat"] = repeat_idx
     cv_results["fold"] = fold_idx
     cv_results["indices"] = {
@@ -281,7 +276,6 @@ def fit_fold(
         "test": np.array(test_idx),
     }
 
-    # Define dictionary to run at fit time
     fit_params = {}
     if train_params.get("train_with_class_weight", False):
         # Compute the weights so we pay more attention to underrepresented classes
@@ -382,31 +376,26 @@ def save_results(
     y : pd.Series
         Target variable
     """
-    # Save train data
     pd.DataFrame(X).to_parquet(save_dir / "X.parquet")
     pd.DataFrame(y).to_parquet(save_dir / "y.parquet")
 
-    # Save cv_results
     os.makedirs(save_dir / "models/")
     for n_exp, cv_results in enumerate(cv_results_all):
         with open(save_dir / f"models/cv_results_{n_exp}.pkl", "wb") as f:
             dump(cv_results, f, protocol=5)
 
 
-# %%
 def main(params_file: str = "./params.yaml", binary_dir: bool = False):
     """Train the model; with binary_dir, the binary one (HCC against the rest)
     into data/train_binary/ instead (train_params.binary_outcome trains it into
     data/train/)."""
 
-    # %%
     # -- Parameters ---------------------------------------------------
     print("Reading params...", flush=True)
     params = read_params(params_file)
     gen_params = params["general_params"]
     train_params = params["train_params"]
 
-    # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
     input_dir_outcome = repo_data_folder / "history/"
     input_dir_features = repo_data_folder / "features/"
@@ -430,13 +419,11 @@ def main(params_file: str = "./params.yaml", binary_dir: bool = False):
         "matthews_score": make_scorer(matthews_corrcoef),
     }
 
-    # %%
     # -- Start TeeOutput ----------------------------------------------
     original_stdout = sys.stdout
     tee = TeeOutput(save_dir / "output.log")
     sys.stdout = tee
 
-    # %%
     # -- Print params info --------------------------------------------
     print("Params used:", flush=True)
     for pname, pvalue in gen_params.items():
@@ -446,7 +433,6 @@ def main(params_file: str = "./params.yaml", binary_dir: bool = False):
     for pname, pvalue in train_params.items():
         print_params(pname, pvalue)
 
-    # %%
     # -- Read data ----------------------------------------------------
     print("Reading data...", flush=True)
     outcome_df = load_outcome(input_dir_outcome)
@@ -464,30 +450,24 @@ def main(params_file: str = "./params.yaml", binary_dir: bool = False):
 
     log_data_summary(outcome_df, X)
 
-    # %%
     # -- Configure pipeline -------------------------------------------
     print("Defining pipeline:", flush=True)
     clf = build_pipeline(train_params, gen_params, models, scoring, transformers)
     print(clf)
 
-    # %%
     # -- Train with cross_validate strategy ---------------------------
     print("Training model...", flush=True)
     cv_results_all = train_cv_folds(clf, X, y, train_params, gen_params, strata)
 
-    # %%
     # -- Save ---------------------------------------------------------
     print(f"Saving to {save_dir}", flush=True, end="")
     save_results(cv_results_all, save_dir, X, y)
     print(" Done!", flush=True)
 
-    # %%
-    # -- Restore original stdout and close file -----------------------
     sys.stdout = original_stdout
     tee.close()
 
 
-# %%
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train using the dataset.")
     parser.add_argument(
@@ -503,5 +483,3 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     main(args.parameters_file, args.binary)
-
-    # %%

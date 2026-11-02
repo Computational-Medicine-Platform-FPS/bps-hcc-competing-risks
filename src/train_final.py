@@ -45,7 +45,6 @@ cross-fitted), with its cross-fitted Brier score, AUC, calibration, and
 observed/expected by landmark year.
 """
 
-# %%
 import argparse
 import gzip
 import importlib.util
@@ -202,7 +201,6 @@ def visits_repeat(d, cfg):
     return out
 
 
-# %%
 def main(params_file: str = "./params.yaml"):
     params = read_params(params_file)
     gen_params = params["general_params"]
@@ -427,7 +425,6 @@ def main(params_file: str = "./params.yaml"):
     tee.close()
 
 
-# %%
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument("--parameters_file", type=str, default="./params.yaml")

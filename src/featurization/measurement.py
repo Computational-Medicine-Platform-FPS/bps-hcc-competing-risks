@@ -4,7 +4,6 @@ import polars as pl
 from src.utils.files import root_folder
 
 
-# %%
 def measurements(
     omop_measure: str,
     col_analy_name: str,
@@ -18,7 +17,6 @@ def measurements(
     input_dir: str = "data/history/",
 ) -> pd.DataFrame:
 
-    # Read the table
     df = pl.read_parquet(root_folder / input_dir / f"{omop_measure}.parquet")
     df = df.to_pandas()
 
@@ -46,7 +44,6 @@ def measurements(
 
     # Remove rows that do not contains clc_deleted codes.
     if clc_deleted:
-        # Transform to string
         clc_deleted_str = [str(i) for i in clc_deleted]
         df = df[~(df[col_analy_name].astype(str).isin(clc_deleted_str))]
 
@@ -78,7 +75,6 @@ def measurements(
     return df_wide
 
 
-# %%
 def measurement_slope(
     excluded_type_concepts=None,
     included_type_concepts=None,
@@ -86,7 +82,6 @@ def measurement_slope(
     included_concept_id=None,
     input_dir: str = "data/history/",
 ) -> pd.DataFrame:
-    # Read the table
     df = pl.read_parquet(root_folder / input_dir / "MEASUREMENT.parquet")
 
     # -- Clean MEASUREMENT --

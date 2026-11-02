@@ -17,7 +17,6 @@ figure is drawn from them by scripts/Analysis/Plot_paper_design.py (panel b),
 counts under 10 shown as "<10". DVC stage flow_counts.
 """
 
-# %%
 import pathlib
 
 import pandas as pd
@@ -129,6 +128,5 @@ def main():
     print(counts.to_string(index=False))
 
 
-# %%
 if __name__ == "__main__":
     main()

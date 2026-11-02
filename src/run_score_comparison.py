@@ -51,7 +51,6 @@ src/train_final.py reuses these helpers to fit the released recalibration at
 lab visits.
 """
 
-# %%
 import argparse
 import json
 import os
@@ -118,7 +117,6 @@ ETIOLOGY_GROUPS = {
 MIN_CASES = 10
 
 
-# %%
 # -- Landmark -----------------------------------------------------------
 def build_landmark(scores, events, score):
     """First measurement of `score` per patient at which the patient is eligible
@@ -327,7 +325,6 @@ def over_repeats(both, fn, parallel=False, **tags):
     return {k: pd.concat(v, ignore_index=True) for k, v in out.items()}
 
 
-# %%
 # -- Competing-risks comparison (comprisk) --------------------------------
 def cif_by_group(t, e, group, times):
     """Aalen-Johansen CIF of HCC (1) and death/transplant (2) per group at `times`."""
@@ -383,7 +380,6 @@ def matched_groups(p, ref_groups, labels):
     return out
 
 
-# %%
 # -- Per repeat -----------------------------------------------------------
 def compare_repeat(d, score, labels, cfg, washout):
     """All comparisons for one CV repeat, after dropping patients whose follow-up
@@ -569,7 +565,6 @@ def subgroup_repeat(d, score, cfg):
     return pd.concat(rows, ignore_index=True)
 
 
-# %%
 # -- Recalibration --------------------------------------------------------
 def _design(d, score):
     """Recalibration covariates per marker: the EBM's two log-odds against
@@ -943,7 +938,6 @@ def main(params_file="./params.yaml", params_segment_file="./params_segmentation
     tee.close()
 
 
-# %%
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="EBM vs literature scores at a landmark"

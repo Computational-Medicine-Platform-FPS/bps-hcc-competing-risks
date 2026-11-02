@@ -45,7 +45,6 @@ The inputs are aggregates, so it also runs on the pulled copy:
         --input remote_results/score_comparison --output .local/figures
 """
 
-# %%
 import argparse
 import pathlib
 
@@ -617,7 +616,6 @@ def write_table(rows, out, name):
     print(table.T.to_string())
 
 
-# %%
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument(

@@ -3,7 +3,6 @@ Code to train the model in the pipeline.
 Relies on the parameters on params.yaml
 """
 
-# %%
 # -- Imports --
 import argparse
 import os
@@ -28,14 +27,11 @@ from src.utils.metrics import (
 )
 from src.utils.TeeOutput import TeeOutput, print_params
 
-# %%
 # -- Constant definitions --
 CLASS_COLORS = {0: "#4C72B0", 1: "#DD8452", 2: "#55A868"}
 
 
-# %%
 def main(params_file: str = "./params.yaml"):
-    # %%
     # -- Parameters ---------------------------------------------------
     print("Reading params...", flush=True)
     params = read_params(params_file)
@@ -43,33 +39,28 @@ def main(params_file: str = "./params.yaml"):
     train_params = params["train_params"]
     evaluate_params = params["evaluate_params"]
 
-    # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
     input_dir_train = repo_data_folder / "train/"
     input_dir_validate = repo_data_folder / "validate/"
     save_dir = repo_data_folder / "evaluate/"
     os.makedirs(save_dir, exist_ok=True)
 
-    # %%
     # -- Start TeeOutput ----------------------------------------------
     original_stdout = sys.stdout
     tee = TeeOutput(save_dir / "output.log")
     sys.stdout = tee
 
-    # %%
     # -- Print params info --------------------------------------------
     print("Params used:", flush=True)
     for pname, pvalue in evaluate_params.items():
         print_params(pname, pvalue)
 
-    # %%
     # -- Read data ----------------------------------------------------
     print("Reading data...", flush=True)
     X = pd.read_parquet(input_dir_train / "X.parquet")
     y = pd.read_parquet(input_dir_train / "y.parquet")
     optimal_thresholds = pl.read_csv(input_dir_validate / "optimal_thresholds.csv")
 
-    # Unpack parameters
     N_CLASSES = len(set(y["outcome"]))
     CLASSES = evaluate_params["classes"]
     N_REPEATS = train_params["n_repeats"]
@@ -82,7 +73,6 @@ def main(params_file: str = "./params.yaml"):
         classes_available.update({99: "fake"})
     classes_to_loop = {1: CLASSES[1]} if N_CLASSES == 2 else CLASSES
 
-    # %%
     # -- Collect metrics per fold -------------------------------------
     print("Computing metrics...", flush=True, end="")
     # Go over the folds collecting metrics
@@ -90,7 +80,6 @@ def main(params_file: str = "./params.yaml"):
     folds_aucs_points = []
 
     for idx in range(N_REPEATS * N_FOLDS):
-        # Retrieve fold data
         cv_results = joblib_load(input_dir_train / f"models/cv_results_{idx}.pkl")
         estimator = cv_results["estimator"]
         splits_data = get_splits(cv_results, X, y)
@@ -176,7 +165,6 @@ def main(params_file: str = "./params.yaml"):
 
     metric_order = print_metrics_summary(metrics_df)
 
-    # %%
     # -- Plot aucs ------------------------------------------------
     print("Generating aucs panel...", flush=True, end="")
     fig = plot_roc_pr_curves(
@@ -187,7 +175,6 @@ def main(params_file: str = "./params.yaml"):
     plt.close()
     print(" Done!", flush=True)
 
-    # %%
     # -- Log for dvc --------------------------------------------------
     with Live(dir=str(save_dir), report="md") as live:
         logged_metrics = metrics_df.filter(pl.col("split") == "test").drop("split")
@@ -206,13 +193,10 @@ def main(params_file: str = "./params.yaml"):
                     f"{class_name}/avg_{metric}", float(values.mean()), plot=False
                 )
 
-    # %%
-    # -- Restore original stdout and close file -----------------------
     sys.stdout = original_stdout
     tee.close()
 
 
-# %%
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train using the dataset.")
     parser.add_argument(

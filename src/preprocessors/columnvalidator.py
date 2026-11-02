@@ -66,7 +66,6 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
     def transform(self, X):
         check_is_fitted(self, "feature_names_")
 
-        # Convert Polars to Pandas if needed
         if isinstance(X, pl.DataFrame):
             X = X.to_pandas()
 
@@ -82,7 +81,6 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
             if critical_missing:
                 raise ValueError(f"Critical features missing: {critical_missing}")
 
-        # Handle extra columns
         if extra_cols and not self.allow_extra_columns:
             raise ValueError(f"Unexpected columns: {extra_cols}")
         elif extra_cols:
@@ -90,13 +88,11 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
 
         # Add missing columns using internal attribute from fit()
         if missing_cols:
-            # Prepare all missing columns
             missing_data = {
                 col: self._feature_defaults.get(col, self.default_fill_value)
                 for col in missing_cols
             }
 
-            # Warn about missing columns
             for col in missing_cols:
                 fill_value = missing_data[col]
                 warnings.warn(

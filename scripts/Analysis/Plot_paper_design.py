@@ -13,7 +13,6 @@ The paper's design figure, in the style of scripts/Analysis/paper_style.py:
     pixi run python scripts/Analysis/Plot_paper_design.py
 """
 
-# %%
 import argparse
 import pathlib
 
@@ -298,7 +297,6 @@ def main(counts_path, glassbox, out):
     ps.save(fig, out, "fig_design")
 
 
-# %%
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument(

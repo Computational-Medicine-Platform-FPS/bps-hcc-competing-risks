@@ -2,7 +2,6 @@
 Featurization submodule for drug_exposure table.
 """
 
-# %%
 import numpy as np
 import pandas as pd
 import polars as pl
@@ -10,7 +9,6 @@ import polars as pl
 from src.utils.files import root_folder
 
 
-# %%
 def join_next_concept(
     df: pl.DataFrame,
     concept_rel: pl.DataFrame,
@@ -252,7 +250,6 @@ def create_drug_concept_map(
     return drug_map_cleaned, unmapped_concepts
 
 
-# %%
 def count_active_ingredient(
     max_depth: int,
     excluded_type_concepts=None,
@@ -301,7 +298,6 @@ def count_active_ingredient(
 
     max_depth = 5
 
-    # Read the table
     df = pl.read_parquet(root_folder / input_dir / "DRUG_EXPOSURE.parquet")
     concept = pl.read_parquet(root_folder / input_dir / "CONCEPT.parquet")
     concept_rel = pl.read_parquet(

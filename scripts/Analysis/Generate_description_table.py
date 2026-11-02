@@ -21,7 +21,6 @@ params = read_params("params.yaml")
 person = pl.read_parquet("data/history/PERSON.parquet")
 omopdata = load_exp_omopdata(stage="history")
 
-# %%
 # -- Compute scores --
 scores_raw = gen_scores_raw(omopdata)
 
@@ -80,7 +79,6 @@ df_scores_mean = df_scores.group_by(group_columns).agg(
     [pl.col(col).mean().alias(f"{col}") for col in agg_columns]
 )
 
-# %%
 # -- Compute comorbidities and etiology --
 # comorbidites
 diabetes_expr = (
@@ -161,7 +159,6 @@ etiology = (
     .rename({"variable": "Primary etiology of liver disease"})
 )
 
-# %%
 # -- Retrieve transplant or events --
 outcome = omopdata["outcome"]
 # The death class holds deaths and liver transplants without HCC: told
@@ -182,7 +179,6 @@ outcome = outcome.with_columns(
     .alias("End state")
 )
 
-# Compute age
 outcome = outcome.join(
     person.select("person_id", "birth_datetime", "gender_concept_id"),
     on="person_id",
@@ -198,7 +194,6 @@ outcome = outcome.join(
     ).alias("Age at prediction date (years)")
 )
 
-# %%
 # -- Join everything --
 table1_df = (
     outcome.join(df_scores_mean, on="person_id", how="left")
@@ -223,7 +218,6 @@ table1_df
 # patients_with_A3B = A3B_score_3.get_column("person_id").to_list()
 # table1_df = table1_df.filter(pl.col("person_id").is_in(patients_with_A3B))
 
-# %%
 # -- Rename for paper --
 columns_map = {"outcome": "Developed HCC", "gender_concept_id": "Gender"}
 
@@ -235,7 +229,6 @@ table1_df = table1_df.rename(columns_map).with_columns(
 )
 table1_df
 
-# %%
 # -- Generate table1 --
 # Select relevant columns and its type
 columns = [

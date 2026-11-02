@@ -157,6 +157,3 @@ def read_history_table(
         return df
     else:
         raise ValueError("Requested output_frame not supported")
-
-
-# %%
