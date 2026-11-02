@@ -139,7 +139,7 @@ def calculate_toronto_score(df: pl.DataFrame) -> pl.DataFrame:
         .then(pl.lit(0))
         .when((pl.col("age_years") >= 45) & (pl.col("age_years") < 60))
         .then(pl.lit(50))
-        .when(pl.col("age_years") >= 60)  # Fixed: should be >= not <=
+        .when(pl.col("age_years") >= 60)
         .then(pl.lit(100))
     ).alias("tor_risk_age")
 

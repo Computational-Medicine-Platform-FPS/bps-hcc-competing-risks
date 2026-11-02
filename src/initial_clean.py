@@ -36,7 +36,6 @@ def get_patients_with_hcc_without_cirrhosis():
         read_raw_table("CONCEPT", output_frame="polars"),
     )
 
-    # Get patients with HCC who don't have cirrhosis
     patients_with_hcc_without_cirrhosis = (
         cond.group_by("person_id")
         .agg(
@@ -57,10 +56,6 @@ def get_patients_with_hcc_without_cirrhosis():
         .to_list()
     )
 
-    # Return the list of patients that need to be removed because they have
-    # hcc without cirrhosis
-    # Also return the column where these patients codes are
-    # Also return a message to clarify why are they removed during processing
     return patients_with_hcc_without_cirrhosis, "person_id", "hcc without cirrhosis"
 
 
@@ -78,7 +73,6 @@ def get_patients_without_cirrhosis():
         read_raw_table("CONCEPT", output_frame="polars"),
     )
 
-    # Get patients with HCC who don't have cirrhosis
     patients_without_cirrhosis = (
         cond.group_by("person_id")
         .agg(
@@ -95,10 +89,6 @@ def get_patients_without_cirrhosis():
         .to_list()
     )
 
-    # Return the list of patients that need to be removed because they have
-    # nocirrhosis
-    # Also return the column where these patients codes are
-    # Also return a message to clarify why are they removed during processing
     return patients_without_cirrhosis, "person_id", "no cirrhosis"
 
 
@@ -169,10 +159,6 @@ def get_patients_monitored_less_than(n_days: int = 180):
         .to_list()
     )
 
-    # Return the list of patients that need to be removed because they have
-    # less than 6 month of monitoring
-    # Also return the column where these patients codes are
-    # Also return a message to clarify why are they removed during processing
     return (
         patients_monitored_less_than,
         "person_id",
@@ -202,17 +188,12 @@ def get_patients_with_pregnancy():
     # -- Read tables --------------------------------------------------
     cond: pl.DataFrame = read_raw_table("CONDITION_OCCURRENCE", output_frame="polars")
 
-    # Create a column with categories
+    # Pregnancy, childbirth and the puerperium: any ICD-10-CM chapter O code
     cond = cond.with_columns(
         pl.col("condition_source_value").str.slice(0, 2).alias("ICD-2Char")
     )
 
-    # -- Build the possible categories of pregnancy-related codes
-    preg_codes = [f"O{str(n).zfill(1)}" for n in range(0, 10)]
-    # Create an Enum category with it
-    preg_codes = pl.Enum(preg_codes)
-
-    # Create new column with only cancer columns
+    preg_codes = pl.Enum([f"O{n}" for n in range(10)])
     patients_with_pregnancy = (
         cond.with_columns(
             pl.col("ICD-2Char").cast(preg_codes, strict=False).alias("preg_code")
@@ -222,8 +203,6 @@ def get_patients_with_pregnancy():
         .unique()
     )
 
-    # Return the list of patients that need to be removed because they
-    # HAVE a pregnancy related code
     return (
         patients_with_pregnancy["person_id"].to_list(),
         "person_id",
@@ -287,11 +266,10 @@ def main(params_file: str = "./params.yaml"):
         print(f"\n - {f}: ", flush=True, end="")
         df = pl.scan_parquet(input_dir / f)
 
-        # Check if there's any matches so we have a quick exit
+        # A table without the columns to filter is copied as it is
         if not any(col in df.collect_schema().names() for col in cols_to_check):
             print("Nothing to do.", flush=True, end="")
 
-            # Save the file as is and continue
             try:
                 shutil.copyfile(
                     input_dir / f,
@@ -300,18 +278,14 @@ def main(params_file: str = "./params.yaml"):
             except shutil.SameFileError:
                 pass
 
-            # We can continue unless we are at PERSON, which we need for history of n
+            # PERSON still goes on, for the patient counts below
             if f != "PERSON.parquet":
                 continue
 
-        # If we got here, we have stuff to do
         df = df.collect()
-
-        # If we have the PERSON table, save the initial patients
         if f == "PERSON.parquet":
             n_initial = df.get_column("person_id").n_unique()
 
-        # Iterate over the codes and remove any instances
         for codes, col, reason in codes_to_remove:
             if col in df.columns:
                 n_i = df.get_column(col).n_unique()
@@ -322,8 +296,6 @@ def main(params_file: str = "./params.yaml"):
                     flush=True,
                     end="",
                 )
-            else:
-                pass
 
         df.write_parquet(output_dir / f)
 
@@ -331,7 +303,6 @@ def main(params_file: str = "./params.yaml"):
         if f == "PERSON.parquet":
             n_final = df.get_column("person_id").n_unique()
 
-            # save report
             str_1 = "\nHistory of n:\n"
             str_2 = f" Initial number of unique patients: {n_initial}\n"
             str_3 = f" Remaining number of unique patients: {n_final}\n"
@@ -341,7 +312,6 @@ def main(params_file: str = "./params.yaml"):
 
             history_msg = str_1 + str_2 + str_3 + str_4
 
-    # Report history of n:
     print(history_msg)
 
     sys.stdout = original_stdout

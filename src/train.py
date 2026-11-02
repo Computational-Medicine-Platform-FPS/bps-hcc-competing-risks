@@ -185,18 +185,12 @@ def resolve_model_params(model_params: dict | None, scoring: dict) -> dict:
 
 
 def compute_sample_weights(y_train):
-    "Compute sample weights for the model"
-    # HCC is usually around 4%, force the model to pay attention
-    clases, conteos = np.unique(y_train, return_counts=True)
-    total_muestras = len(y_train)
-
-    # Formula: Total / (Num_Clases * Muestras_de_esa_clase)
-    pesos_dic = {
-        c: total_muestras / (len(clases) * conteo) for c, conteo in zip(clases, conteos)
-    }
-    pesos_train = np.array([pesos_dic[clase] for clase in y_train])
-
-    return pesos_train
+    """Balanced weights n / (n_classes * n_k): HCC is about 4% of patients, and
+    unweighted the model would barely learn it. In a well-specified model they
+    shift only the intercepts, which the recalibration absorbs."""
+    classes, counts = np.unique(y_train, return_counts=True)
+    weight = dict(zip(classes, len(y_train) / (len(classes) * counts)))
+    return np.array([weight[c] for c in y_train])
 
 
 def build_pipeline(
@@ -408,7 +402,6 @@ def main(params_file: str = "./params.yaml", binary_dir: bool = False):
     binary = binary_dir or train_params.get("binary_outcome", False)
 
     # Configure scoring
-    # TODO: move this to a specific script
     scoring = {
         "neg_brier_score": "neg_brier_score",
         "roc_auc": "roc_auc",

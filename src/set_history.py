@@ -145,7 +145,7 @@ def main(params):
     for f in file_list:
         table_name = f.split(".")[0]
 
-        # -- Do not process if we should not filter dates on this table
+        # Vocabulary and person-level tables have no clinical dates to window
         if table_name in ignored_tables:
             shutil.copyfile(
                 input_dir / f,
@@ -153,12 +153,10 @@ def main(params):
             )
             continue
 
-        # -- Read the file
         print(f" Processing {table_name}")
         df = pl.read_parquet(input_dir / f)
         df = df.drop("__index_level_0__", strict=False)
 
-        # -- Tranform table so it reflects number of days instead of dates
         start_date_col, _end_date_col = get_date_columns(df)
 
         df = df.join(outcome, on="person_id", how="inner").with_columns(
@@ -171,12 +169,12 @@ def main(params):
             df, horizon, history, validation_params["static_type_concept_ids"]
         )
 
-        # -- Remove columns from outcome to prevent data leaks
+        # The outcome columns came in with the join; dropping them keeps the
+        # outcome out of every feature table
         outcome_cols = outcome.columns
         outcome_cols.remove("person_id")
         df = df.drop(outcome_cols)
 
-        # -- Save
         df.write_parquet(output_dir / f)
 
     print("Done!")

@@ -22,32 +22,17 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
         critical_features=None,
         allow_extra_columns=True,
     ):
-        # CRITICAL: Store parameters EXACTLY as received without modification.
-        # sklearn.base.clone() checks that constructor parameters are stored
-        # as-is. If you modify them (e.g., convert None to {}), cloning fails
-        # with "Cannot clone object... does not set or modifies parameter".
+        # Stored untouched: sklearn's clone() rejects an estimator that
+        # changes its constructor arguments (None defaults resolve in fit)
         self.default_fill_value = default_fill_value
         self.feature_defaults = feature_defaults
         self.critical_features = critical_features
         self.allow_extra_columns = allow_extra_columns
 
     def fit(self, X, y=None):
-        # Handle None defaults HERE in fit(), not in __init__.
-        # This ensures __init__ parameters remain unmodified for cloning.
-        # Use internal attributes (with underscore prefix) for actual work.
-        _feature_defaults = (
-            self.feature_defaults if self.feature_defaults is not None else {}
-        )
-        _critical_features = (
-            self.critical_features if self.critical_features is not None else []
-        )
+        self._feature_defaults = self.feature_defaults or {}
+        self._critical_features = self.critical_features or []
 
-        # Store as instance variables for use in transform()
-        # We use underscore prefix to distinguish from the constructor parameters
-        self._feature_defaults = _feature_defaults
-        self._critical_features = _critical_features
-
-        # Extract and store feature names from training data
         if isinstance(X, pd.DataFrame):
             self.feature_names_ = X.columns.tolist()
         elif isinstance(X, pl.DataFrame):
@@ -76,7 +61,7 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
         missing_cols = set(self.feature_names_) - set(X.columns)
         extra_cols = set(X.columns) - set(self.feature_names_)
 
-        # Check critical features using internal attribute from fit()
+        # A missing critical feature (age, sex) is an error, not a default
         if self._critical_features:
             critical_missing = missing_cols & set(self._critical_features)
             if critical_missing:
@@ -87,7 +72,7 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
         elif extra_cols:
             warnings.warn(f"ℹ️  Extra columns ignored: {extra_cols}", UserWarning)
 
-        # Add missing columns using internal attribute from fit()
+        # Any other missing column gets its default, with a warning
         if missing_cols:
             missing_data = {
                 col: self._feature_defaults.get(col, self.default_fill_value)
@@ -101,7 +86,6 @@ class ColumnValidator(BaseEstimator, TransformerMixin):
                     UserWarning,
                 )
 
-            # Add all missing columns at once to avoid fragmentation
             missing_df = pd.DataFrame(missing_data, index=X.index)
             X = pd.concat([X, missing_df], axis=1)
 
