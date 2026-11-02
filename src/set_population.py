@@ -178,22 +178,6 @@ def main(params):
     else:
         include_patients = None
 
-    # Filter dates in visit and target table
-    # - We only want to assign as index_dates those between start_date and end_date
-    #   We do not want dates that are outside the limits
-    # -> This could mean that the index_date of some patients will be
-    #    placed before the start_date, leaving out all records but those
-    #    from static concepts.
-    print(" Refiltering VISIT_OCCURRENCE...")
-    visit_table_outcome = read_clean_table("VISIT_OCCURRENCE", output_frame="polars")
-    visit_table_outcome = filter_population(
-        visit_table_outcome,
-        population_params["start_date"],
-        population_params["end_date"],
-        [],
-        include_patients,
-    )
-
     # Same with the target_table, we do not want dates outside limits: index
     # dates from outcome_start_date on, the records before it are look-back
     print(f" Refiltering {positive_outcome['target_table']}...")
@@ -258,12 +242,7 @@ def main(params):
     eligible = eligible_at(pl.col("index_date") - pl.duration(days=horizon))
 
     # -- Generate the controls --
-    if negative_outcome.get("method", False) == "random":
-        outcome_controls = cohort_controls.get_random_visit(
-            outcome_controls, visit_table_outcome, negative_outcome["date_seed"]
-        )
-
-    elif negative_outcome.get("method", False) == "random_from_cases":
+    if negative_outcome.get("method") == "random_from_cases":
         deaths = pl.read_parquet(input_dir / "DEATH.parquet")
         dying = None
         if outcome_params.get("compete_with_death", False):
@@ -298,24 +277,8 @@ def main(params):
         if dying is not None:
             outcome_controls = pl.concat([outcome_controls, dying])
 
-    elif negative_outcome.get("method", False) == "fixed_date":
-
-        assert "fixed_date" in negative_outcome.keys(), (
-            "No fixed_date parameter provided. Please indicate a date in format"
-            + " '%Y-%m-%d' or indicate 'last' to use end_date parameter."
-        )
-
-        if negative_outcome["fixed_date"] == "last":
-            fixed_date = f"{population_params['end_date']}-12-31"
-        else:
-            fixed_date = negative_outcome["fixed_date"]
-
-        outcome_controls = cohort_controls.fixed_date(outcome_controls, fixed_date)
-
     else:
-        raise KeyError(
-            "No valid negative_outcome_params rule defined. Use 'random' or 'fixed_date'."
-        )
+        raise KeyError("negative_outcome_params.method must be 'random_from_cases'.")
 
     # -- Clean up
     # Join cases and controls

@@ -4,21 +4,6 @@ Script with the fomulas in polars for the main scores
 
 import polars as pl
 
-try:
-    from src.scores.score_A3B import (
-        calculate_a3b_score,
-        calculate_a3b_score_3,
-        calculate_a3b_score_8,
-    )
-
-    A3B_SCORES = {
-        "A3B_score_old": calculate_a3b_score,
-        "A3B_score_8": calculate_a3b_score_8,
-        "A3B_score_3": calculate_a3b_score_3,
-    }
-except ImportError:  # score_A3B is not versioned (see .gitignore)
-    A3B_SCORES = {}
-
 # THRI etiology points (Sharma et al., J Hepatol 2018;68:92-99, Table 3).
 # Cryptogenic cirrhosis, i.e. no recorded etiology, counts as Other.
 THRI_ETIOLOGY_POINTS = {
@@ -89,29 +74,6 @@ def pivot_data(df_raw, req_measurements):
     ).sort(["person_id", "measurement_date"])
 
 
-def calculate_albi_score(df: pl.DataFrame) -> pl.DataFrame:
-    """
-    Calculate ALBI (Albumin-Bilirubin) score.
-
-    Formula: ALBI = 0.66 × log10(Bilirubin (μmol/L)) − 0.085 × Albumin (g/L)
-
-    Required columns:
-        - Bilirubin.total: numeric, total bilirubin in μmol/L
-        - Albumin: numeric, albumin in g/L
-
-    Returns:
-        DataFrame with additional column: ALBI_score
-    """
-    ALBI_score = (
-        pl.when(pl.col("Bilirubin.total") != 0)
-        .then(0.66 * pl.col("Bilirubin.total").log10() - 0.085 * pl.col("Albumin"))
-        .otherwise(None)
-        .alias("ALBI_score")
-    )
-
-    return df.with_columns(ALBI_score)
-
-
 def calculate_amap_score(df: pl.DataFrame) -> pl.DataFrame:
     """
     Calculate aMAP (age-Male-ALBI-Platelets) risk score.
@@ -149,59 +111,6 @@ def calculate_amap_score(df: pl.DataFrame) -> pl.DataFrame:
     )
 
     return df.with_columns(aMAP_risk_score)
-
-
-def calculate_apri_score(df: pl.DataFrame) -> pl.DataFrame:
-    """
-    Calculate APRI (AST to Platelet Ratio Index) score.
-
-    Formula: APRI = (AST / 40) / PLT × 100
-
-    Required columns:
-        - Aspartate aminotransferase: numeric, AST in U/L
-        - Platelets: numeric, platelet count in 10³/mm³
-
-    Returns:
-        DataFrame with additional column: APRI_score
-    """
-    APRI_score = (
-        pl.when(pl.col("Platelets") != 0)
-        .then((pl.col("Aspartate aminotransferase") / 40) / pl.col("Platelets") * 100)
-        .otherwise(None)
-        .alias("APRI_score")
-    )
-
-    return df.with_columns(APRI_score)
-
-
-def calculate_fib4_score(df: pl.DataFrame) -> pl.DataFrame:
-    """
-    Calculate FIB-4 (Fibrosis-4) score.
-
-    Formula: FIB-4 = (age × AST) / (PLT × √ALT)
-
-    Required columns:
-        - age_years: numeric, age in years
-        - Aspartate aminotransferase: numeric, AST in U/L
-        - Alanine aminotransferase: numeric, ALT in U/L
-        - Platelets: numeric, platelet count in 10³/mm³
-
-    Returns:
-        DataFrame with additional column: FIB4_score
-    """
-    FIB4_score = (
-        pl.when((pl.col("Platelets") != 0) & (pl.col("Alanine aminotransferase") != 0))
-        .then(
-            pl.col("age_years")
-            * pl.col("Aspartate aminotransferase")
-            / pl.col("Platelets")
-            / pl.col("Alanine aminotransferase").sqrt()
-        )
-        .otherwise(None)
-        .alias("FIB4_score")
-    )
-
-    return df.with_columns(FIB4_score)
 
 
 def calculate_toronto_score(df: pl.DataFrame) -> pl.DataFrame:
@@ -293,11 +202,7 @@ def calculate_toronto_score(df: pl.DataFrame) -> pl.DataFrame:
 
 
 scores_func_dict = {
-    **A3B_SCORES,
-    "ALBI_score": calculate_albi_score,
     "aMAP_risk_score": calculate_amap_score,
-    "APRI_score": calculate_apri_score,
-    "FIB4_score": calculate_fib4_score,
     "toronto_score": calculate_toronto_score,
 }
 
@@ -326,10 +231,56 @@ def prepare_scores_data(df_raw, segmentation_params) -> pl.DataFrame:
     print("Computing scores...")
     # Compute the scores
     for score in segmentation_params["score_segmentation"]:
-        try:
-            df_scores = scores_func_dict[score](df_scores)
-            print(f" Computed {score}")
-        except KeyError:
-            print(f" No function found for {score}")
+        df_scores = scores_func_dict[score](df_scores)
+        print(f" Computed {score}")
 
     return df_scores
+
+
+def set_segmentation(scores, score_segmentation):
+    """
+    Add segment group columns to a DataFrame based on score ranges.
+
+    Parameters
+    ----------
+    scores : pl.DataFrame
+        Input DataFrame containing score columns.
+    score_segmentation : dict
+        Nested dictionary mapping score names to segment definitions.
+        Format: {score_name: {segment_name: (low_lim, high_lim), ...}, ...}
+        Ranges are half-open intervals [low_lim, high_lim).
+
+    Returns
+    -------
+    pl.DataFrame
+        DataFrame with added columns named '{score}_group' containing
+        segment names for each score.
+    """
+
+    for score, segments in score_segmentation.items():
+        when_then_expr = None
+
+        if score not in scores.columns:
+            raise ValueError(f"Score column '{score}' not found in DataFrame")
+
+        for segment_name, (low_lim, high_lim) in segments.items():
+            # Define the segment condition
+            condition = (float(low_lim) <= pl.col(score)) & (
+                pl.col(score) < float(high_lim)
+            )
+
+            # Build the when/then chain
+            if when_then_expr is None:
+                when_then_expr = pl.when(condition).then(pl.lit(segment_name))
+            else:
+                when_then_expr = when_then_expr.when(condition).then(
+                    pl.lit(segment_name)
+                )
+
+        # Apply the segmentation for this score
+        if when_then_expr is not None:
+            scores = scores.with_columns(
+                when_then_expr.otherwise(pl.lit(None)).alias(f"{score}_group")
+            )
+
+    return scores

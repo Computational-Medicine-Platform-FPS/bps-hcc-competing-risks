@@ -5,7 +5,7 @@ Utility model to print and plot metrics.
 import matplotlib.pyplot as plt
 import numpy as np
 import polars as pl
-from sklearn.metrics import auc, confusion_matrix, precision_recall_curve, roc_curve
+from sklearn.metrics import auc, roc_curve
 
 
 def calculate_confusion_matrix_metrics(cm):
@@ -70,151 +70,6 @@ def calculate_confusion_matrix_metrics(cm):
         "LR_minus": LR_minus,
         "DOR": DOR,
     }
-
-
-def print_confusion_matrix_metrics(metrics):
-    """
-    Print comprehensive performance metrics in a formatted table.
-
-    Parameters:
-    -----------
-    metrics : dict
-        Dictionary containing calculated metrics (from calculate_confusion_matrix_metrics)
-    """
-    print(f"\nConfusion Matrix Breakdown: \n{'-'*72}")
-    print(f"{'True Positives (TP)':<33}:  {metrics['TP']:>6} ")
-    print(f"{'True Negatives (TN)':<33}:  {metrics['TN']:>6} ")
-    print(f"{'False Positives (FP)':<33}:  {metrics['FP']:>6} (Type I Error)")
-    print(f"{'False Negatives (FN)':<33}:  {metrics['FN']:>6} (Type II Error)")
-    print(f"{'-'*72}")
-    print(f"{'True Negative Rate (TNR)':<33}: {metrics['TNR']:>7.4f} (Specificity)")
-    print(
-        f"{'True Positive Rate (TPR)':<33}: {metrics['TPR']:>7.4f} (Recall, Sensitivity)"
-    )
-    print(f"{'Negative Predictive Value (NPV)':<33}: {metrics['NPV']:>7.4f} ")
-    print(
-        f"{'Positive Predictive Value (PPV)':<33}: {metrics['PPV']:>7.4f} (Precision)"
-    )
-    print(
-        f"{'False Positive Rate (FPR)':<33}: {metrics['FPR']:>7.4f} (Fall-out, Type I Error)"
-    )
-    print(
-        f"{'False Negative Rate (FNR)':<33}: {metrics['FNR']:>7.4f} (Miss Rate, Type II Error)"
-    )
-    print(f"{'-'*72}")
-    print(f"{'Prevalence':<33}: {metrics['PV']:>7.4f}")
-    print(f"{'Accuracy':<33}: {metrics['ACC']:>7.4f}")
-    print(f"{'Balanced accuracy':<33}: {metrics['BA_ACC']:>7.4f}")
-    print(f"{'F1-Score ':<33}: {metrics['F1']:>7.4f}")
-    print(f"{'Informedness:':<33}: {metrics['J']:>7.4f} (Youden's J Statistic)")
-    print(f"{'MCC - Phi Coefficient':<33}: {metrics['MCC']:>7.4f} ")
-    print(f"{'-'*72}")
-    print(f"{'Positive likelihood ratio (LR+)':<33}: {metrics['LR_plus']:>7.1f}")
-    print(f"{'Negative likelihood ratio (LR-)':<33}: {metrics['LR_minus']:>7.1f}")
-    print(f"{'Diagnostic odds ratio (DOR) ':<33}: {metrics['DOR']:>7.1f} ")
-    print(f"{'-'*72}\n")
-
-
-def confusion_matrix_breakdown(cm):
-    """
-    Analyze a confusion matrix and print comprehensive performance metrics.
-
-    This is a convenience function that combines calculate_confusion_matrix_metrics
-    and print_confusion_matrix_metrics.
-
-    Parameters:
-    -----------
-    cm : array-like, shape = [2, 2]
-        Confusion matrix from scikit-learn in the format:
-        [[TN, FP],
-         [FN, TP]]
-
-    Returns:
-    --------
-    dict : Dictionary containing all calculated metrics
-    """
-    # Compute metrics
-    metrics = calculate_confusion_matrix_metrics(cm)
-    # Append values from confusion matrix
-    tn, fp, fn, tp = cm.ravel()
-    metrics.update({"TP": tp, "TN": tn, "FP": fp, "FN": fn})
-    # Call to print
-    print_confusion_matrix_metrics(metrics)
-    return metrics
-
-
-def compute_metrics_summary(cv_results):
-    """
-    Compute summary statistics for cross-validation metrics.
-
-    Parameters
-    ----------
-    cv_results : dict
-        Dictionary containing cross-validation results with keys in the format
-        '{prefix}_{metric}' (e.g., 'train_accuracy', 'test_rmse') and values
-        as arrays of metric values across folds.
-
-    Returns
-    -------
-    polars.DataFrame
-        DataFrame with columns ['metric', 'prefix', 'len', 'mean', 'std', 'max',
-        'p90', 'p75', 'p50', 'p25', 'p10', 'min'] containing summary statistics
-        for each metric and data split (train/calib/test), sorted by prefix and
-        metric name.
-    """
-    metrics_list = [
-        m for m in cv_results if m.split("_")[0] in ["train", "calib", "test"]
-    ]
-    metrics_names = {
-        m.removeprefix("train_").removeprefix("calib_").removeprefix("test_")
-        for m in metrics_list
-    }
-    metrics_names = list(metrics_names)
-    # Convert from the cv_results to a polars dataframe
-    rows = []
-    for key, value in cv_results.items():
-        # Skip not metrics items
-        if key not in metrics_list:
-            continue
-        # Split prefix and metric
-        parts = key.split("_", 1)
-        prefix = parts[0]
-        metric = parts[1]
-
-        # Convert to numpy
-        values = np.array(value)
-
-        for idx, val in enumerate(values):
-            rows.append({"fold": idx, "prefix": prefix, "metric": metric, "value": val})
-
-    metrics_df = pl.DataFrame(rows)
-
-    # Convert splits and mtrics to enum for easy sorting
-    metrics_df = metrics_df.with_columns(
-        pl.col("metric").cast(pl.Enum(metrics_names)).alias("metric"),
-        pl.col("prefix").cast(pl.Enum(["train", "calib", "test"])).alias("prefix"),
-    )
-
-    # Now compute stats and print it nicely formatted
-    metrics_summary = (
-        metrics_df.group_by(["metric", "prefix"])
-        .agg(
-            [
-                pl.col("value").count().alias("len"),
-                pl.col("value").mean().round(2).alias("mean"),
-                pl.col("value").std().round(2).alias("std"),
-                pl.col("value").max().round(2).alias("max"),
-                pl.col("value").quantile(0.90).round(2).alias("p90"),
-                pl.col("value").quantile(0.75).round(2).alias("p75"),
-                pl.col("value").median().round(2).alias("p50"),
-                pl.col("value").quantile(0.25).round(2).alias("p25"),
-                pl.col("value").quantile(0.10).round(2).alias("p10"),
-                pl.col("value").min().round(2).alias("min"),
-            ]
-        )
-        .sort(["prefix", "metric"], descending=False)
-    )
-    return metrics_summary
 
 
 def print_metrics_summary(df: pl.DataFrame, splits=("test",)):
@@ -455,11 +310,9 @@ def compute_classification_metrics(y_true, y_proba):
     """
     from lifelines.utils import concordance_index
     from sklearn.metrics import (
-        auc,
         average_precision_score,
         brier_score_loss,
         log_loss,
-        precision_recall_curve,
         roc_curve,
     )
 

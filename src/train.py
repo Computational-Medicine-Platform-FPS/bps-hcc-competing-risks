@@ -415,9 +415,6 @@ def main(params_file: str = "./params.yaml", binary_dir: bool = False):
     os.makedirs(save_dir, exist_ok=True)
     binary = binary_dir or train_params.get("binary_outcome", False)
 
-    # Address randomness
-    random_state = gen_params["random_state"]
-    rng = np.random.RandomState(random_state)
 
     # Configure scoring
     # TODO: move this to a specific script

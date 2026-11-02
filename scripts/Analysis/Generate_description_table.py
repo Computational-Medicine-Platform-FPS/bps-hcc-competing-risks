@@ -1,31 +1,18 @@
 # %%
 import os
 import pathlib
-import warnings
 
 import dvc.api
-import joblib
-import matplotlib.pyplot as plt
-import numpy as np
-import pandas as pd
 import polars as pl
-import seaborn as sns
 import yaml
 from dotenv import find_dotenv
 from tableone import TableOne
-from tqdm import tqdm
 
 from src.scores.dataprep import (
-    gen_events_raw,
     gen_scores_raw,
-    gen_toronto_etiology,
     load_exp_omopdata,
 )
 from src.scores.score_computation import (
-    calculate_albi_score,
-    calculate_amap_score,
-    calculate_apri_score,
-    calculate_toronto_score,
     pivot_data,
 )
 from src.cohort import cohort_table

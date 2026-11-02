@@ -77,8 +77,8 @@ from joblib import load as joblib_load
 from src.cohort import eligible_at, study_start
 from src.featurize import generate_features
 from src.scores.dataprep import CHRONIC_TYPE_CONCEPT, THRI_ETIOLOGY_CODES
+from src.scores.score_computation import set_segmentation
 from src.set_history import filter_history
-from src.survival.survival import set_segmentation
 from src.train import combine_features
 from src.utils.files import read_params
 from src.utils.icd import translate_icd9

@@ -6,8 +6,8 @@ Supports downloading from multiple remote folders in a single run.
 import argparse
 import os
 
-from utils.files import read_params
-from utils.sync import get_sync_paths, sync_folder
+from src.utils.files import read_params
+from src.utils.sync import get_sync_paths, sync_folder
 
 
 def main(params_file: str = "./params.yaml") -> None:

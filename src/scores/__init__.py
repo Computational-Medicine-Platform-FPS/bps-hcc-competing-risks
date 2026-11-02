@@ -1,6 +1,3 @@
 """
-A subpackage with functions to compute liver-related scores
+aMAP and THRI from routine laboratory data, and the events that end follow-up.
 """
-
-from ..utils import tables
-from . import dataprep, optimize, score_computation, time_dep_auc

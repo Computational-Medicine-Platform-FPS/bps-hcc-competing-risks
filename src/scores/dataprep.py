@@ -6,8 +6,6 @@ data preparation script for computation of scores
 import os
 
 import dvc.api
-import joblib
-import pandas as pd
 import polars as pl
 from dotenv import find_dotenv
 
@@ -17,19 +15,6 @@ from src.utils.tables import add_concept_name_column
 
 # change to root dir
 os.chdir(os.path.dirname(find_dotenv()))
-
-
-# %%
-def load_exp(rev):
-
-    # Load the required experiment
-    exps = pd.DataFrame(dvc.api.exp_show(revs=["tipsy-fish"]))
-    # Remove exps with Created date
-    # -> They are unrelated workspace versions or branches
-    exps = exps[~exps["Created"].isna()]
-    # Rename the experiment column, it might have lost it
-    exps["Experiment"] = rev
-    return exps
 
 
 def load_exp_omopdata(rev: str, stage="population"):
@@ -365,66 +350,3 @@ def retrieve_shunt_patients(omopdata):
     return patients_shunt
 
 
-def gen_events_raw(omopdata, verbose=0) -> pl.DataFrame:
-
-    # These prepare each table to be exactly how it should
-    person = prepare_person(omopdata)
-
-    # Retrive the hcc_date
-    outcome = (
-        omopdata["outcome"]
-        .with_columns(
-            pl.when(pl.col("outcome") == 1)
-            .then(pl.col("index_date"))
-            .otherwise(None)
-            .alias("hcc_date")
-        )
-        .select("person_id", "outcome", "hcc_date")
-    )
-
-    # Retrieve the cirrhosis and transplant dates
-    cirrhosis_dates = retrieve_cirrhosis_dates()
-    transplant_dates = retrieve_transp_dates(omopdata)
-    shunt_patients = retrieve_shunt_patients(omopdata)
-
-    events_raw = (
-        person.join(outcome, on="person_id", how="left")
-        .join(cirrhosis_dates, on="person_id", how="left")
-        .join(transplant_dates, on="person_id", how="left")
-        .join(shunt_patients, on="person_id", how="left")
-        .select(
-            "person_id",
-            "birth_datetime",
-            "cirrhosis_date",
-            "hcc_date",
-            "death_date",
-            "transplant_date",
-            "shunt_date",
-            "outcome",
-        )
-        .unique()
-    )
-
-    # Clean patients without cirrhosis
-    n_initial = events_raw["person_id"].n_unique()
-    print(f"Initial patients:            {n_initial:>7}")
-    val = events_raw["cirrhosis_date"].count()
-    print(f" Patients with cirrhosis:    {val:>7} ({val/n_initial*100:>4.1f}%)")
-    val = events_raw["hcc_date"].count()
-
-    events_raw = events_raw.filter(pl.col("cirrhosis_date").is_not_null())
-
-    # Print verbosity stats
-    if verbose > 0:
-        n_initial = events_raw["person_id"].n_unique()
-        print(f"Initial patients:            {n_initial:>7}")
-        val = events_raw["hcc_date"].count()
-        print(f" Patients with hcc:          {val:>7} ({val/n_initial*100:>4.1f}%)")
-        val = events_raw["death_date"].count()
-        print(f" Patients deceased:          {val:>7} ({val/n_initial*100:>4.1f}%)")
-        val = events_raw["transplant_date"].count()
-        print(f" Patients with transplants:  {val:>7} ({val/n_initial*100:>4.1f}%)")
-        val = events_raw["shunt_date"].count()
-        print(f" Patients with shunt proc.:  {val:>7} ({val/n_initial*100:>4.1f}%)")
-
-    return events_raw

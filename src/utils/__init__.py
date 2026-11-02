@@ -1,5 +1,3 @@
 """
-A subpackage with utility functions
+Shared helpers: parameters and table paths, OMOP date columns, metrics, logging.
 """
-
-from . import TeeOutput, datasets, files, metrics, sync, tables

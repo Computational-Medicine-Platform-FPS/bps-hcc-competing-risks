@@ -52,7 +52,6 @@ import yaml
 from dotenv import find_dotenv
 
 from src.scores.score_computation import calculate_amap_score, calculate_toronto_score
-from src.utils.ebm_features import inverse_transform_single_feature
 
 # Laboratory tests: short name -> (text identifying the concept name, factor to
 # display units, display window). AST and ALT are stored in µkat/L.
@@ -170,10 +169,18 @@ def scaler_of(pipe, name):
     return scaler, int(np.where(scaler.feature_names_in_ == col)[0][0])
 
 
+def inverse_transform_column(xt, scaler, j):
+    """Undo a fitted scaler for its column j alone: the scaler wants all its
+    columns, so the others are filled with zeros and discarded."""
+    full = np.zeros((len(xt), len(scaler.feature_names_in_)))
+    full[:, j] = xt
+    return scaler.inverse_transform(full)[:, j]
+
+
 def display_values(pipe, name, xt, factor):
     """Model-space values (scaled) back to display units."""
     scaler, j = scaler_of(pipe, name)
-    x = xt if scaler is None else inverse_transform_single_feature(xt, scaler, j)
+    x = xt if scaler is None else inverse_transform_column(xt, scaler, j)
     return np.asarray(x, dtype=float) * factor
 
 

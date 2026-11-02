@@ -8,32 +8,10 @@ import argparse
 import os
 import pathlib
 import sys
-import warnings
-from typing import Any, Dict, List, Tuple
 
-import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
-from dvclive import Live
 from joblib import load as joblib_load
-from sklearn.base import clone
-from sklearn.compose import ColumnTransformer
-from sklearn.feature_selection import SelectKBest, SelectPercentile
-from sklearn.metrics import (
-    average_precision_score,
-    confusion_matrix,
-    make_scorer,
-    matthews_corrcoef,
-    recall_score,
-    roc_auc_score,
-)
-from sklearn.model_selection import train_test_split
-from sklearn.pipeline import Pipeline
-from tqdm import tqdm
 
-from src.models.models import models
-from src.preprocessors.columnvalidator import ColumnValidator
-from src.preprocessors.preprocessors import preprocessors
 from src.utils.files import read_params
 from src.utils.metrics import find_threshold_for_fpr, get_splits
 from src.utils.TeeOutput import TeeOutput, print_params
@@ -56,9 +34,6 @@ def main(params_file: str = "./params.yaml"):
     save_dir = repo_data_folder / "validate"
     os.makedirs(save_dir, exist_ok=True)
 
-    # Address randomness
-    random_state = gen_params["random_state"]
-    rng = np.random.RandomState(random_state)
 
     # %%
     # -- Start TeeOutput ----------------------------------------------
