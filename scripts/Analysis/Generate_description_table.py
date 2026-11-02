@@ -70,9 +70,9 @@ table1_df = (
     )
     .with_columns(
         end_state.alias("End state"),
-        (
-            (prediction_date - pl.col("birth_datetime")).dt.total_days() / 365.25
-        ).alias(AGE),
+        ((prediction_date - pl.col("birth_datetime")).dt.total_days() / 365.25).alias(
+            AGE
+        ),
         pl.col("gender_concept_id")
         .replace_strict({8507: "Male", 8532: "Female"})
         .alias("Gender"),
