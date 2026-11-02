@@ -23,8 +23,8 @@ import polars as pl
 from src.scores.dataprep import retrieve_shunt_patients, retrieve_transp_dates
 from src.utils.icd import cirrhosis_dates, translate_icd9
 
-# clean_population's previous-tumour codes (3 characters): malignant, in situ
-# and of uncertain behaviour
+# A previous cancer ends eligibility: malignant, in situ and uncertain-behaviour
+# neoplasms (3-character ICD-10-CM; the HCC record itself is the outcome)
 CANCER_CODES = (
     [f"C{n:02d}" for n in range(0, 98)]
     + [f"D{n:02d}" for n in range(0, 10)]

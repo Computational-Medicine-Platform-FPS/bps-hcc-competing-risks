@@ -23,10 +23,8 @@ def calculate_confusion_matrix_metrics(cm):
     --------
     dict : Dictionary containing all calculated metrics
     """
-    # Extract values from confusion matrix
     tn, fp, fn, tp = cm.ravel()
 
-    # Asses predictions
     TNR = tn / (tn + fp)
     TPR = tp / (tp + fn)
     NPV = tn / (tn + fn)
@@ -34,7 +32,6 @@ def calculate_confusion_matrix_metrics(cm):
     FPR = fp / (tn + fp)
     FNR = fn / (tp + fn)
 
-    # Asses performance
     PV = (tp + fn) / (tp + fn + tn + fp)
     ACC = (tp + tn) / (tp + fn + tn + fp)
     BA = (TPR + TNR) / 2
@@ -47,7 +44,6 @@ def calculate_confusion_matrix_metrics(cm):
     else:
         MCC = MCC_num / MCC_den
 
-    # Asses the diagnostic tests
     LR_plus = TPR / FPR if FPR > 0 else float("inf")
     LR_minus = FNR / TNR if TNR > 0 else float("inf")
     DOR = LR_plus / LR_minus if LR_minus > 0 else float("inf")
@@ -230,23 +226,20 @@ def find_threshold_for_fpr_binary(y_true, y_proba, fpr_target=0.01, verbose=0):
         float: The probability threshold that results in an FPR at or just below the target,
                while maximizing the TPR. Returns 1.0 if no threshold meets the criteria.
     """
-    # Calculate the ROC curve
     fpr, tpr, thresholds = roc_curve(y_true, y_proba)
 
-    # Find the indices of the thresholds that satisfy the FPR constraint
     valid_indices = np.where(fpr <= fpr_target)[0]
 
-    # If no threshold meets the criteria, we can't do better than the strictest one
+    # No threshold reaches the target: fall back to the strictest one
     if len(valid_indices) == 0:
         if verbose > 0:
             print(
                 f"Warning: No threshold found for FPR <= {fpr_target}. "
                 f"The minimum FPR achieved is {np.min(fpr):.4f}."
             )
-        # In this case, we return the threshold corresponding to the lowest FPR
         return thresholds[np.argmin(fpr)]
 
-    # From the valid thresholds, find the one that maximizes the True Positive Rate
+    # Among thresholds within the target, the most sensitive
     best_index = valid_indices[np.argmax(tpr[valid_indices])]
     optimal_threshold = thresholds[best_index]
 
@@ -283,7 +276,6 @@ def find_threshold_for_fpr(y_true, y_proba, fpr_target=0.01, target_class=1, ver
     y_true = (y_true == target_class).astype(int)
     y_proba = y_proba[:, target_class]
 
-    # Reuse the original binary logic
     return find_threshold_for_fpr_binary(
         y_true,
         y_proba,
@@ -315,18 +307,14 @@ def compute_classification_metrics(y_true, y_proba):
         roc_curve,
     )
 
-    # Compute ROC curve and AUC
     fpr_curve, tpr_curve, _ = roc_curve(y_true, y_proba)
     auc_value = auc(fpr_curve, tpr_curve)
 
-    # Compute precision-recall curve and AUPRC
     auprc = average_precision_score(y_true, y_proba)
 
-    # Compute calibration metrics
     brier_score = brier_score_loss(y_true, y_proba)
     log_loss_value = log_loss(y_true, y_proba)
 
-    # Compute ranking metric
     concordance_idx = concordance_index(y_true, y_proba)
 
     return {

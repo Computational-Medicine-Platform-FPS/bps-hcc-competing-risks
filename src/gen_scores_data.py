@@ -66,7 +66,6 @@ def main(
     tee = TeeOutput(save_dir / "output.log")
     sys.stdout = tee
 
-    # Early exit
     if not segmentation_params:
         print(" Stage parameters not defined. Closing up early.")
         sys.stdout = original_stdout
@@ -81,7 +80,6 @@ def main(
         print_params(pname, pvalue)
 
     print("Loading data... ", flush=True, end="")
-    # This loads all necessary tables in a dictionary
     omopdata = load_data(input_dir)
     # The cohort, restricted to those eligible at some date: at entry, since
     # eligibility only ends once lost
@@ -119,15 +117,13 @@ def main(
     print(f" Due to hcc:                 {val:>7} ({val / remaining * 100:>4.1f}%)")
     val = events.filter(pl.col("event") == 2).n_unique()
     print(f" Due to death or transplant: {val:>7} ({val / remaining * 100:>4.1f}%)")
-    # val = events.filter(pl.col("event") == 3).n_unique()
-    # print(f" Due to transplant:          {val:>7} ({val/remaining*100:>4.1f}%)")
     val = events.filter(pl.col("event") == 0).n_unique()
     print(f" Censored:                   {val:>7} ({val / remaining * 100:>4.1f}%)")
 
     print("Saving data...", flush=True)
     events.write_parquet(save_dir / "events.parquet")
+    # Written through pandas: reading polars' own file of it gave errors
     df_scores.to_pandas().to_parquet(save_dir / "scores.parquet")
-    # |-> Polars parquet gave issues when loading scores.parquet
 
     print("Done!", flush=True)
     sys.stdout = original_stdout

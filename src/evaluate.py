@@ -4,7 +4,6 @@ test patients (data/evaluate/metrics.parquet), at the threshold chosen on the
 validate split, plus the ROC and PR curves and the DVC metrics file.
 """
 
-# -- Imports --
 import argparse
 import os
 import pathlib
@@ -28,7 +27,6 @@ from src.utils.metrics import (
 )
 from src.utils.TeeOutput import TeeOutput, print_params
 
-# -- Constant definitions --
 CLASS_COLORS = {0: "#4C72B0", 1: "#DD8452", 2: "#55A868"}
 
 
@@ -67,16 +65,15 @@ def main(params_file: str = "./params.yaml"):
     N_REPEATS = train_params["n_repeats"]
     N_FOLDS = train_params["n_folds"]
 
-    # Generate variables relevant to class loops for binary and multiclass
     classes_available = {c: CLASSES[c] for c in sorted(y["outcome"].unique())}
-    # In the binary case, we add a fake class so labelbinarize always return a proper vector
+    # label_binarize returns a single column for two classes: a dummy third
+    # class keeps one column per class
     if N_CLASSES == 2:
         classes_available.update({99: "fake"})
     classes_to_loop = {1: CLASSES[1]} if N_CLASSES == 2 else CLASSES
 
     # -- Collect metrics per fold -------------------------------------
     print("Computing metrics...", flush=True, end="")
-    # Go over the folds collecting metrics
     metrics_rows = []  # one row per (fold, split, class, metric)
     folds_aucs_points = []
 
@@ -95,11 +92,9 @@ def main(params_file: str = "./params.yaml"):
 
             classes_aucs_points = {}
             for i_class, class_name in classes_to_loop.items():
-                # -- 0. Define class variables ------------------------
                 y_true_class = y_bin[:, i_class]
                 y_proba_class = y_proba[:, i_class]
 
-                # -- 1. Compute the ROC and PR curves points ----------
                 fpr_roc, tpr_roc, _ = roc_curve(y_true_class, y_proba_class)
                 ppv_pr, tpr_pr, _ = precision_recall_curve(y_true_class, y_proba_class)
                 classes_aucs_points[class_name] = {
@@ -109,14 +104,11 @@ def main(params_file: str = "./params.yaml"):
                     "tpr_pr": tpr_pr,
                 }
 
-                # -- 2. Threshold-independent metrics -----------------
                 classification_metrics = compute_classification_metrics(
                     y_true_class, y_proba_class
                 )
 
-                # -- 3. Threshold-dependent metrics -------------------
-                # Check if we have a threshold for the class
-                # Retrieve it an apply it
+                # The validate-split threshold where there is one (HCC), else 0.5
                 if i_class in optimal_thresholds["target_class"].unique():
                     threshold = (
                         optimal_thresholds.filter(
@@ -129,7 +121,6 @@ def main(params_file: str = "./params.yaml"):
                     )
 
                     y_pred_class = (y_proba_class >= threshold).astype(int)
-                # Just use 0.5
                 else:
                     y_pred_class = (y_proba_class >= 0.5).astype(int)
 

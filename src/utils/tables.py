@@ -22,11 +22,11 @@ def get_date_columns(df: pl.DataFrame | pd.DataFrame) -> tuple:
     end_date_col : str
         Name of the column with the end dates
     """
-    # Most tables just have a '*_datetime' columns
+    # Interval tables have *_start_date and *_end_date
     if any("start_date" in col for col in df.columns):
         start_date_col = next(col for col in df.columns if col.endswith("start_date"))
         end_date_col = next(col for col in df.columns if col.endswith("end_date"))
-    # others might have a single field '*_datetime'
+    # Point events have a single *_date, used for both
     elif any("_date" in col for col in df.columns):
         start_date_col = next(col for col in df.columns if col.endswith("_date"))
         end_date_col = next(col for col in df.columns if col.endswith("_date"))
@@ -60,7 +60,6 @@ def getfilter_between_start_end(
     filter_start : pl.Expr
         Expression to get only records that happened before the end_date
     """
-    # Make sure the date has the format %YYYY-%MM-%DD
     try:
         start_date = pd.to_datetime(start_date, format="%Y-%m-%d", errors="raise")
     except (ValueError, pd.errors.ParserError) as e:
@@ -75,10 +74,9 @@ def getfilter_between_start_end(
         ) from e
 
     start_date_col, _end_date_col = get_date_columns(df)
-    # Define start and end condition to filter the dataframe
+    # Both bounds test the start date: a record counts when it begins
     filter_start = pl.col(start_date_col) >= start_date
     filter_end = pl.col(start_date_col) <= end_date
-    # Return the combined and condition
     return filter_start, filter_end
 
 
@@ -101,7 +99,6 @@ def getfilter_type_concept(
     pl.Expr
         Expression to be used on a polars dataframe
     """
-    # Retrieve column that ends with type_concept_id
     try:
         type_concept_col = next(
             col for col in df.columns if col.endswith("type_concept_id")
@@ -146,7 +143,6 @@ def add_concept_name_column(
     if isinstance(concept, pd.DataFrame):
         concept = pl.from_pandas(concept)
 
-    # Build the column names
     if "concept_id" in concept_id_column:
         concept_name_columm = concept_id_column.replace("concept_id", "concept_name")
     else:
@@ -154,7 +150,6 @@ def add_concept_name_column(
             f"Column '{concept_id_column}' is not a valid concept_id column"
         )
 
-    # Merge with concept to retrieve the name
     df = df.join(
         concept.select(["concept_id", "concept_name"]),
         left_on=concept_id_column,
