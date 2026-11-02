@@ -26,14 +26,14 @@ set_population_params:
     - 32840
 outcome_generation_params:
   positive_outcome_params:
-    target_table: CONDITION_OCCURRENCE # Name of the OMOP table to check
-    target_column: condition_concept_id # Name of the column to check
-    target_concept_ids: # each code that will be assigned as case
-      - 4001171
+    target_table: CONDITION_OCCURRENCE
+    target_column: condition_concept_id
+    target_concept_ids:
+      - 4001171 # liver cell carcinoma (SNOMED standard concept of ICD-10-CM C22.0)
   negative_outcome_params:
-    method: random_from_cases
+    method: random_from_cases # controls take a case's index date
     date_seed: 42
-  compete_with_death: true
+  compete_with_death: true # death or transplant before HCC: outcome 2
 
 # -- set_history params --
 set_history_params:
@@ -69,14 +69,14 @@ featurize_params:
         clc_deleted:
           - "0"
         included_concept_id:
-          - 3024929
-          - 3001123
-          - 3006923
-          - 3006140
-          - 3034426
-          - 3013721
-          - 3024561
-          - 3039783
+          - 3024929 # platelets
+          - 3001123 # mean platelet volume
+          - 3006923 # ALT
+          - 3006140 # total bilirubin
+          - 3034426 # prothrombin time
+          - 3013721 # AST
+          - 3024561 # albumin
+          - 3039783 # alpha-fetoprotein
 
 # -- train_params --
 train_params:
@@ -87,23 +87,13 @@ train_params:
   # HCC against the rest (death merged into event-free) instead of three classes;
   # the train_binary stage trains that model alongside, into data/train_binary/
   binary_outcome: false
-  features_to_use: # Define the features file to use and which preprocessor to apply
+  features_to_use: # feature table -> its preprocessor (src/preprocessors)
     sociodemo_age: sociodemo_age_prep
     sociodemo_gender: sociodemo_gender_prep
     chronic_bps_flag_group: condition_flag
     measurement: num_median_robust
-  feature_selection:
-    # SelectKBest:
-    #   k: 1000
+  feature_selection: # none: the EBM sees every feature
   model:
-    # # -- Logistic Regression CV
-    # name: lrcv
-    # params:
-    #   max_iter: 1000
-    #   scoring: matthews_score
-    #   class_weight: balanced
-    #   penalty: l2
-    # -- EBM
     name: ebm
     params:
       # Main effects only: the shape functions are the whole model (pairs,
