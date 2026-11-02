@@ -32,7 +32,6 @@ def sample_params_file(test_data_dir):
     params = {
         "general_params": {
             "remote_raw_data_folders": "remote_raw_data_folders",
-            "remote_raw_bps_data_folders": "remote_raw_bps_data_folders",
             "repo_data_folder": f"{test_data_dir}/",
             "random_state": 42,
         },
@@ -41,18 +40,18 @@ def sample_params_file(test_data_dir):
             "history": 365,
         },
         "train_params": {
-            "fpr_target": 0.1,
-            "n_repeats": 1,
-            "test_size": 0.2,
-            "calib_size": 0.2,
+            "n_repeats": 2,
+            "n_folds": 2,
+            "validate_size": 0.2,
+            "train_with_class_weight": True,
             "features_to_use": {
                 "sociodemo_age": "sociodemo_age_prep",
-                "sociodemo_cat": "sociodemo_cat_prep",
+                "sociodemo_gender": "sociodemo_gender_prep",
             },
             "feature_selection": {},
             "model": {
-                "name": "lrcv",
-                "params": {},
+                "name": "ebm",
+                "params": {"interactions": 0, "outer_bags": 2, "max_rounds": 50},
             },
         },
     }
@@ -118,29 +117,12 @@ def sample_sociodemo_age(test_data_dir):
 
 # %%
 @pytest.fixture
-def sample_sociodemo_cat(test_data_dir):
-    """Create sample input parquet file with numeric values."""
-
-    # Generate person_id
+def sample_sociodemo_gender(test_data_dir):
+    """Create sample sociodemo_gender.parquet: the Male flag, half the patients."""
     person_id = pl.arange(0, N_PATIENTS, eager=True)
+    male = (rng.random(N_PATIENTS) < 0.50).astype(int)
+    df = pl.DataFrame({"person_id": person_id, "Male": male})
 
-    # Generate gender column (50% 8507, 50% 8532)
-    gender = [8532 if rng.random() < 0.50 else 8507 for _ in range(N_PATIENTS)]
-
-    # Generate a random location
-    location = rng.choice(
-        ["DI_Sevilla", "DI_Granada", "DI_Huelva", "DI_Cordoba"], size=N_PATIENTS
-    )
-
-    # Generate random age_at_index_days
-    df = pl.DataFrame(
-        {
-            "person_id": person_id,
-            "gender_concept_id": gender,
-            "location_source_value": location,
-        }
-    )
-
-    file_path = test_data_dir / "features" / "sociodemo_cat.parquet"
+    file_path = test_data_dir / "features" / "sociodemo_gender.parquet"
     df.write_parquet(file_path)
     return file_path
