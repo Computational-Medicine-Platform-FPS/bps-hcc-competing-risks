@@ -69,6 +69,8 @@ SUBGROUP_NAMES = {
     "age": "Age at landmark (years)",
     "etiology": "Etiology recorded by the landmark",
     "cirrhosis": "Cirrhosis, prevalent or incident",
+    "complete_labs": "Key laboratory tests in the history",
+    "landmark_year": "Year of the landmark",
 }
 LEVEL_ORDER = [
     "Female",
@@ -83,6 +85,8 @@ LEVEL_ORDER = [
     "None recorded",
     "Prevalent",
     "Incident",
+    "All measured",
+    "Some missing",
 ]
 LEVEL_LABEL = {"Female": "Women", "Male": "Men"}
 
@@ -534,7 +538,7 @@ def main(src, out):
     calibration_figure(src, out)
 
     # Subgroups: the concordance difference within each, both scores.
-    fig = ps.figure(95)
+    fig = ps.figure(135)
     axes = fig.subplots(1, len(SCORES))
     for i, (ax, (score, (label, _))) in enumerate(
         zip(axes, SCORES.items(), strict=True)
