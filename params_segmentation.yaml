@@ -11,14 +11,15 @@ score_segmentation:
     high_risk:
       - 60
       - "inf"
-  # Sharma et al., J Hepatol 2018;68:92-99
+  # Sharma et al., J Hepatol 2018;68:92-99: low <120, medium 120-240, high >240.
+  # THRI points are integers, so [120, 241) is 120-240 inclusive.
   toronto_score:
     low_risk:
       - "-inf"
       - 120
     int_risk:
       - 120
-      - 240
+      - 241
     high_risk:
-      - 240
+      - 241
       - "inf"
