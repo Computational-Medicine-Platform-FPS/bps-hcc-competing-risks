@@ -268,6 +268,22 @@ stages:
     - score_comparison_params.horizons_months
     outs:
     - ${general_params.repo_data_folder}/province_validation/
+  decision_curve:
+    cmd: pixi run python src/decision_curve.py
+    deps:
+    - src/decision_curve.py
+    - src/run_score_comparison.py
+    - ${general_params.repo_data_folder}/score_comparison/
+    - ${general_params.repo_data_folder}/final_model/deployment.json
+    - ${general_params.repo_data_folder}/final_model/visits_recalibration_folds.csv
+    params:
+    - general_params.repo_data_folder
+    - score_comparison_params.scores_to_compare
+    - score_comparison_params.horizons_months
+    - score_comparison_params.washout_months
+    - decision_curve_params
+    outs:
+    - ${general_params.repo_data_folder}/decision_curve/
   flow_counts:
     cmd: pixi run python scripts/Analysis/Flow_counts.py
     deps:
