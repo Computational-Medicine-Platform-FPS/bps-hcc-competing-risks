@@ -141,6 +141,7 @@ score_comparison_params:
   visit_window_months: 6
 decision_curve_params:
   # Risk of HCC by the horizon at which a patient is flagged for intensified
-  # surveillance; 1.5% a year is the threshold at which surveillance in
-  # cirrhosis is deemed cost-effective
+  # surveillance; 1.5% a year is the traditional threshold at which
+  # surveillance in cirrhosis is deemed cost-effective, about 1% a year in
+  # recent analyses (AASLD 2023)
   thresholds: [0.005, 0.01, 0.015, 0.02, 0.025, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10]
