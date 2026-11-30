@@ -221,8 +221,14 @@ def flow(ax, counts):
     )
 
 
-def schematic(fig, cell, curves):
-    """Features -> shape functions -> softmax -> recalibration -> risk."""
+def schematic(fig, cell, curves, n_features):
+    """Features -> shape functions -> softmax -> recalibration -> risk.
+
+    n_features is the released model's count (glass-box model_size.csv): age,
+    sex, the diagnosis groups and 8 tests x 5 statistics, so the diagnosis
+    groups are what is left after the other 42.
+    """
+    n_groups = n_features - 2 - 8 * 5
     sub = cell.subgridspec(1, 1)
     ax = fig.add_subplot(sub[0])
     ax.set_axis_off()
@@ -231,7 +237,7 @@ def schematic(fig, cell, curves):
         (
             0.92,
             0.12,
-            "110 features\nage, sex, 68 diagnosis groups,\n8 tests × 5 statistics (12 months)",
+            f"{n_features} features\nage, sex, {n_groups} diagnosis groups,\n8 tests × 5 statistics (12 months)",
         ),
         (0.64, 0.26, "One shape function per feature\nand outcome, no interactions"),
         (0.37, 0.09, "Sum and softmax\nP(event-free), P(HCC), P(death or transplant)"),
@@ -284,6 +290,9 @@ def main(counts_path, glassbox, out):
     counts = pd.read_csv(counts_path)
     curves_path = glassbox / "curves.csv"
     curves = pd.read_csv(curves_path) if curves_path.exists() else None
+    # The feature count comes from the model, never typed in: it was 110 once
+    size = pd.read_csv(glassbox / "model_size.csv").set_index("item")["value"]
+    n_features = int(size["features"])
     fig = ps.figure(170)
     gs = fig.add_gridspec(2, 2, height_ratios=[0.3, 1], width_ratios=[1.45, 1])
     ax = fig.add_subplot(gs[0, :])
@@ -292,7 +301,7 @@ def main(counts_path, glassbox, out):
     ax = fig.add_subplot(gs[1, 0])
     flow(ax, counts)
     ps.letter(ax, "b", dx_mm=-2)
-    ax = schematic(fig, gs[1, 1], curves)
+    ax = schematic(fig, gs[1, 1], curves, n_features)
     ps.letter(ax, "c", dx_mm=-2)
     ps.save(fig, out, "fig_design")
 
