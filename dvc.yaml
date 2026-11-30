@@ -309,12 +309,15 @@ stages:
     - src/utils/icd.py
     - ${general_params.repo_data_folder}/clean/
     - ${general_params.repo_data_folder}/history/
+    - ${general_params.repo_data_folder}/features/
     params:
     - initial_clean_params
     - set_population_params
     - set_history_params
     outs:
     - ${general_params.repo_data_folder}/analysis/paper/Table_R1.xlsx
+    - ${general_params.repo_data_folder}/analysis/paper/Table_R1_diagnoses.csv
+    - ${general_params.repo_data_folder}/analysis/paper/Table_R1_missing.csv
   extract_glassbox:
     cmd: pixi run python scripts/Analysis/Extract_glassbox.py
     deps:

@@ -70,6 +70,7 @@ flowchart TD
   initial_clean --> flow_counts
   retrieve_raw_data --> flow_counts
   set_population --> flow_counts
+  featurize --> table1
   initial_clean --> table1
   set_history --> table1
   retrieve_raw_data --> extract_glassbox
@@ -97,7 +98,7 @@ flowchart TD
 | province_validation | `src/province_validation.py` | `data/province_validation` |
 | decision_curve | `src/decision_curve.py` | `data/decision_curve` |
 | flow_counts | `scripts/Analysis/Flow_counts.py` | `data/analysis/paper/Figure1_flow_counts.csv` |
-| table1 | `scripts/Analysis/Generate_description_table.py` | `data/analysis/paper/Table_R1.xlsx` |
+| table1 | `scripts/Analysis/Generate_description_table.py` | `data/analysis/paper/Table_R1.xlsx`, `data/analysis/paper/Table_R1_diagnoses.csv`, `data/analysis/paper/Table_R1_missing.csv` |
 | extract_glassbox | `scripts/Analysis/Extract_glassbox.py` | `data/analysis/paper/glassbox` |
 
 <!-- stages:end -->
