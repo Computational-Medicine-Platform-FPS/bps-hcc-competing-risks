@@ -150,3 +150,37 @@ def test_empty_conditions_returns_empty_dataframe():
         result = flag_icd10cm_groups()
         assert isinstance(result, pd.DataFrame)
         assert len(result) == 0
+
+
+def test_groups_to_keep_drops_columns_but_keeps_patients(
+    mock_conditions, mock_mapped_conditions
+):
+    result = run_function(
+        mock_conditions, mock_mapped_conditions, groups_to_keep=["IX", "XX"]
+    )
+    # Patient 3 has only group IV: kept as 0, not dropped; XX is absent.
+    assert sorted(result.columns) == ["IX", "person_id"]
+    assert result.set_index("person_id")["IX"].to_dict() == {1: 1, 2: 1, 3: 0}
+
+
+def test_cm_only_categories_get_the_who_block_of_the_same_condition():
+    from src.featurization.condition import _map_icd10cm_to_group
+
+    class WhoBlocks:
+        """What icdmappings 0.5.0 (the pipeline's) returns: WHO blocks, no
+        block for an ICD-10-CM-only category."""
+
+        def map(self, codes, source, target):
+            who = {"E11.9": "E10-E14", "K70.30": "K70-K77"}
+            return [who.get(c) for c in codes]
+
+    cond = pl.DataFrame(
+        {
+            "person_id": [1, 2, 3, 4],
+            "condition_source_value": ["E08.9", "E11.9", "Z68.41", "K70.30"],
+        }
+    )
+    out = _map_icd10cm_to_group(
+        cond, groups_to_separate=["K70-K77"], mapper=WhoBlocks()
+    )
+    assert out["icd10_group"].to_list() == ["E10-E14", "E10-E14", None, "K70"]

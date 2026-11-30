@@ -11,6 +11,18 @@ from icdmappings import Mapper
 from src.utils.files import root_folder
 from src.utils.icd import translate_icd9
 
+# icdmappings groups codes into blocks with the WHO ICD-10 table, so an
+# ICD-10-CM category with no WHO equivalent gets no block. Those found in the
+# chronic registry (0.3% of records) go to the WHO block of the same condition.
+# Z68 (body mass index) is not a diagnosis and stays unclassified.
+CM_ONLY_BLOCKS = {
+    "E08": "E10-E14",  # diabetes due to an underlying condition
+    "E09": "E10-E14",  # drug- or chemical-induced diabetes
+    "M1A": "M00-M25",  # chronic gout (gout, M10, is in M00-M25)
+    "G65": "G60-G64",  # sequelae of polyneuropathies
+    "C7A": "C00-C75",  # malignant neuroendocrine tumours
+}
+
 
 def _load_icd10cm_conditions(
     input_dir: str,
@@ -191,6 +203,11 @@ def _map_icd10cm_to_group(
     unique_codes = list(condition_occurrence["condition_source_value"].unique())
     block_codes = mapper.map(unique_codes, source=source, target=target)
     mapping_dict_raw = dict(zip(unique_codes, block_codes))
+    if target == "block":
+        mapping_dict_raw = {
+            k: CM_ONLY_BLOCKS.get(k[:3]) if v is None else v
+            for k, v in mapping_dict_raw.items()
+        }
 
     # Focus specified groups to category (ICD10 3 characters)
     if groups_to_separate:
@@ -214,6 +231,7 @@ def flag_icd10cm_groups(
     included_type_concepts: list | None = None,
     prefix: str | None = None,
     input_dir: str = "data/history/",
+    groups_to_keep: list | None = None,
 ) -> pd.DataFrame:
     """
     Flag presence of ICD10CM group codes by patient.
@@ -239,6 +257,9 @@ def flag_icd10cm_groups(
         Prefix to append to column names. Useful to avoid column name conflicts.
     input_dir : str, default "data/history/"
         Path to the data directory. Path is relative from git main directory.
+    groups_to_keep : list, optional. By default None
+        Groups (before the prefix) to keep as features; the others are dropped
+        after flagging, so every patient keeps a row.
 
     Returns
     -------
@@ -272,6 +293,21 @@ def flag_icd10cm_groups(
         .pivot(on="icd10_group", index="person_id", values="present")
         .fill_null(0)
     )
+
+    # Only the groups listed are kept (the disease blocks, params.yaml). They
+    # are selected after the pivot, so a patient whose codes all fall in
+    # dropped groups reads 0 (has chronic records, none of these), not missing
+    # (has none at all).
+    # A group absent from these patients is left out with a note; the landmark
+    # features are reindexed to the training columns
+    # (src/run_score_comparison.py).
+    if groups_to_keep is not None:
+        absent = [g for g in groups_to_keep if g not in cond_features.columns]
+        if absent:
+            print(f"  groups to keep not in the data: {absent}", flush=True)
+        cond_features = cond_features.select(
+            "person_id", *(g for g in groups_to_keep if g not in absent)
+        )
 
     if prefix:
         cond_features = cond_features.rename(

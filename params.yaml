@@ -55,6 +55,11 @@ featurize_params:
         included_type_concepts:
           - 32840
         prefix: chronic_
+        # Every liver category (K70-K77) and every other ICD-10 block of a
+        # disease: the blocks of chapters R (symptoms), T (complications of
+        # care) and Z (contact with health services, status) and the
+        # unclassified codes are left out
+        groups_to_keep: [K70, K71, K73, K74, K75, K76, B15-B19, B20-B24, C00-C75, D60-D64, D65-D69, E00-E07, E10-E14, E65-E68, E70-E90, F00-F09, F10-F19, F20-F29, F30-F39, F40-F48, F50-F59, F60-F69, F70-F79, F80-F89, F90-F98, F99-F99, G10-G14, G20-G26, G30-G32, G35-G37, G40-G47, G60-G64, G70-G73, G80-G83, G90-G99, H30-H36, H40-H42, I05-I09, I10-I15, I20-I25, I26-I28, I30-I52, I60-I69, I70-I79, I95-I99, J40-J47, J60-J70, K20-K31, K50-K52, K55-K63, K90-K93, L20-L30, L40-L45, M00-M25, M30-M36, M40-M54, M60-M79, M80-M94, N17-N19, N20-N23, Q00-Q07, Q20-Q28]
     - measurements:
         output_name: measurement
         omop_measure: MEASUREMENT
