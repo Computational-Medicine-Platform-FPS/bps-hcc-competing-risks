@@ -5,9 +5,13 @@ Reads the aggregate outputs of src/run_score_comparison.py and writes, in the
 style of scripts/Analysis/paper_style.py (legends and titles are in the
 manuscript text, not in the images):
 - fig_scores.png/.pdf (main figure): one row per score: time-dependent AUC,
-  sensitivity at equal follow-up load, and the cumulative incidence of HCC and
-  of death or transplant at the longest horizon in the score's high-risk group
-  against binary-EBM and EBM groups of identical size.
+  net benefit at 12 months (with --decision-curve, the outputs of
+  src/decision_curve.py; without, sensitivity at equal follow-up load), and the
+  cumulative incidence of HCC and of death or transplant at the longest
+  horizon in the score's high-risk group against binary-EBM and EBM groups of
+  identical size.
+- ed_sensitivity_load.png/.pdf: sensitivity for HCC by 12 months when each
+  marker flags the same share of patients, one panel per score.
 - ed_calibration_landmarks.png/.pdf: decile calibration of the uncalibrated
   EBM, and of the EBM and the score after cross-fitted Fine-Gray
   recalibration, at 12 months and the longest horizon.
@@ -42,7 +46,8 @@ differences, reported in the tables and the subgroup figure as their medians).
 The inputs are aggregates, so it also runs on the pulled copy:
 
     pixi run python scripts/Analysis/Plot_score_comparison.py \
-        --input remote_results/score_comparison --output .local/figures
+        --input remote_results/score_comparison --output .local/figures \
+        --decision-curve remote_results/decision_curve
 """
 
 import argparse
@@ -52,6 +57,8 @@ import numpy as np
 import pandas as pd
 import paper_style as ps
 from matplotlib.patches import Patch
+from Plot_decision_curve import panel_curve
+from Plot_decision_curve import read as read_decision_curve
 
 ps.use()
 
@@ -229,12 +236,16 @@ def panel_flagged_time(ax, groups, label, col, ylabel):
     ax.set_ylim(bottom=0)
 
 
-def score_row(axes, src, score, label, group, legend=True):
-    """One row of the main figure: AUC, sensitivity at equal load, and the
-    high-risk group against binary-EBM and EBM groups of the same size."""
+def score_row(axes, src, score, label, group, legend=True, dc_src=None):
+    """One row of the main figure: AUC, net benefit (from dc_src) or else
+    sensitivity at equal load, and the high-risk group against binary-EBM and
+    EBM groups of the same size."""
     markers = {"score": (label, "score"), "ebm": ("EBM", "ebm")}
     panel_auc(axes[0], pd.read_csv(src / f"{score}_auc.csv"), markers)
-    panel_load(axes[1], pd.read_csv(src / f"{score}_load.csv"), markers)
+    if dc_src is not None and (dc_src / f"{score}_decision_curve.csv").exists():
+        panel_curve(axes[1], read_decision_curve(dc_src, score), label)
+    else:
+        panel_load(axes[1], pd.read_csv(src / f"{score}_load.csv"), markers)
     groups, long = flagged_groups(src, score, group)
     panel_flagged(axes[2], groups, long, label, legend)
 
@@ -519,7 +530,7 @@ def calibration_figure(src, out):
     ps.save(fig, out, "ed_calibration_landmarks")
 
 
-def main(src, out):
+def main(src, out, dc_src=None):
     out.mkdir(parents=True, exist_ok=True)
 
     # Main figure: one row per score.
@@ -528,12 +539,22 @@ def main(src, out):
     rows = []
     for i, (score, (label, group)) in enumerate(SCORES.items()):
         # One legend for the bars' colours, in the first row
-        score_row(axes[i], src, score, label, group, legend=i == 0)
+        score_row(axes[i], src, score, label, group, legend=i == 0, dc_src=dc_src)
         rows += table_rows(src, score, label, group)
     for ax, letter in zip(axes.flat, "abcdef", strict=True):
         ps.letter(ax, letter)
     ps.save(fig, out, "fig_scores")
     write_table(rows, out, "score_comparison_table")
+
+    # Sensitivity when each marker flags the same share, both scores.
+    fig = ps.figure(55)
+    axes = fig.subplots(1, len(SCORES))
+    for i, (score, (label, _)) in enumerate(SCORES.items()):
+        markers = {"score": (label, "score"), "ebm": ("EBM", "ebm")}
+        panel_load(axes[i], pd.read_csv(src / f"{score}_load.csv"), markers)
+        axes[i].legend(loc="lower right")
+        ps.letter(axes[i], "ab"[i])
+    ps.save(fig, out, "ed_sensitivity_load")
 
     calibration_figure(src, out)
 
@@ -630,5 +651,11 @@ if __name__ == "__main__":
         type=pathlib.Path,
         default=pathlib.Path("data/score_comparison_paper"),
     )
+    parser.add_argument(
+        "--decision-curve",
+        type=pathlib.Path,
+        default=None,
+        help="outputs of src/decision_curve.py: net benefit in the main figure",
+    )
     args = parser.parse_args()
-    main(args.input, args.output)
+    main(args.input, args.output, args.decision_curve)
