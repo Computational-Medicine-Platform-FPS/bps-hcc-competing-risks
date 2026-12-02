@@ -29,6 +29,11 @@ marker_horizon months. Two runs of run_score_comparison.evaluate follow:
   ("ebm" columns), its cumulative incidences of HCC and of death by the
   horizon as p_hcc and p_death; delta_auc is AUC(forest) - AUC(score).
 
+A sensitivity analysis (--variant NAME) replaces some of the forest's
+settings with those of crf_comparison_params.variants[NAME] and adds the name
+to every output (output_NAME.log, {score}_crf_NAME_vs_*.csv), so it never
+overwrites the main run.
+
 Outside DVC for now: it reads the outputs of the train and score_comparison
 stages and writes to {repo_data_folder}/crf_comparison/: the aggregates at
 the top level, the forest's per-patient predictions in {score}/, which
@@ -147,23 +152,42 @@ def forest_as_model(both, crf, horizon):
     return out
 
 
-def main(params_file, params_segment_file, n_repeats=None):
+def forest_settings(ccfg, variant=None):
+    """The forest's settings, with those of the variant (a sensitivity
+    analysis in ccfg["variants"]) replacing them, and the tag ("" or
+    "_{variant}") that names the outputs."""
+    forest = dict(ccfg["forest"])
+    if variant is None:
+        return forest, ""
+    variants = ccfg.get("variants", {})
+    if variant not in variants:
+        raise SystemExit(
+            f"--variant {variant}: not in crf_comparison_params.variants "
+            f"{list(variants)}"
+        )
+    return {**forest, **variants[variant]}, f"_{variant}"
+
+
+def main(params_file, params_segment_file, n_repeats=None, variant=None):
     params = read_params(params_file)
     segmentation = read_params(params_segment_file)["score_segmentation"]
     cfg = params["score_comparison_params"]
     ccfg = params["crf_comparison_params"]
     train_params = params["train_params"]
+    forest, tag = forest_settings(ccfg, variant)
 
     data = pathlib.Path(os.path.abspath(params["general_params"]["repo_data_folder"]))
     output_dir = data / "crf_comparison/"
     os.makedirs(output_dir, exist_ok=True)
 
     original_stdout = sys.stdout
-    tee = TeeOutput(output_dir / "output.log")
+    tee = TeeOutput(output_dir / f"output{tag}.log")
     sys.stdout = tee
     print("Params used:", flush=True)
-    for pname, pvalue in ccfg.items():
-        print_params(pname, pvalue)
+    print_params("score", ccfg["score"])
+    print_params("marker_horizon", ccfg["marker_horizon"])
+    print_params("variant", variant or "none (main run)")
+    print_params("forest", forest)
 
     score = ccfg["score"]
     work_dir = data / "score_comparison" / score
@@ -184,11 +208,11 @@ def main(params_file, params_segment_file, n_repeats=None):
         data / "train/",
         train_params["n_repeats"] * train_params["n_folds"],
         cfg["horizons_months"],
-        {**ccfg["forest"], "n_jobs": -1},
+        {**forest, "n_jobs": -1},
         params["general_params"]["random_state"],
     )
     os.makedirs(output_dir / score, exist_ok=True)
-    crf.to_parquet(output_dir / score / "predictions.parquet")
+    crf.to_parquet(output_dir / score / f"predictions{tag}.parquet")
 
     h = ccfg["marker_horizon"]
     print("\n== Forest (score columns) vs EBM (ebm columns) ==", flush=True)
@@ -198,7 +222,7 @@ def main(params_file, params_segment_file, n_repeats=None):
         labels,
         cfg,
         None,
-        f"{score}_crf_vs_ebm",
+        f"{score}_crf{tag}_vs_ebm",
         output_dir,
     )
     print(f"\n== Forest (ebm columns) vs {score} (score columns) ==", flush=True)
@@ -208,7 +232,7 @@ def main(params_file, params_segment_file, n_repeats=None):
         labels,
         cfg,
         None,
-        f"{score}_crf_vs_score",
+        f"{score}_crf{tag}_vs_score",
         output_dir,
     )
 
@@ -231,5 +255,17 @@ if __name__ == "__main__":
         default=None,
         help="run only the first N CV repeats (default: all)",
     )
+    parser.add_argument(
+        "--variant",
+        type=str,
+        default=None,
+        help="a sensitivity analysis from crf_comparison_params.variants "
+        "(default: the main run)",
+    )
     args = parser.parse_args()
-    main(args.parameters_file, args.parameters_file_segmentation, args.repeats)
+    main(
+        args.parameters_file,
+        args.parameters_file_segmentation,
+        args.repeats,
+        args.variant,
+    )

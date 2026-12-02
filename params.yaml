@@ -150,6 +150,14 @@ crf_comparison_params:
     n_estimators: 500
     splitrule: logrankCR # composite competing-risks log-rank
     min_samples_leaf: 15 # each leaf's incidence rests on 15 patients or more
+  # Sensitivity analyses, one per run (--variant NAME): settings that replace
+  # the forest's above; outputs carry the name
+  variants:
+    # Cause-specific log-rank on HCC (event 1): splits follow HCC alone, where
+    # the composite one pools it with death, four times as frequent here
+    logrank:
+      splitrule: logrank
+      cause: 1
 decision_curve_params:
   # Risk of HCC by the horizon at which a patient is flagged for intensified
   # surveillance; 1.5% a year is the traditional threshold at which

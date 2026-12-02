@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 from joblib import dump
 from sklearn.dummy import DummyClassifier
 from sklearn.pipeline import Pipeline
@@ -9,9 +10,11 @@ from src.crf_comparison import (
     forest_as_model,
     forest_as_score,
     forest_out_of_fold,
+    forest_settings,
     preprocess,
 )
 from src.run_score_comparison import evaluate
+from src.utils.files import read_params
 
 HORIZONS = [6, 12, 24, 36]
 LABELS = ["Low", "Medium", "High"]
@@ -102,10 +105,15 @@ def test_preprocess_sets_a_missing_value_below_the_training_range():
     assert Z[3, 2] == -1.0
 
 
-def test_forest_predicts_each_patient_once_per_repeat_with_hcc_first(tmp_path):
+# The main run's composite split and the cause-specific one on HCC
+@pytest.mark.parametrize(
+    "split", [{"splitrule": "logrankCR"}, {"splitrule": "logrank", "cause": 1}]
+)
+def test_forest_predicts_each_patient_once_per_repeat_with_hcc_first(tmp_path, split):
     features, both = landmark_cohort()
     n_models = save_fold_models(tmp_path, features)
-    crf = forest_out_of_fold(both, features, tmp_path, n_models, HORIZONS, FOREST, 0)
+    forest = {**FOREST, **split}
+    crf = forest_out_of_fold(both, features, tmp_path, n_models, HORIZONS, forest, 0)
 
     assert len(crf) == len(both)
     assert not crf.duplicated(["repeat", "person_id"]).any()
@@ -158,3 +166,18 @@ def test_both_comparisons_run_through_the_score_comparison(tmp_path):
     # The forest knows x0, the score sees it through noise
     assert (auc.loc[auc["washout"] == 0, "delta_auc"] > 0).all()
     assert (tmp_path / "vs_score_brier.csv").exists()
+
+
+def test_a_variant_replaces_settings_and_names_the_outputs():
+    ccfg = read_params("params.yaml")["crf_comparison_params"]
+    forest, tag = forest_settings(ccfg)
+    assert tag == "" and forest == ccfg["forest"]
+    forest, tag = forest_settings(ccfg, "logrank")
+    assert tag == "_logrank"
+    assert forest["splitrule"] == "logrank" and forest["cause"] == 1
+    # The rest as in the main run
+    assert forest["n_estimators"] == ccfg["forest"]["n_estimators"]
+    assert forest["min_samples_leaf"] == ccfg["forest"]["min_samples_leaf"]
+    assert ccfg["forest"]["splitrule"] == "logrankCR"  # not modified in place
+    with pytest.raises(SystemExit, match="not in"):
+        forest_settings(ccfg, "nonexistent")
