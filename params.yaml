@@ -139,6 +139,17 @@ score_comparison_params:
   # The released recalibration (src/train_final.py) is fitted on lab visits:
   # the first per patient in each window of this length, stacked
   visit_window_months: 6
+# -- Black-box comparison (src/crf_comparison.py; outside DVC for now) --
+crf_comparison_params:
+  # The landmark, folds and features of this score's comparison
+  # (score_comparison outputs)
+  score: aMAP_risk_score
+  # The forest ranks patients by its incidence of HCC by this month
+  marker_horizon: 12
+  forest: # comprisk CompetingRiskForest; fixed in advance, as the EBM's
+    n_estimators: 500
+    splitrule: logrankCR # composite competing-risks log-rank
+    min_samples_leaf: 15 # each leaf's incidence rests on 15 patients or more
 decision_curve_params:
   # Risk of HCC by the horizon at which a patient is flagged for intensified
   # surveillance; 1.5% a year is the traditional threshold at which
