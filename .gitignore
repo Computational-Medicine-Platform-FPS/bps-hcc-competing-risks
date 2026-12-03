@@ -1,6 +1,10 @@
 # User-defined
 data
 sandbox
+AutogluonModels
+TODO.md
+hcc.md
+.local/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -54,6 +58,11 @@ coverage.xml
 .hypothesis/
 .pytest_cache/
 cover/
+
+# pytest artifacts
+.pytest_cache/
+/tmp/
+pytest-*/
 
 # Translations
 *.mo

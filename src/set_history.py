@@ -1,15 +1,14 @@
 """
-This script restricts the data for each patient to a time window preceding their
-respective index_date defined by a history and an horizon.
-- The horizon is the number of days inmediately before the index_date.
-- The history is the number of days before the horizon.
-- The data within the interval (index_date - horizon - history, index_date - horizon)
-    will be used for training. Everything else will be removed.
+Stage set_history: keep, for each patient, only the records of the history
+window before time zero (data/population -> data/history).
 
-Visually:
-            history         horizon   index_point
+            history         horizon   index_date
 <------------- |✓✓✓✓✓✓✓✓✓✓✓✓✓✓✓|----------|
-We want to keep everything marked with an ✓ and discard the rest
+
+The horizon is the gap between time zero (the prediction date) and the
+outcome-anchored index_date, so no record from the prediction window reaches
+the features. Static records (chronic-condition registry) from before the
+window are kept too: a chronic diagnosis stays true.
 """
 
 import argparse
@@ -60,7 +59,6 @@ def filter_history(
     pl.DataFrame
         Filtered dataframe
     """
-    # Tranform from pandas if needed
     if isinstance(df, pd.DataFrame):
         df = pl.from_pandas(df)
 
@@ -111,10 +109,10 @@ def main(params):
         "OBSERVATION_PERIOD",
         "output",
         "outcome",
+        "LOCATION",
     ]
-    # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
-    input_dir = repo_data_folder / "validation/"
+    input_dir = repo_data_folder / "population/"
     output_dir = repo_data_folder / "history/"
     os.makedirs(output_dir, exist_ok=True)
 
@@ -143,12 +141,11 @@ def main(params):
 
     file_list = os.listdir(input_dir)
     file_list = [f for f in file_list if f.endswith(".parquet")]
-    file_list.remove("outcome.parquet")
 
-    for f in os.listdir(input_dir):
+    for f in file_list:
         table_name = f.split(".")[0]
 
-        # -- Do not process if we should not filter dates on this table
+        # Vocabulary and person-level tables have no clinical dates to window
         if table_name in ignored_tables:
             shutil.copyfile(
                 input_dir / f,
@@ -156,15 +153,18 @@ def main(params):
             )
             continue
 
-        # -- Read the file
         print(f" Processing {table_name}")
         df = pl.read_parquet(input_dir / f)
         df = df.drop("__index_level_0__", strict=False)
 
-        # -- Tranform table so it reflects number of days instead of dates
         start_date_col, _end_date_col = get_date_columns(df)
 
-        df = df.join(outcome, on="person_id", how="inner").with_columns(
+        # In the clean table's row order, so the history is the same file in
+        # every run (a join keeps none by default) and the featurizers
+        # aggregate each patient's rows in one order.
+        df = df.join(
+            outcome, on="person_id", how="inner", maintain_order="left"
+        ).with_columns(
             days_to_index=(
                 pl.col("index_date") - pl.col(start_date_col)
             ).dt.total_days()
@@ -174,21 +174,19 @@ def main(params):
             df, horizon, history, validation_params["static_type_concept_ids"]
         )
 
-        # -- Remove columns from outcome to prevent data leaks
+        # The outcome columns came in with the join; dropping them keeps the
+        # outcome out of every feature table
         outcome_cols = outcome.columns
         outcome_cols.remove("person_id")
         df = df.drop(outcome_cols)
 
-        # -- Save
         df.write_parquet(output_dir / f)
 
-    # -- Restore original stdout and close file -----------------------
     print("Done!")
     sys.stdout = original_stdout
     tee.close()
 
 
-# %%
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Generates outcome file from a cohort."
@@ -203,4 +201,3 @@ if __name__ == "__main__":
 
     params = read_params(args.parameters_file)
     main(params)
-    # %%

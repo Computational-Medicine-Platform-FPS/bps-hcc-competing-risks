@@ -1,0 +1,332 @@
+"""
+Stage initial_clean: remove patients who can never enter the study, from every
+raw table (data/raw -> data/clean): no cirrhosis record, HCC without
+cirrhosis, HCC within patients_monitored_less_than days of the first
+cirrhosis record, or a pregnancy-related code. Each rule is a function
+returning (ids, column, reason); every table is written, changed or not,
+because the next stages read them all.
+"""
+
+import argparse
+import os
+import pathlib
+import shutil
+import sys
+
+import polars as pl
+
+from src.utils.files import read_params, read_raw_table
+from src.utils.icd import CIRRHOSIS_CODES, translate_icd9
+from src.utils.TeeOutput import TeeOutput, print_params
+
+
+def get_patients_with_hcc_without_cirrhosis():
+    """Some patients have hepatocarcinoma, but do not have
+    a record for cirrhosis. These do not fit the criteria
+    of the project so they are removed."""
+
+    # -- Params -------------------------------------------------------
+    codes_cirrhosis = CIRRHOSIS_CODES
+    codes_hcc = ["C22.0"]
+
+    # -- Read tables --------------------------------------------------
+    # ICD-9-CM records (BPS until 2016) read as ICD-10-CM
+    cond = translate_icd9(
+        read_raw_table("CONDITION_OCCURRENCE", output_frame="polars"),
+        read_raw_table("CONCEPT", output_frame="polars"),
+    )
+
+    patients_with_hcc_without_cirrhosis = (
+        cond.group_by("person_id")
+        .agg(
+            [
+                pl.col("condition_source_value")
+                .is_in(codes_hcc)
+                .any()
+                .alias("has_hcc"),
+                pl.col("condition_source_value")
+                .is_in(codes_cirrhosis)
+                .any()
+                .alias("has_cirrhosis"),
+            ]
+        )
+        .filter(pl.col("has_hcc") & ~pl.col("has_cirrhosis"))
+        .get_column("person_id")
+        .unique()
+        .to_list()
+    )
+
+    return patients_with_hcc_without_cirrhosis, "person_id", "hcc without cirrhosis"
+
+
+def get_patients_without_cirrhosis():
+    """Some patients do not have a record for cirrhosis. These do not
+    fit the criteria of the project so they are removed."""
+
+    # -- Params -------------------------------------------------------
+    codes_cirrhosis = CIRRHOSIS_CODES
+
+    # -- Read tables --------------------------------------------------
+    # ICD-9-CM records (BPS until 2016) read as ICD-10-CM
+    cond = translate_icd9(
+        read_raw_table("CONDITION_OCCURRENCE", output_frame="polars"),
+        read_raw_table("CONCEPT", output_frame="polars"),
+    )
+
+    patients_without_cirrhosis = (
+        cond.group_by("person_id")
+        .agg(
+            [
+                pl.col("condition_source_value")
+                .is_in(codes_cirrhosis)
+                .any()
+                .alias("has_cirrhosis"),
+            ]
+        )
+        .filter(~pl.col("has_cirrhosis"))
+        .get_column("person_id")
+        .unique()
+        .to_list()
+    )
+
+    return patients_without_cirrhosis, "person_id", "no cirrhosis"
+
+
+def get_patients_monitored_less_than(n_days: int = 180):
+    """
+    Identify HCC patients with n_days days or less between cirrosis and hcc diagnosis.
+
+    Since cancer doubles its size every 6 months on average, a diagnosis with only
+    6 months means the cancer was already there. However, this can be modulated
+    depending on the context.
+
+    Parameters
+    ----------
+    n_days : int
+        Required number of days between cirrosis and hcc diagnosis.
+
+    Returns
+    -------
+    patient_ids : list
+        Person IDs of patients with cancer diagnosed before HCC.
+    id_column : str
+        Column name for the identifiers ('person_id').
+    exclusion_reason : str
+        Description of exclusion criterion ('less than 6 month monitoring').
+    """
+
+    # -- Params -------------------------------------------------------
+    codes_cirrhosis = CIRRHOSIS_CODES
+    codes_hcc = ["C22.0"]
+
+    # -- Read tables --------------------------------------------------
+    # ICD-9-CM records (BPS until 2016) read as ICD-10-CM
+    cond = translate_icd9(
+        read_raw_table("CONDITION_OCCURRENCE", output_frame="polars"),
+        read_raw_table("CONCEPT", output_frame="polars"),
+    )
+
+    # -- Filter for cirrhosis and HCC diagnoses -----------------------
+    cirrhosis = (
+        cond.filter(pl.col("condition_source_value").is_in(codes_cirrhosis))
+        .select(["person_id", pl.col("condition_start_date").alias("cirrhosis_date")])
+        .group_by("person_id")
+        .agg(pl.col("cirrhosis_date").min())
+    )
+
+    hcc = (
+        cond.filter(pl.col("condition_source_value").is_in(codes_hcc))
+        .select(["person_id", pl.col("condition_start_date").alias("hcc_date")])
+        .group_by("person_id")
+        .agg(pl.col("hcc_date").min())
+    )
+
+    # Join both by person_id and discard those where cancer_start was
+    # before hcc start
+    patients_monitored_less_than = (
+        cirrhosis.join(
+            hcc,
+            left_on="person_id",
+            right_on="person_id",
+            how="inner",
+        )
+        .with_columns(
+            monitor_time=(pl.col("hcc_date") - pl.col("cirrhosis_date")).dt.total_days()
+        )
+        .filter(pl.col("monitor_time") <= n_days)
+        .unique(subset="person_id")
+        .get_column("person_id")
+        .to_list()
+    )
+
+    return (
+        patients_monitored_less_than,
+        "person_id",
+        f"less than {n_days} days monitoring",
+    )
+
+
+def get_patients_with_pregnancy():
+    """
+    Identify HCC patients with a pregnancy.
+
+    Pregnancy also causes the generation of alfa-1-fetoprotein, interfering
+    with its use for prediction of hcc.
+
+    Filters patients who had any icd10 code related to pregnancy (O00-O9A).
+
+    Returns
+    -------
+    patient_ids : list
+        Person IDs of patients with pregnancy-related codes.
+    id_column : str
+        Column name for the identifiers ('person_id').
+    exclusion_reason : str
+        Description of exclusion criterion ('pregnancy-related condition').
+    """
+
+    # -- Read tables --------------------------------------------------
+    cond: pl.DataFrame = read_raw_table("CONDITION_OCCURRENCE", output_frame="polars")
+
+    # Pregnancy, childbirth and the puerperium: any ICD-10-CM chapter O code
+    cond = cond.with_columns(
+        pl.col("condition_source_value").str.slice(0, 2).alias("ICD-2Char")
+    )
+
+    preg_codes = pl.Enum([f"O{n}" for n in range(10)])
+    patients_with_pregnancy = (
+        cond.with_columns(
+            pl.col("ICD-2Char").cast(preg_codes, strict=False).alias("preg_code")
+        )
+        .filter(~pl.col("preg_code").is_null())
+        .select("person_id")
+        .unique()
+    )
+
+    return (
+        patients_with_pregnancy["person_id"].to_list(),
+        "person_id",
+        "pregnancy-related condition",
+    )
+
+
+def main(params_file: str = "./params.yaml"):
+
+    # -- Parameters ---------------------------------------------------
+    print("Reading parameters...", flush=True)
+    params = read_params(params_file)
+    gen_params = params["general_params"]
+    clean_params = params.get("initial_clean_params") or {}
+
+    repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
+    input_dir = repo_data_folder / "raw/"
+    output_dir = repo_data_folder / "clean/"
+    os.makedirs(output_dir, exist_ok=True)
+
+    # -- Start TeeOutput ----------------------------------------------
+    original_stdout = sys.stdout
+    tee = TeeOutput(output_dir / "output.log")
+    sys.stdout = tee
+
+    # -- Print params info --------------------------------------------
+    print("Parameters used:", flush=True)
+    print(f" random_state: {gen_params['random_state']}")
+    for pname, pvalue in clean_params.items():
+        print_params(pname, pvalue)
+
+    # -- Retrieve codes to remove -------------------------------------
+    print("Initial clean stage will:", flush=True)
+    codes_to_remove = []
+
+    # -- Add here more if clauses to add cleaning functions
+    if clean_params.get("remove_without_cirrhosis", False):
+        print(" - remove patients without cirrhosis")
+        codes_to_remove.append(get_patients_without_cirrhosis())
+
+    if clean_params.get("remove_hcc_without_cirrhosis", False):
+        print(" - remove patients with hcc but without cirrhosis")
+        codes_to_remove.append(get_patients_with_hcc_without_cirrhosis())
+
+    if clean_params.get("patients_monitored_less_than", False):
+        n_days = clean_params["patients_monitored_less_than"]
+        print(" - remove patients with less than 6 months of monitoring")
+        codes_to_remove.append(get_patients_monitored_less_than(n_days))
+
+    if clean_params.get("remove_with_pregnancy", False):
+        print(" - remove patients with pregnancy-related icd10 codes")
+        codes_to_remove.append(get_patients_with_pregnancy())
+
+    # -- Clean the files ----------------------------------------------
+
+    cols_to_check = [col for _codes, col, _reason in codes_to_remove]
+    cols_to_check = list(set(cols_to_check))
+
+    print("Cleaning files...", flush=True, end="")
+    for f in os.listdir(input_dir):
+        print(f"\n - {f}: ", flush=True, end="")
+        df = pl.scan_parquet(input_dir / f)
+
+        # A table without the columns to filter is copied as it is
+        if not any(col in df.collect_schema().names() for col in cols_to_check):
+            print("Nothing to do.", flush=True, end="")
+
+            try:
+                shutil.copyfile(
+                    input_dir / f,
+                    output_dir / f,
+                )
+            except shutil.SameFileError:
+                pass
+
+            # PERSON still goes on, for the patient counts below
+            if f != "PERSON.parquet":
+                continue
+
+        df = df.collect()
+        if f == "PERSON.parquet":
+            n_initial = df.get_column("person_id").n_unique()
+
+        for codes, col, reason in codes_to_remove:
+            if col in df.columns:
+                n_i = df.get_column(col).n_unique()
+                df = df.filter(~pl.col(col).is_in(codes))
+                n_f = df.get_column(col).n_unique()
+                print(
+                    f"\n   - Removed {n_i - n_f} records due to {reason}. ",
+                    flush=True,
+                    end="",
+                )
+
+        df.write_parquet(output_dir / f)
+
+        # -- History of n ---------------------------------------------
+        if f == "PERSON.parquet":
+            n_final = df.get_column("person_id").n_unique()
+
+            str_1 = "\nHistory of n:\n"
+            str_2 = f" Initial number of unique patients: {n_initial}\n"
+            str_3 = f" Remaining number of unique patients: {n_final}\n"
+            str_4 = (
+                f" Number of people removed at initial_clean: {n_initial - n_final}\n"
+            )
+
+            history_msg = str_1 + str_2 + str_3 + str_4
+
+    print(history_msg)
+
+    sys.stdout = original_stdout
+    tee.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="Generates features from the master table."
+    )
+    parser.add_argument(
+        "--parameters_file",
+        type=str,
+        help="Parameters file. See guide.",
+        default="./params.yaml",
+    )
+    args = parser.parse_args()
+    main(args.parameters_file)

@@ -1,15 +1,10 @@
 repos:
-- repo: https://github.com/psf/black
-  rev: 24.10.0
+- repo: https://github.com/astral-sh/ruff-pre-commit
+  rev: v0.17.3
   hooks:
-    - id: black # Format using black before commiting
-
-- repo: https://github.com/pycqa/isort
-  rev: 5.13.2
-  hooks:
-    - id: isort
-      name: isort (python)
-      args: ["--profile", "black"]
+    - id: ruff-check
+      args: [--fix]
+    - id: ruff-format
 
 - repo: https://github.com/pre-commit/pre-commit-hooks
   rev: v5.0.0
@@ -29,7 +24,7 @@ repos:
   hooks:
     - id: id-string-check
       name: Check for forbidden id string
-      entry: pixi run python3 .pre-commit-hooks/custom_pattern_check.py
+      entry: pixi run -e dev python3 .pre-commit-hooks/custom_pattern_check.py
       language: system
       types: [file]
       args: 

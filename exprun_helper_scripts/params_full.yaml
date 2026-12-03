@@ -1,0 +1,62 @@
+# The full EHR feature set, swapped into params.yaml by
+# exprun_model_variants.sh for the full-feature variant.
+
+# -- Feature generation params --
+featurize_params:
+  apply_func:
+    - sociodemo_age_features:
+        output_name: sociodemo_age
+    - sociodemo_gender_features:
+        output_name: sociodemo_gender
+    - flag_sliced_icd10cm_source_codes:
+        output_name: chronic_condition_flag
+        n_char: 3
+        included_type_concepts:
+          - 32840
+        prefix: chronic_
+    - flag_sliced_icd10cm_source_codes:
+        output_name: condition_flag
+        n_char: 3
+        excluded_type_concepts:
+          - 32840
+        prefix: nonchronic_
+    - measurements:
+        output_name: measurement
+        omop_measure: MEASUREMENT
+        col_analy_name: measurement_concept_id
+        col_analy_value: value_as_number
+        stats:
+          - mean
+          - median
+          - std
+          - max
+          - min
+        clc_deleted:
+          - "0"
+    - measurement_slope:
+        output_name: measurement_slope
+    - count_active_ingredient:
+        output_name: drug_ingredient_count
+        included_type_concepts:
+          - 32825
+          - 32838
+        max_depth: 5
+    - count_visit_concepts:
+        output_name: visit_count
+    - count_sliced_icd10pcs_source_codes:
+        output_name: procedure_count_source_icd10
+        n_char: 4
+        prefix: proc_
+
+train_params:
+  features_to_use:
+    sociodemo_age: sociodemo_age_prep
+    sociodemo_gender: sociodemo_gender_prep
+    chronic_condition_flag: condition_flag
+    condition_flag: condition_flag
+    measurement: num_median_robust
+    measurement_slope: num_median_robust
+    drug_ingredient_count: count_num
+    visit_count: count_num
+    procedure_count_source_icd10: count_num
+  feature_selection:

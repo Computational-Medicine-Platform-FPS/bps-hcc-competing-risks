@@ -1,13 +1,11 @@
-import pandas as pd
 import polars as pl
-import pytest
 
 from src.set_population import filter_population
 
 
-def test_removing_before_start_year():
+def test_removing_before_start_date():
     """
-    Test if records before start_year are removed.
+    Test if records before start_date are removed.
     """
     # Create test data
     df = pl.DataFrame(
@@ -24,19 +22,19 @@ def test_removing_before_start_year():
         pl.col("condition_type_concept_id"),
     )
 
-    start_year = "2021"  # As str because it comes from a yaml
-    end_year = "2022"  # As str because it comes from a yaml
+    start_date = "2021-01-01"  # As str because it comes from a yaml
+    end_date = "2022-12-31"  # As str because it comes from a yaml
 
-    result = filter_population(df, start_year, end_year, [])
+    result = filter_population(df, start_date, end_date, [])
 
     # Only person 2 has a valid record
     expected_person_id = [2]
     assert sorted(result["person_id"].to_list()) == expected_person_id
 
 
-def test_removing_after_end_year():
+def test_removing_after_end_date():
     """
-    Test if records after end_year are removed.
+    Test if records after end_date are removed.
     """
     # Create test data
     df = pl.DataFrame(
@@ -53,10 +51,10 @@ def test_removing_after_end_year():
         pl.col("condition_type_concept_id"),
     )
 
-    start_year = "2019"  # As str because it comes from a yaml
-    end_year = "2020"  # As str because it comes from a yaml
+    start_date = "2019-01-01"  # As str because it comes from a yaml
+    end_date = "2020-12-31"  # As str because it comes from a yaml
 
-    result = filter_population(df, start_year, end_year, [])
+    result = filter_population(df, start_date, end_date, [])
 
     # Only person 1 has a valid record
     expected_person_id = [1]
@@ -66,7 +64,7 @@ def test_removing_after_end_year():
 def test_static_type_concepts_preserved():
     """
     Test that static type concepts are kept correctly.
-    They should be eliminated after horizon but kept before history
+    They should be eliminated after end_date but kept before start_date
     """
     # Create test data
     df = pl.DataFrame(
@@ -83,11 +81,11 @@ def test_static_type_concepts_preserved():
         pl.col("condition_type_concept_id"),
     )
 
-    start_year = "2020"  # As str because it comes from a yaml
-    end_year = "2020"  # As str because it comes from a yaml
+    start_date = "2020-01-01"  # As str because it comes from a yaml
+    end_date = "2020-12-31"  # As str because it comes from a yaml
     static_type_concept = [1]
 
-    result = filter_population(df, start_year, end_year, static_type_concept)
+    result = filter_population(df, start_date, end_date, static_type_concept)
 
     # Only person 1 (before but static) and person 2 (within history) have a valid records
     expected_person_id = [1, 2]
@@ -105,17 +103,17 @@ def test_empty_dataframe():
         }
     )
 
-    start_year = "2020"  # As str because it comes from a yaml
-    end_year = "2020"  # As str because it comes from a yaml
+    start_date = "2020-01-01"  # As str because it comes from a yaml
+    end_date = "2020-12-31"  # As str because it comes from a yaml
     static_type_concept = []
 
-    result = filter_population(df, start_year, end_year, static_type_concept)
+    result = filter_population(df, start_date, end_date, static_type_concept)
 
     assert len(result) == 0
 
 
 def test_edge_case_exact_boundaries():
-    """Test records exactly at end of start of start_year or end of end_year"""
+    """Test records exactly at end of start of start_date or end of end_date"""
     # Create test data
     df = pl.DataFrame(
         {
@@ -141,14 +139,14 @@ def test_edge_case_exact_boundaries():
         pl.col("condition_type_concept_id"),
     )
 
-    start_year = "2020"  # As str because it comes from a yaml
-    end_year = "2021"  # As str because it comes from a yaml
+    start_date = "2020-01-01"  # As str because it comes from a yaml
+    end_date = "2021-12-31"  # As str because it comes from a yaml
     static_type_concept = []
 
-    result = filter_population(df, start_year, end_year, static_type_concept)
+    result = filter_population(df, start_date, end_date, static_type_concept)
 
     # Person 1 and person 2 are stricly inside
     # Person 3 has end_date inside, but the start_date is outside. Discarded
-    # Person 4 has start_date inside, but the end_date is outside. Discarded
-    expected_person_id = [1, 2]
+    # Person 4 has start_date inside, but the end_date is outside. Inside
+    expected_person_id = [1, 2, 4]
     assert sorted(result["person_id"].to_list()) == expected_person_id

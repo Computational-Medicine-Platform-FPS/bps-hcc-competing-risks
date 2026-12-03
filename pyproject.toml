@@ -10,55 +10,55 @@ license = { text = "MIT License" }
 [tool.setuptools.packages]
 find = { where = ["."], include = ["src"] }
 
-[tool.pixi.project]
+[tool.pixi.workspace]
 channels = ["conda-forge", "default"]
 platforms = ["linux-64"]
 
-[tool.pixi.dependencies] # conda dependencies
+[tool.pixi.dependencies] # the pipeline (what the remote runs)
 python = "3.10.*"
 pip = "*"
 setuptools = "*"
-ipykernel = "*"
-ipython = "*"
-ipywidgets = "*"
-jupyter = "*"
-quarto = "*"
-notebook = "*"
+libsqlite = "*"
 dvc = "*"
 dvclive = "*"
-dvc-ssh = "*"
-asyncssh = "*"
-pygit2 = "*"
-libsqlite = "*"
-pre-commit = "*"
-black = "*"
-isort = "*"
-nbconvert = "*"
-nbformat = "*"
 python-dotenv = "*"
-pytest = "*"
-debugpy = "*"
 pyyaml = "*"
-gh = "*"
-numpy = "*"
+openpyxl = "*"
+numpy = ">=2"
 pandas = "*"
 pyarrow = ">18"
 polars = "*"
 matplotlib = "*"
-seaborn = "*"
 scikit-learn = "*"
-statsmodels = "*"
 interpret = ">=0.6.10,<0.7"
-imbalanced-learn = "*"
 joblib = "*"
-py-xgboost = ">=2.1.4,<3"
-shap = ">=0.47.1,<0.48"
-scipy = "==1.10.0"
+scipy = ">=1.10.0"
+tableone = "*"
+lifelines = ">=0.3"
+tqdm = "*"
+numba = "0.61.*" # comprisk needs <0.66; the version the remote already has
 
-[tool.pixi.pypi-dependencies] # pypi dependencies
-paretoset = "*"
-torch = "*"
-transformers = "*"
-icdcodex = "*"
+[tool.pixi.pypi-dependencies]
+comprisk = "*"
+icd-mappings = "*"
 bps-pred-hcc = { path = ".", editable = true }
 
+[tool.pixi.feature.dev.dependencies] # local work: tests, lint, paper, notebooks
+pytest = "*"
+ruff = "*"
+pre-commit = "*"
+nbformat = "*" # the forbidden-ID hook reads notebooks
+nbconvert = "*" # the git filter that strips notebook outputs
+quarto = "*"
+ipykernel = "*"
+debugpy = "*"
+
+[tool.pixi.environments]
+default = []
+dev = ["dev"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["F", "I"]
