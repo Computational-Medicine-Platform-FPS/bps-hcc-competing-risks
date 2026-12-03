@@ -6,7 +6,7 @@ Adjust the import below to match your actual module path.
 """
 
 from collections import Counter
-from typing import Any, Dict
+from typing import Dict
 
 import numpy as np
 import pandas as pd
@@ -63,7 +63,7 @@ def simple_pipeline():
 def train_params():
     return {
         "n_repeats": 2,
-        "n_splits": 5,
+        "n_folds": 5,
         "validate_size": 0.2,
         "train_with_class_weight": False,
     }
@@ -92,7 +92,7 @@ class TestOutputStructure:
     ):
         X, y = classification_data
         results = train_cv_folds(simple_pipeline, X, y, train_params, gen_params)
-        expected = train_params["n_repeats"] * train_params["n_splits"]
+        expected = train_params["n_repeats"] * train_params["n_folds"]
         assert len(results) == expected
 
     def test_each_result_has_expected_keys(
@@ -111,7 +111,7 @@ class TestOutputStructure:
         results = train_cv_folds(simple_pipeline, X, y, train_params, gen_params)
 
         n_repeats = train_params["n_repeats"]
-        n_splits = train_params["n_splits"]
+        n_splits = train_params["n_folds"]
 
         seen = set()
         for res in results:
@@ -210,12 +210,12 @@ class TestIndexIntegrity:
 
         for repeat_idx, test_indices in by_repeat.items():
             counts = Counter(test_indices)
-            assert (
-                len(counts) == n
-            ), f"Repeat {repeat_idx}: not all samples appeared in test"
-            assert all(
-                c == 1 for c in counts.values()
-            ), f"Repeat {repeat_idx}: some samples appeared in test more than once"
+            assert len(counts) == n, (
+                f"Repeat {repeat_idx}: not all samples appeared in test"
+            )
+            assert all(c == 1 for c in counts.values()), (
+                f"Repeat {repeat_idx}: some samples appeared in test more than once"
+            )
 
     def test_validate_size_respected_approximately(
         self, simple_pipeline, classification_data, train_params, gen_params
@@ -294,7 +294,7 @@ class TestReproducibility:
         X, y = classification_data
         results = train_cv_folds(simple_pipeline, X, y, train_params, gen_params)
 
-        n_splits = train_params["n_splits"]
+        n_splits = train_params["n_folds"]
         repeat_0_test_sets = [
             frozenset(res["indices"]["test"]) for res in results if res["repeat"] == 0
         ]
@@ -339,7 +339,7 @@ class TestFitParams:
         )
         params = {
             "n_repeats": 1,
-            "n_splits": 3,
+            "n_folds": 3,
             "validate_size": 0.2,
             "train_with_class_weight": True,
         }
@@ -358,7 +358,7 @@ class TestFitParams:
         )
         params = {
             "n_repeats": 1,
-            "n_splits": 3,
+            "n_folds": 3,
             "validate_size": 0.2,
             "train_with_class_weight": False,
         }
@@ -378,7 +378,7 @@ class TestEdgeCases:
         X, y = classification_data
         params = {
             "n_repeats": 1,
-            "n_splits": 5,
+            "n_folds": 5,
             "validate_size": 0.2,
             "train_with_class_weight": False,
         }
@@ -390,7 +390,7 @@ class TestEdgeCases:
         X, y = classification_data
         params = {
             "n_repeats": 1,
-            "n_splits": 2,
+            "n_folds": 2,
             "validate_size": 0.2,
             "train_with_class_weight": False,
         }
@@ -406,7 +406,7 @@ class TestEdgeCases:
         X = pd.DataFrame(rng.randn(80, 4), columns=list("abcd"))
         y = pd.Series(rng.choice([0, 1], size=80, p=[0.6, 0.4]))
         results = train_cv_folds(simple_pipeline, X, y, train_params, gen_params)
-        assert len(results) == train_params["n_repeats"] * train_params["n_splits"]
+        assert len(results) == train_params["n_repeats"] * train_params["n_folds"]
 
 
 if __name__ == "__main__":

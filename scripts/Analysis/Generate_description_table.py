@@ -1,341 +1,200 @@
-# %%
-import os
-import pathlib
-import warnings
+"""
+Table 1: the development set by outcome (sex, age at the prediction date and
+the 12-month means of the eight laboratory tests), from the workspace's
+history stage, with the model's diagnosis flags (data/features) by liver
+category and ICD-10 chapter. Writes data/analysis/paper/: Table_R1.xlsx,
+Table_R1_diagnoses.csv and Table_R1_missing.csv (laboratory tests without a
+result in the window); aggregates only, counts under 10 shown as "<10".
+"""
 
-import dvc.api
-import joblib
-import matplotlib.pyplot as plt
-import numpy as np
+import pathlib
+
 import pandas as pd
 import polars as pl
-import seaborn as sns
-import yaml
-from dotenv import find_dotenv
+from scipy.stats import chi2_contingency
 from tableone import TableOne
-from tqdm import tqdm
 
-from src.scores.dataprep import (
-    gen_events_raw,
-    gen_scores_raw,
-    gen_toronto_etiology,
-    load_exp_omopdata,
-)
-from src.scores.score_computation import (
-    calculate_a3b_score_3,
-    calculate_albi_score,
-    calculate_amap_score,
-    calculate_apri_score,
-    calculate_toronto_score,
-    pivot_data,
-)
+from src.cohort import cohort_table
+from src.scores.dataprep import gen_scores_raw, load_exp_omopdata
+from src.scores.score_computation import pivot_data
+from src.utils.files import read_params
 
-# %%
-os.chdir(os.path.dirname(find_dotenv()))
-print(os.getcwd())
-
-# %%
-# -- Load omop data --
-# key: DVC exp name
-# value: Table in paper
-rev_dict = {
-    "ternary_365-1095_main-features": "Table_R1.xlsx",
-    "ternary_180-1095_main-features": "Table_SR2.xlsx",
-    "ternary_30-1095_main-features": "Table_SR3.xlsx",
-    "ternary_1-1095_main-features": "Table_SR4.xlsx",
+OUTPUT = pathlib.Path("data/analysis/paper/Table_R1.xlsx")
+GROUPS = ["Event-free", "HCC", "Death without HCC", "Transplant without HCC"]
+# Diagnosis rows: (label, the model's groups any of which counts, indented).
+# The liver categories and viral hepatitis one by one, every other group by
+# ICD-10 chapter, with the blocks most relevant to cirrhosis under it.
+DIAGNOSES = [
+    ("Liver diseases (K70-K77)", None, False),
+    ("Alcoholic liver disease (K70)", ["K70"], True),
+    ("Toxic liver disease (K71)", ["K71"], True),
+    ("Chronic hepatitis, not elsewhere classified (K73)", ["K73"], True),
+    ("Fibrosis and cirrhosis of liver (K74)", ["K74"], True),
+    ("Other inflammatory liver diseases (K75)", ["K75"], True),
+    ("Other diseases of liver, incl. fatty liver (K76)", ["K76"], True),
+    ("Viral hepatitis (B15-B19)", ["B15-B19"], False),
+    ("HIV disease (B20-B24)", ["B20-B24"], False),
+    ("Neoplasms (C00-C75)", ["C00-C75"], False),
+    ("Diseases of the blood (D60-D69)", ["D60-D64", "D65-D69"], False),
+    ("Endocrine, nutritional and metabolic diseases (E)", "E", False),
+    ("Diabetes mellitus (E10-E14)", ["E10-E14"], True),
+    ("Obesity (E65-E68)", ["E65-E68"], True),
+    ("Mental and behavioural disorders (F)", "F", False),
+    ("Substance use (F10-F19)", ["F10-F19"], True),
+    ("Diseases of the nervous system (G)", "G", False),
+    ("Diseases of the eye (H)", "H", False),
+    ("Diseases of the circulatory system (I)", "I", False),
+    ("Hypertensive diseases (I10-I15)", ["I10-I15"], True),
+    ("Ischaemic heart disease (I20-I25)", ["I20-I25"], True),
+    ("Other forms of heart disease (I30-I52)", ["I30-I52"], True),
+    ("Cerebrovascular diseases (I60-I69)", ["I60-I69"], True),
+    ("Diseases of the respiratory system (J)", "J", False),
+    ("Chronic lower respiratory diseases (J40-J47)", ["J40-J47"], True),
+    (
+        "Diseases of the digestive system other than liver (K)",
+        ["K20-K31", "K50-K52", "K55-K63", "K90-K93"],
+        False,
+    ),
+    ("Diseases of the skin (L)", "L", False),
+    ("Diseases of the musculoskeletal system (M)", "M", False),
+    ("Diseases of the genitourinary system (N)", "N", False),
+    ("Renal failure (N17-N19)", ["N17-N19"], True),
+    ("Congenital malformations (Q)", "Q", False),
+]
+AGE = "Age at prediction date (years)"
+# BPS laboratory codes (CLC) -> (name after pivot_data, Table 1 label), in the
+# units gen_scores_raw converts them to
+LABS = {
+    "CLC00166": ("Prothrombin time (PT)", "PT (s)"),
+    "CLC00198": ("Platelets", "Platelets count (10^9/L)"),
+    "CLC00199": ("Platelet mean volume", "Platelets mean volume (fL)"),
+    "CLC00522": ("Bilirubin.total", "Total Bilirubin (µmol/L)"),
+    "CLC00541": ("Aspartate aminotransferase", "AST (IU/L)"),
+    "CLC00542": ("Alanine aminotransferase", "ALT (IU/L)"),
+    "CLC00606": ("Albumin", "Albumin (g/L)"),
+    "CLC00813": ("Alpha-1-fetoprotein", "Alpha-1-fetoprotein (µg/L)"),
 }
+labels = [label for _, label in LABS.values()]
 
-# %%
-# rev = "ternary_30-1095_main-features"
-for rev in rev_dict:
+params = read_params("params.yaml")
+omopdata = load_exp_omopdata(stage="history")
+person = pl.read_parquet("data/history/PERSON.parquet")
 
-    print(f"{rev}")
-    with dvc.api.open("./params.yaml", rev=rev, mode="rb") as f:
-        params = yaml.safe_load(f)
-    with dvc.api.open("data/history/PERSON.parquet", rev=rev, mode="rb") as f:
-        person = pl.read_parquet(f)
+# Each patient's mean of each test over the history window
+labs = (
+    pivot_data(gen_scores_raw(omopdata), list(LABS))
+    .rename(dict(LABS.values()))
+    .group_by("person_id")
+    .agg(pl.col(labels).mean())
+)
 
-    omopdata = load_exp_omopdata(rev, stage="history")
-
-    # # %%
-    # # Check number of distinct ppl in different data stages and revs
-    # for s in ["history", "population_clean"]:
-    #     for r in rev_dict:
-    #         tmp_data = load_exp_omopdata(r, stage=s)
-    #         unique_patients = tmp_data["measurement_raw"].get_column("person_id").n_unique()
-    #         print(f"{unique_patients:>7} patients have any measurement for rev {r} at stage {s}")
-
-    # %%
-    # -- Compute scores --
-    scores_raw = gen_scores_raw(omopdata)
-
-    # Define codes used in score computation
-    req_measurements = [
-        # "CLC00173",  # Leukocytes
-        "CLC00166",  # Prothrombin time (PT)
-        "CLC00198",  # Platelets counts
-        "CLC00199",  # Platelets mean volume
-        "CLC00522",  # Bilirubin.total
-        "CLC00541",  # Aspartate aminotransferase
-        "CLC00542",  # Alanine aminotransferase
-        # "CLC00504",  # Creatinine
-        "CLC00606",  # Albumin
-        # "CLC00506",  # Sodium
-        "CLC00813",  # Alpha-1-fetoprotein.tumor marker [Mass/volume] in Serum or Plasma
-    ]
-
-    df_scores = pivot_data(scores_raw, req_measurements)
-
-    # Rename to include units
-    rename_map = {
-        # "Leukocytes": "Leukocytes (10^9/L)",
-        "Prothrombin time (PT)": "PT (s)",
-        "Platelets": "Platelets count (10^9/L)",
-        "Platelet mean volume": "Platelets mean volume (fL)",
-        "Aspartate aminotransferase": "AST (IU/L)",
-        "Alanine aminotransferase": "ALT (IU/L)",
-        # "Creatinine": "Creatinine (mg/dL)",
-        "Bilirubin.total": "Total Bilirubin (µmol/L)",
-        "Albumin": "Albumin (g/L)",
-        "Alpha-1-fetoprotein": "Alpha-1-fetoprotein (µg/L)",
-    }
-    df_scores = df_scores.rename(rename_map)
-
-    # Get mean value for each patient
-    group_columns = [
-        "person_id",
-        "gender_concept_name",
-    ]
-    agg_columns = [
-        # "Leukocytes (10^9/L)",
-        "PT (s)",
-        "Platelets count (10^9/L)",
-        "Platelets mean volume (fL)",
-        "AST (IU/L)",
-        "ALT (IU/L)",
-        # "Creatinine (mg/dL)",
-        "Total Bilirubin (µmol/L)",
-        "Albumin (g/L)",
-        "Alpha-1-fetoprotein (µg/L)",
-    ]
-
-    # Get the mean for each measurement and person_id
-    df_scores_mean = df_scores.group_by(group_columns).agg(
-        [pl.col(col).mean().alias(f"{col}") for col in agg_columns]
+# The model's death class holds deaths and transplants without HCC; Table 1
+# tells them apart by the event that ended each patient's follow-up
+transplanted = cohort_table(pathlib.Path("data/clean"), params).filter(
+    pl.col("transplant_date") == pl.col("end_date")
+)["person_id"]
+end_state = (
+    pl.when(
+        (pl.col("outcome") == 2) & pl.col("person_id").is_in(transplanted.implode())
     )
-
-    # %%
-    # -- Compute comorbidities and etiology --
-    # comorbidites
-    diabetes_expr = (
-        pl.col("condition_source_value")
-        .str.slice(0, 3)
-        .is_in(["E08", "E09", "E10", "E11", "E12", "E13"])
-    )
-    obesity_expr = pl.col("condition_source_value").str.slice(0, 3).is_in(["E66"])
-
-    # Etiology
-    # Metabolic dysfunction-associated steatohepatitis
-    NAFLD_expr = pl.col("condition_source_value").str.slice(0, 3).is_in(["K76"]) | (
-        pl.col("condition_source_value").str.slice(0, 5).is_in(["K75.8"])
-    )
-    # Alcoholic Liver Disease
-    ALD_expr = pl.col("condition_source_value").str.slice(0, 3).is_in(["K70"])
-    # Autoimmune liver disease
-    Autoimmune_expr = (
-        pl.col("condition_source_value")
-        .str.slice(0, 5)
-        .is_in(["K74.3", "K75.4", "K783.0"])
-    )
-
-    viral_hepatitis_codes = ["B15", "B16", "B17", "B18", "B19"]
-    # Hepatitis C Virus
-    HCV_expr = (
-        pl.col("condition_source_value")
-        .str.slice(0, 5)
-        .is_in(["B17.1", "B18.2", "B19.2"])
-    )
-    # Hepatitis B Virus
-    HBV_expr = (
-        pl.col("condition_source_value")
-        .str.slice(0, 5)
-        .is_in(["B17.0", "B18.0", "B18.1", "B19.1"])
-    )
-
-    cond = omopdata["condition_raw"]
-
-    cond_groups = cond.group_by("person_id").agg(
-        # -- Diabetes --
-        diabetes_expr.any().alias("Diabetes"),
-        # -- Obesity --
-        obesity_expr.any().alias("Obesity"),
-        # -- NAFLD --
-        NAFLD_expr.any().alias("NAFLD"),
-        # -- ALD --
-        ALD_expr.any().alias("ALD"),
-        # -- Autoimmune
-        Autoimmune_expr.any().alias("Autoimmune"),
-        # -- HCV --
-        HCV_expr.any().alias("HCV"),
-        # -- HBV --
-        HBV_expr.any().alias("HBV"),
-    )
-
-    etiology = (
-        cond.with_columns(
-            # -- NAFLD --
-            NAFLD_expr.alias("NAFLD"),
-            # -- ALD --
-            ALD_expr.alias("ALD"),
-            # -- Autoimmune
-            Autoimmune_expr.alias("Autoimmune"),
-            # -- HCV --
-            HCV_expr.alias("HCV"),
-            # -- HBV --
-            HBV_expr.alias("HBV"),
-        )
-        .filter(pl.any_horizontal(["NAFLD", "ALD", "Autoimmune", "HCV", "HBV"]))
-        .group_by("person_id")
-        .agg(
-            pl.col(["NAFLD", "ALD", "Autoimmune", "HCV", "HBV"])
-            .sort_by(pl.col("condition_start_datetime"))
-            .first()
-        )
-        .unpivot(on=["NAFLD", "ALD", "Autoimmune", "HCV", "HBV"], index="person_id")
-        .filter(pl.col("value") == True)
-        .select("person_id", "variable")
-        .rename({"variable": "Primary etiology of liver disease"})
-    )
-
-    # %%
-    # -- Retrieve transplant or events --
-    outcome = omopdata["outcome"]
-    outcome = outcome.with_columns(
+    .then(pl.lit("Transplant without HCC"))
+    .otherwise(
         pl.col("outcome")
         .cast(str)
-        .replace({"0": "Controls", "1": "HCC", "2": "Death"})
-        .alias("End state")
+        .replace({"0": "Event-free", "1": "HCC", "2": "Death without HCC"})
     )
-
-    # Compute age
-    outcome = outcome.join(
+)
+prediction_date = pl.col("index_date") - pl.duration(
+    days=params["set_history_params"]["horizon"]
+)
+table1_df = (
+    omopdata["outcome"]
+    .join(
         person.select("person_id", "birth_datetime", "gender_concept_id"),
         on="person_id",
         how="left",
-    ).with_columns(
-        (
-            (pl.col("index_date") - pl.col("birth_datetime")).dt.total_days() / 365.25
-        ).alias("Age at index date (years)")
     )
-
-    # %%
-    # -- Join everything --
-    table1_df = (
-        outcome.join(df_scores_mean, on="person_id", how="left")
-        .join(cond_groups, on="person_id", how="left")
-        .join(etiology, on="person_id", how="left")
+    .with_columns(
+        end_state.alias("End state"),
+        ((prediction_date - pl.col("birth_datetime")).dt.total_days() / 365.25).alias(
+            AGE
+        ),
+        pl.col("gender_concept_id")
+        .replace_strict({8507: "Male", 8532: "Female"})
+        .alias("Gender"),
     )
+    .join(labs, on="person_id", how="left")
+)
 
-    # For comorbidities, fill with False
-    comorbidities_cols = cond_groups.columns
-    comorbidities_cols.remove("person_id")
-    table1_df = table1_df.with_columns(pl.col(comorbidities_cols).fill_null(False))
+table1 = TableOne(
+    table1_df.to_pandas(),
+    columns=["End state", "Gender", AGE, *labels],
+    categorical=["End state", "Gender"],
+    continuous=[AGE, *labels],
+    # Laboratory values are skewed (AFP above all): median [IQR], Kruskal-Wallis
+    nonnormal=labels,
+    dip_test=False,
+    normal_test=False,
+    tukey_test=True,
+    show_histograms=False,
+    pval=True,
+    groupby="End state",
+)
+print(table1.tabulate(tablefmt="fancy_grid"))
+OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+table1.to_excel(OUTPUT)
 
-    # For etiolofies, fill with None
-    etiology_cols = etiology.columns
-    etiology_cols.remove("person_id")
-    table1_df = table1_df.with_columns(pl.col(etiology_cols).fill_null("None"))
 
-    table1_df
+def cell(k, n):
+    """n (%) of a group, "<10" under 10 patients."""
+    return "<10" if 0 < k < 10 else f"{k:,} ({100 * k / n:.1f}%)"
 
-    # # %%
-    # # -- Restrict to a specific cohort --
-    # patients_with_A3B = A3B_score_3.get_column("person_id").to_list()
-    # table1_df = table1_df.filter(pl.col("person_id").is_in(patients_with_A3B))
 
-    # %%
-    # -- Rename for paper --
-    columns_map = {"outcome": "Developed HCC", "gender_concept_id": "Gender"}
+# -- Diagnoses: the model's flags (chronic-condition registry, any date before
+# the prediction date), absent for a patient without any registry record --
+flags = pd.read_parquet("data/features/chronic_bps_flag_group.parquet")
+prefix = "chronic_"
+groups = [c.removeprefix(prefix) for c in flags.columns if c.startswith(prefix)]
+dx = (
+    table1_df.select("person_id", "End state")
+    .to_pandas()
+    .merge(flags, on="person_id", how="left")
+    .fillna({f"{prefix}{g}": 0 for g in groups})
+)
+size = dx["End state"].value_counts()
+rows = []
+for label, members, indent in DIAGNOSES:
+    if members is None:
+        rows.append({"Diagnosis": label, "indent": indent})
+        continue
+    if members == "none":
+        cols = [f"{prefix}{g}" for g in groups]
+        has = dx[cols].sum(axis=1) == 0
+    else:
+        if isinstance(members, str):  # a chapter: every kept group in it
+            members = [g for g in groups if g.startswith(members)]
+        cols = [f"{prefix}{g}" for g in members if g in groups]
+        has = dx[cols].sum(axis=1) > 0
+    k = has.groupby(dx["End state"]).sum().reindex(GROUPS, fill_value=0)
+    test = pd.crosstab(dx["End state"], has).reindex(GROUPS)
+    row = {
+        "Diagnosis": label,
+        "indent": indent,
+        "Overall": cell(int(has.sum()), len(dx)),
+    }
+    row |= {g: cell(int(k[g]), int(size[g])) for g in GROUPS}
+    row["p"] = chi2_contingency(test.to_numpy())[1] if test.shape[1] == 2 else None
+    rows.append(row)
+pd.DataFrame(rows).to_csv(OUTPUT.parent / "Table_R1_diagnoses.csv", index=False)
 
-    table1_df = table1_df.rename(columns_map).with_columns(
-        pl.col("Developed HCC").cast(str).replace({"0": "No", "1": "Yes"}),
-        pl.col("Gender").replace_strict({8507: "Male", 8532: "Female"}),
-        pl.col("Diabetes").cast(str).replace({"false": "No", "true": "Yes"}),
-        pl.col("Obesity").cast(str).replace({"false": "No", "true": "Yes"}),
-    )
-    table1_df
-
-    # %%
-    # -- Generate table1 --
-    # Select relevant columns and its type
-    columns = [
-        # -- General
-        # "Developed HCC",
-        "End state",
-        "Gender",
-        "Age at index date (years)",
-        # # -- Etiology
-        # "Diabetes",
-        # "Obesity",
-        # "Primary etiology of liver disease",
-        # -- Measurements
-        # "Leukocytes (10^9/L)",
-        "PT (s)",
-        "Platelets count (10^9/L)",
-        "Platelets mean volume (fL)",
-        "AST (IU/L)",
-        "ALT (IU/L)",
-        # "Creatinine (mg/dL)",
-        "Total Bilirubin (µmol/L)",
-        "Albumin (g/L)",
-        "Alpha-1-fetoprotein (µg/L)",
-        # -- Score
-        # "ALBI",
-        # "APRI",
-        # "aMAP",
-        # "Toronto Score",
-        # "A3G",
-    ]
-    categorical = [
-        # "Developed HCC",
-        "End state",
-        # "Gender",
-        # "Diabetes",
-        # "Obesity",
-        # "Primary etiology of liver disease",
-    ]
-    continuous = [
-        "Age at index date (years)",
-        # "year_of_birth",
-        # "year_of_death",
-        # "Leukocytes (10^9/L)",
-        "PT (s)",
-        "Platelets count (10^9/L)",
-        "Platelets mean volume (fL)",
-        "AST (IU/L)",
-        "ALT (IU/L)",
-        # "Creatinine (mg/dL)",
-        "Total Bilirubin (µmol/L)",
-        "Albumin (g/L)",
-        "Alpha-1-fetoprotein (µg/L)",
-        # "ALBI",
-        # "APRI",
-        # "aMAP",
-        # "Toronto Score",
-        # "A3G",
-    ]
-
-    table1 = TableOne(
-        table1_df.to_pandas(),
-        columns=columns,
-        categorical=categorical,
-        continuous=continuous,
-        dip_test=False,
-        normal_test=False,
-        tukey_test=True,
-        show_histograms=False,
-        pval=True,
-        groupby="End state",
-    )
-    print(table1.tabulate(tablefmt="fancy_grid"))
-    table1.to_excel(f"data/analysis/paper/{rev_dict[rev]}")
+# -- Laboratory tests without a result in the 12-month window, by outcome --
+lab = table1_df.select("End state", *labels).to_pandas()
+miss = []
+for label in labels:
+    absent = lab[label].isna()
+    row = {"Test": label, "Overall": cell(int(absent.sum()), len(lab))}
+    k = absent.groupby(lab["End state"]).sum()
+    row |= {g: cell(int(k[g]), int(size[g])) for g in GROUPS}
+    miss.append(row)
+pd.DataFrame(miss).to_csv(OUTPUT.parent / "Table_R1_missing.csv", index=False)
+print(pd.DataFrame(rows).to_string(), pd.DataFrame(miss).to_string(), sep="\n")

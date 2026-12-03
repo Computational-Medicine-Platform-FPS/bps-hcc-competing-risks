@@ -2,13 +2,6 @@
 general_params:
   remote_raw_data_folders: # relative to REMOTE_DATA_DIR @ REMOTE_HOST
     - omop/20260123/
-  remote_raw_bps_data_folders:
-    - 20250403/
-    - 20250407/
-    - 20250409/
-    - 20250623_Farmacia_calle/
-    - 20250707/
-    - 20250716/
   repo_data_folder: ./data/
   random_state: 42
 
@@ -16,34 +9,36 @@ general_params:
 initial_clean_params:
   remove_without_cirrhosis: true
   remove_hcc_without_cirrhosis: true
-  remove_without_alpha1: false
-  remove_with_previous_cancer: true
-  remove_with_previous_transplant: true
+  # Cancer, transplant and TIPS are eligibility at time zero (src/cohort.py)
   patients_monitored_less_than: 180
   remove_with_pregnancy: true
-  remove_with_death_n_days_before_index: 0
 
 # -- set_population params --
 set_population_params:
-  start_date: "2019-01-01"
-  end_date: "2023-12-31"
+  start_date: "2019-01-01" # records from here: the BPS delivery starts in 2019
+  # Index dates from here; the records before are look-back (history windows,
+  # earlier HCC). Prediction dates (index minus set_history_params.horizon), and
+  # the comparison's landmarks, start a horizon earlier (src/cohort.py), when the
+  # history window lies inside the records.
+  outcome_start_date: "2021-01-01"
+  end_date: "2024-12-31"
   static_type_concept_ids:
     - 32840
 outcome_generation_params:
   positive_outcome_params:
-    target_table: CONDITION_OCCURRENCE # Name of the OMOP table to check
-    target_column: condition_concept_id # Name of the column to check
-    target_concept_ids: # each code that will be assigned as case
-      - 4001171
+    target_table: CONDITION_OCCURRENCE
+    target_column: condition_concept_id
+    target_concept_ids:
+      - 4001171 # liver cell carcinoma (SNOMED standard concept of ICD-10-CM C22.0)
   negative_outcome_params:
-    method: random_from_cases
+    method: random_from_cases # controls take a case's index date
     date_seed: 42
-  compete_with_death: true
+  compete_with_death: true # death or transplant before HCC: outcome 2
 
 # -- set_history params --
 set_history_params:
   horizon: 365
-  history: 1095
+  history: 365
 
 # -- Feature generation params --
 featurize_params:
@@ -60,6 +55,11 @@ featurize_params:
         included_type_concepts:
           - 32840
         prefix: chronic_
+        # Every liver category (K70-K77) and every other ICD-10 block of a
+        # disease: the blocks of chapters R (symptoms), T (complications of
+        # care) and Z (contact with health services, status) and the
+        # unclassified codes are left out
+        groups_to_keep: [K70, K71, K73, K74, K75, K76, B15-B19, B20-B24, C00-C75, D60-D64, D65-D69, E00-E07, E10-E14, E65-E68, E70-E90, F00-F09, F10-F19, F20-F29, F30-F39, F40-F48, F50-F59, F60-F69, F70-F79, F80-F89, F90-F98, F99-F99, G10-G14, G20-G26, G30-G32, G35-G37, G40-G47, G60-G64, G70-G73, G80-G83, G90-G99, H30-H36, H40-H42, I05-I09, I10-I15, I20-I25, I26-I28, I30-I52, I60-I69, I70-I79, I95-I99, J40-J47, J60-J70, K20-K31, K50-K52, K55-K63, K90-K93, L20-L30, L40-L45, M00-M25, M30-M36, M40-M54, M60-M79, M80-M94, N17-N19, N20-N23, Q00-Q07, Q20-Q28]
     - measurements:
         output_name: measurement
         omop_measure: MEASUREMENT
@@ -74,14 +74,14 @@ featurize_params:
         clc_deleted:
           - "0"
         included_concept_id:
-          - 3024929
-          - 3001123
-          - 3006923
-          - 3006140
-          - 3034426
-          - 3013721
-          - 3024561
-          - 3039783
+          - 3024929 # platelets
+          - 3001123 # mean platelet volume
+          - 3006923 # ALT
+          - 3006140 # total bilirubin
+          - 3034426 # prothrombin time
+          - 3013721 # AST
+          - 3024561 # albumin
+          - 3039783 # alpha-fetoprotein
 
 # -- train_params --
 train_params:
@@ -89,25 +89,22 @@ train_params:
   n_folds: 5
   validate_size: 0.2
   train_with_class_weight: true
-  features_to_use: # Define the features file to use and which preprocessor to apply
+  # HCC against the rest (death merged into event-free) instead of three classes;
+  # the train_binary stage trains that model alongside, into data/train_binary/
+  binary_outcome: false
+  features_to_use: # feature table -> its preprocessor (src/preprocessors)
     sociodemo_age: sociodemo_age_prep
     sociodemo_gender: sociodemo_gender_prep
     chronic_bps_flag_group: condition_flag
     measurement: num_median_robust
-  feature_selection:
-    # SelectKBest:
-    #   k: 1000
+  feature_selection: # none: the EBM sees every feature
   model:
-    # # -- Logistic Regression CV
-    # name: lrcv
-    # params:
-    #   max_iter: 1000
-    #   scoring: matthews_score
-    #   class_weight: balanced
-    #   penalty: l2
-    # -- EBM
     name: ebm
     params:
+      # Main effects only: the shape functions are the whole model (pairs,
+      # interpret's default, matched its discrimination on the same folds
+      # and are not plotted for three classes)
+      interactions: 0
 
 # -- Validation params --
 validate_params:
@@ -117,49 +114,53 @@ validate_params:
 # -- Evaluate params --
 evaluate_params:
   classes:
-    0: controls
-    1: hcc
-    2: deaths
+    0: "Event-free"
+    1: "HCC"
+    2: "Death or transplant without HCC"
 
-# -- Predict risk params --
-predict_risk_params:
-  # idx_split: 0
-  # max_duration: 60
-
-# -- Yearly sensitivity analysis --
-yearly_predictions_params:
-  # train_years:
-  # - 2019
-  # test_years:
-  # - 2019
-
-# -- Score generation params --
-restricted_score_params:
-  # date_to_pick: first
-  # remove_patients_6_month_index_to_hcc: false
-
-# -- Survival Analysis params --
-survival_analysis_params:
-  # duration_col: months_since_index_date # days_since_index_date, months_since_index_date, months_since_landmark
-  # max_duration: 60
-
-# -- History score params --
-set_history_score_params:
-  # score: toronto_score
-
-# -- Segmentation of predictor --
-predictor_segmentation:
-  # Prob_1:
-  #   low_risk:
-  #     - 0
-  #     - 0.0005
-  #   high_risk:
-  #     - 0.0005
-  #     - 1.0
-  # ebm_score_mean:
-  #   low_risk:
-  #     - -10
-  #     - -5
-  #   high_risk:
-  #     - -5
-  #     - 0
+# -- Landmark comparison ml vs scores (src/run_score_comparison.py) --
+score_comparison_params:
+  scores_to_compare:
+    - aMAP_risk_score
+    - toronto_score
+    # Bound for the unrecorded SVR after hepatitis C: THRI with all HCV cured
+    - toronto_score_hcv_cured
+  segmentation_of:
+    toronto_score_hcv_cured: toronto_score
+  landmark_horizon: 0 # features end at the landmark, as the score does
+  # Follow-up from the study start (2020) to the end of 2024: 36 months for the
+  # landmarks of 2020-2021, the later ones censored (IPCW). The concordance
+  # difference runs to the longest.
+  horizons_months: [6, 12, 24, 36]
+  flag_fracs: [0.05, 0.10, 0.20, 0.30, 0.40, 0.50]
+  n_bootstrap: 200 # paired resamples for the CI of the AUC difference
+  washout_months: [0, 6]
+  calibration_months: [12, 24] # decile calibration plots at these horizons
+  # The released recalibration (src/train_final.py) is fitted on lab visits:
+  # the first per patient in each window of this length, stacked
+  visit_window_months: 6
+# -- Black-box comparison (src/crf_comparison.py, stage crf_comparison) --
+crf_comparison_params:
+  # The landmark, folds and features of this score's comparison
+  # (score_comparison outputs)
+  score: aMAP_risk_score
+  # The forest ranks patients by its incidence of HCC by this month
+  marker_horizon: 12
+  forest: # comprisk CompetingRiskForest; fixed in advance, as the EBM's
+    n_estimators: 500
+    splitrule: logrankCR # composite competing-risks log-rank
+    min_samples_leaf: 15 # each leaf's incidence rests on 15 patients or more
+  # Sensitivity analyses (--variant NAME; the stage runs each after the main
+  # run): settings that replace the forest's above; outputs carry the name
+  variants:
+    # Cause-specific log-rank on HCC (event 1): splits follow HCC alone, where
+    # the composite one pools it with death, four times as frequent here
+    logrank:
+      splitrule: logrank
+      cause: 1
+decision_curve_params:
+  # Risk of HCC by the horizon at which a patient is flagged for intensified
+  # surveillance; 1.5% a year is the traditional threshold at which
+  # surveillance in cirrhosis is deemed cost-effective, about 1% a year in
+  # recent analyses (AASLD 2023)
+  thresholds: [0.005, 0.01, 0.015, 0.02, 0.025, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10]

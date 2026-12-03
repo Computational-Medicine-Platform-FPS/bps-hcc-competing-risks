@@ -1,8 +1,7 @@
 """
-Featurization submodule for drug_exposure table.
+Drug counts by active ingredient (full-feature variant).
 """
 
-# %%
 import numpy as np
 import pandas as pd
 import polars as pl
@@ -10,7 +9,6 @@ import polars as pl
 from src.utils.files import root_folder
 
 
-# %%
 def join_next_concept(
     df: pl.DataFrame,
     concept_rel: pl.DataFrame,
@@ -221,10 +219,12 @@ def create_drug_concept_map(
     last_concept_class = f"concept_class_id_{max_depth}"
     sort_order = [f"concept_id_{i}" for i in np.arange(1, max_depth + 1)]
 
+    # Sorted before unique(), so the path kept for a drug and ingredient, and
+    # with it the row order, is the same in every run
     drug_map_cleaned = (
         drug_map.filter(pl.col(last_concept_class) == "Ingredient")
-        .unique(["concept_id_1", last_concept_id])
         .sort(sort_order)
+        .unique(["concept_id_1", last_concept_id], keep="first", maintain_order=True)
     )
 
     # Check for concepts without matching RxNorm ingredients
@@ -235,7 +235,7 @@ def create_drug_concept_map(
     print(f"Original concepts: {original_count}")
     print(f"Successfully mapped to RxNorm ingredients: {mapped_count}")
     print(
-        f"Unmapped concepts: {unmapped_count} ({unmapped_count/original_count*100:.2f}%)"
+        f"Unmapped concepts: {unmapped_count} ({unmapped_count / original_count * 100:.2f}%)"
     )
 
     # Get list of unmapped concept_ids if needed
@@ -252,7 +252,6 @@ def create_drug_concept_map(
     return drug_map_cleaned, unmapped_concepts
 
 
-# %%
 def count_active_ingredient(
     max_depth: int,
     excluded_type_concepts=None,
@@ -301,7 +300,6 @@ def count_active_ingredient(
 
     max_depth = 5
 
-    # Read the table
     df = pl.read_parquet(root_folder / input_dir / "DRUG_EXPOSURE.parquet")
     concept = pl.read_parquet(root_folder / input_dir / "CONCEPT.parquet")
     concept_rel = pl.read_parquet(
@@ -334,9 +332,10 @@ def count_active_ingredient(
     # -- Compute counting and return --
     # Count occurrences by patient and specified column
     df = (
-        df.group_by(["person_id", "ingredient"]).len()
+        df.group_by(["person_id", "ingredient"])
+        .len()
         # Pivot to wide format
-        .pivot(on="ingredient", index="person_id", values="len")
+        .pivot(on="ingredient", index="person_id", values="len", sort_columns=True)
         # Fill NaN values with 0 since these represent no events
         .fill_null(0)
     )

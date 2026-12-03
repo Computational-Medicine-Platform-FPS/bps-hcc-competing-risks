@@ -1,6 +1,4 @@
-import pandas as pd
 import polars as pl
-import pytest
 
 from src.set_population import filter_population
 

@@ -1,3 +1,7 @@
 # Add patterns of files dvc should ignore, which could improve
 # the performance. Learn more at
 # https://dvc.org/doc/user-guide/dvcignore
+# Compiled Python: a directory dependency such as src/scores/ would otherwise
+# change whenever a script is imported, without any source change
+__pycache__/
+*.pyc

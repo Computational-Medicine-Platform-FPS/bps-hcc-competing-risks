@@ -1,10 +1,14 @@
+"""
+Laboratory features: summary statistics of each test over the history window,
+and (full-feature variant) the slope of each test over time.
+"""
+
 import pandas as pd
 import polars as pl
 
 from src.utils.files import root_folder
 
 
-# %%
 def measurements(
     omop_measure: str,
     col_analy_name: str,
@@ -18,7 +22,6 @@ def measurements(
     input_dir: str = "data/history/",
 ) -> pd.DataFrame:
 
-    # Read the table
     df = pl.read_parquet(root_folder / input_dir / f"{omop_measure}.parquet")
     df = df.to_pandas()
 
@@ -28,14 +31,11 @@ def measurements(
     if missing_cols:
         raise ValueError(f"Missing required columns: {missing_cols}")
 
-    # -- Clean MEASUREMENT --
-    # Remove or keep instances of condition_type_concept_id
     if excluded_type_concepts:
         df = df[~df["measurement_type_concept_id"].isin(excluded_type_concepts)]
     if included_type_concepts:
-        df = df[df["measurement_type_concept_id"].isin(excluded_type_concepts)]
+        df = df[df["measurement_type_concept_id"].isin(included_type_concepts)]
 
-    # Remove or keep instances of measurement_concept_id
     if excluded_concept_id:
         df = df[~df["measurement_concept_id"].isin(excluded_concept_id)]
     if included_concept_id:
@@ -46,7 +46,6 @@ def measurements(
 
     # Remove rows that do not contains clc_deleted codes.
     if clc_deleted:
-        # Transform to string
         clc_deleted_str = [str(i) for i in clc_deleted]
         df = df[~(df[col_analy_name].astype(str).isin(clc_deleted_str))]
 
@@ -78,7 +77,6 @@ def measurements(
     return df_wide
 
 
-# %%
 def measurement_slope(
     excluded_type_concepts=None,
     included_type_concepts=None,
@@ -86,11 +84,8 @@ def measurement_slope(
     included_concept_id=None,
     input_dir: str = "data/history/",
 ) -> pd.DataFrame:
-    # Read the table
     df = pl.read_parquet(root_folder / input_dir / "MEASUREMENT.parquet")
 
-    # -- Clean MEASUREMENT --
-    # Remove or keep instances of condition_type_concept_id
     if excluded_type_concepts:
         df = df.filter(
             ~(pl.col("measurement_type_concept_id").is_in(excluded_type_concepts))
@@ -100,7 +95,6 @@ def measurement_slope(
             (pl.col("measurement_type_concept_id").is_in(included_type_concepts))
         )
 
-    # Remove or keep instances of measurement_concept_id
     if excluded_concept_id:
         df = df.filter(~(pl.col("measurement_concept_id").is_in(excluded_concept_id)))
     if included_concept_id:
@@ -174,7 +168,10 @@ def measurement_slope(
 
     # Pivot to have only one row per patient
     result = result.pivot(
-        on=variable_col, index="person_id", values=["slope", "intercept"]
+        on=variable_col,
+        index="person_id",
+        values=["slope", "intercept"],
+        sort_columns=True,
     )
 
     return result.to_pandas()

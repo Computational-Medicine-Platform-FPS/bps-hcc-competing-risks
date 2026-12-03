@@ -1,9 +1,12 @@
 """
-Code to train the model in the pipeline.
-Relies on the parameters on params.yaml
+Stage train (and train_binary): fit the pipeline (column validation,
+per-table preprocessing, EBM) in repeated stratified K-fold cross-validation.
+Each fold's training part is split again into train and validate (threshold
+selection, src/validate.py). The binary model (HCC against the rest) is
+stratified on the three-class outcome, so both share their folds and can be
+compared fold by fold.
 """
 
-# %%
 import argparse
 import os
 import pathlib
@@ -13,7 +16,7 @@ from typing import Any, Dict, List, Tuple
 
 import numpy as np
 import pandas as pd
-from joblib import dump
+from joblib import Parallel, delayed, dump
 from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
 from sklearn.feature_selection import SelectKBest, SelectPercentile
@@ -94,7 +97,6 @@ def combine_features(
         - transformers : list of tuples
             List of (name, preprocessor, columns) tuples for each feature table
     """
-    # Unpack params
     features_to_use = train_params["features_to_use"]
 
     # Make sure input_dir_features is a path
@@ -112,9 +114,8 @@ def combine_features(
     for i, (table_file, table_preproc) in enumerate(features_to_use.items()):
         if table_file is None:
             raise ValueError("No files to use. Check features_to_use at params.yaml")
-        print(f" {i+1} {table_file}", end=" ", flush=True)
+        print(f" {i + 1} {table_file}", end=" ", flush=True)
 
-        # Retrieve the file
         file_path = input_dir_features / f"{table_file}.parquet"
 
         # Check if file exists
@@ -124,9 +125,9 @@ def combine_features(
         tmp_file = pd.read_parquet(file_path).set_index("person_id")
 
         # Make sure we have one row per patient
-        assert (
-            not tmp_file.index.has_duplicates
-        ), f"{table_file} has duplicated person_id values."
+        assert not tmp_file.index.has_duplicates, (
+            f"{table_file} has duplicated person_id values."
+        )
 
         print(f"{tmp_file.shape}", flush=True)
 
@@ -184,19 +185,12 @@ def resolve_model_params(model_params: dict | None, scoring: dict) -> dict:
 
 
 def compute_sample_weights(y_train):
-    "Compute sample weights for the model"
-    # Sample Weights
-    # HCC is usually around 4%, force the model to pay attention
-    clases, conteos = np.unique(y_train, return_counts=True)
-    total_muestras = len(y_train)
-
-    # Formula: Total / (Num_Clases * Muestras_de_esa_clase)
-    pesos_dic = {
-        c: total_muestras / (len(clases) * conteo) for c, conteo in zip(clases, conteos)
-    }
-    pesos_train = np.array([pesos_dic[clase] for clase in y_train])
-
-    return pesos_train
+    """Balanced weights n / (n_classes * n_k): HCC is about 4% of patients, and
+    unweighted the model would barely learn it. In a well-specified model they
+    shift only the intercepts, which the recalibration absorbs."""
+    classes, counts = np.unique(y_train, return_counts=True)
+    weight = dict(zip(classes, len(y_train) / (len(classes) * counts)))
+    return np.array([weight[c] for c in y_train])
 
 
 def build_pipeline(
@@ -233,15 +227,84 @@ def build_pipeline(
     )
 
 
+def fit_fold(
+    clf: Pipeline,
+    X: pd.DataFrame,
+    y: pd.Series,
+    train_params: Dict[str, Any],
+    random_state: int,
+    repeat_idx: int,
+    fold_idx: int,
+    train_validate_idx: np.ndarray,
+    test_idx: np.ndarray,
+    strata: pd.Series,
+) -> Dict[str, Any]:
+    """Fit one CV fold: split its train part into train and validate, and fit a
+    clone of the pipeline on train. Returns the fold's results."""
+    cv_results = {}
+
+    X_train_validate = X.iloc[train_validate_idx]
+    y_train_validate = y.iloc[train_validate_idx]
+
+    # Further split train_validate into train and validate
+    train_idx, validate_idx = train_test_split(
+        range(len(X_train_validate)),
+        test_size=train_params["validate_size"],
+        stratify=strata.iloc[train_validate_idx],
+        random_state=random_state + fold_idx,
+    )
+    X_train, _X_validate = (
+        X_train_validate.iloc[train_idx],
+        X_train_validate.iloc[validate_idx],
+    )
+    y_train, _y_validate = (
+        y_train_validate.iloc[train_idx],
+        y_train_validate.iloc[validate_idx],
+    )
+
+    # Map indices back to original X
+    original_validate_idx = [train_validate_idx[i] for i in validate_idx]
+    original_train_idx = [train_validate_idx[i] for i in train_idx]
+
+    cv_results["repeat"] = repeat_idx
+    cv_results["fold"] = fold_idx
+    cv_results["indices"] = {
+        "train": np.array(original_train_idx),
+        "validate": np.array(original_validate_idx),
+        "test": np.array(test_idx),
+    }
+
+    fit_params = {}
+    if train_params.get("train_with_class_weight", False):
+        # Compute the weights so we pay more attention to underrepresented classes
+        fit_params["classifier__sample_weight"] = compute_sample_weights(y_train)
+    else:
+        pass
+
+    # Train and save fitted pipeline. The folds run in parallel, so the model
+    # runs single-threaded (an EBM's bags in turn: the same fit, as it is seeded)
+    clf_tmp = clone(clf)
+    if "n_jobs" in clf_tmp.named_steps["classifier"].get_params():
+        clf_tmp.set_params(classifier__n_jobs=1)
+    clf_tmp.fit(X_train, y_train, **fit_params)
+    cv_results["estimator"] = clf_tmp
+
+    return cv_results
+
+
 def train_cv_folds(
     clf: Pipeline,
     X: pd.DataFrame,
     y: pd.Series,
     train_params: Dict[str, Any],
     gen_params: Dict[str, Any],
+    strata: pd.Series | None = None,
 ) -> List:
     """
     Train model using cross-validation strategy and return results.
+
+    Every fold of every repeat is fitted in parallel (fit_fold), one process
+    each, the results returned in repeat and fold order.
 
     Parameters
     ----------
@@ -255,20 +318,21 @@ def train_cv_folds(
         Training parameters
     gen_params : dict
         General parameters
+    strata : pd.Series, optional
+        Labels the folds are stratified by, y if not given (the three-class
+        outcome for a binary y, so both models share their folds)
 
     Returns
     -------
     List
         Cross-validation results in a list. Each item is a fold
     """
-    # Store results for each iteration
-    cv_results_all = []
-
     random_state = gen_params["random_state"]
     n_folds = train_params.get("n_folds", 5)
+    strata = y if strata is None else strata
 
-    for repeat_idx in tqdm(range(train_params["n_repeats"]), desc="Repeats"):
-
+    folds = []
+    for repeat_idx in range(train_params["n_repeats"]):
         # Here we do a StratifiedKFold so folds are different each repetition
         skf = StratifiedKFold(
             n_splits=n_folds,
@@ -276,60 +340,14 @@ def train_cv_folds(
             random_state=random_state + repeat_idx,
         )
 
-        for fold_idx, (train_validate_idx, test_idx) in enumerate(skf.split(X, y)):
-            cv_results = {}
+        for fold_idx, (train_validate_idx, test_idx) in enumerate(skf.split(X, strata)):
+            folds.append((repeat_idx, fold_idx, train_validate_idx, test_idx))
 
-            X_train_validate = X.iloc[train_validate_idx]
-            y_train_validate = y.iloc[train_validate_idx]
-
-            # Further split train_validate into train and validate
-            train_idx, validate_idx = train_test_split(
-                range(len(X_train_validate)),
-                test_size=train_params["validate_size"],
-                stratify=y_train_validate,
-                random_state=random_state + fold_idx,
-            )
-            X_train, _X_validate = (
-                X_train_validate.iloc[train_idx],
-                X_train_validate.iloc[validate_idx],
-            )
-            y_train, _y_validate = (
-                y_train_validate.iloc[train_idx],
-                y_train_validate.iloc[validate_idx],
-            )
-
-            # Map indices back to original X
-            original_validate_idx = [train_validate_idx[i] for i in validate_idx]
-            original_train_idx = [train_validate_idx[i] for i in train_idx]
-
-            # Save indices and bookkeeping
-            cv_results["repeat"] = repeat_idx
-            cv_results["fold"] = fold_idx
-            cv_results["indices"] = {
-                "train": np.array(original_train_idx),
-                "validate": np.array(original_validate_idx),
-                "test": np.array(test_idx),
-            }
-
-            # Define dictionary to run at fit time
-            fit_params = {}
-            if train_params.get("train_with_class_weight", False):
-                # Compute the weights so we pay more attention to underrepresented classes
-                fit_params["classifier__sample_weight"] = compute_sample_weights(
-                    y_train
-                )
-            else:
-                pass
-
-            # Train and save fitted pipeline
-            clf_tmp = clone(clf)
-            clf_tmp.fit(X_train, y_train, **fit_params)
-            cv_results["estimator"] = clf_tmp
-
-            # Save
-            cv_results_all.append(cv_results)
-
-    return cv_results_all
+    results = Parallel(n_jobs=-1, return_as="generator")(
+        delayed(fit_fold)(clf, X, y, train_params, random_state, *fold, strata)
+        for fold in folds
+    )
+    return list(tqdm(results, total=len(folds), desc="Folds"))
 
 
 def save_results(
@@ -356,40 +374,34 @@ def save_results(
     y : pd.Series
         Target variable
     """
-    # Save train data
     pd.DataFrame(X).to_parquet(save_dir / "X.parquet")
     pd.DataFrame(y).to_parquet(save_dir / "y.parquet")
 
-    # Save cv_results
     os.makedirs(save_dir / "models/")
     for n_exp, cv_results in enumerate(cv_results_all):
         with open(save_dir / f"models/cv_results_{n_exp}.pkl", "wb") as f:
             dump(cv_results, f, protocol=5)
 
 
-# %%
-def main(params_file: str = "./params.yaml"):
+def main(params_file: str = "./params.yaml", binary_dir: bool = False):
+    """Train the model; with binary_dir, the binary one (HCC against the rest)
+    into data/train_binary/ instead (train_params.binary_outcome trains it into
+    data/train/)."""
 
-    # %%
     # -- Parameters ---------------------------------------------------
     print("Reading params...", flush=True)
     params = read_params(params_file)
     gen_params = params["general_params"]
     train_params = params["train_params"]
 
-    # Create dirs
     repo_data_folder = pathlib.Path(os.path.abspath(gen_params["repo_data_folder"]))
-    input_dir_outcome = repo_data_folder / "population_clean/"
+    input_dir_outcome = repo_data_folder / "history/"
     input_dir_features = repo_data_folder / "features/"
-    save_dir = repo_data_folder / "train/"
+    save_dir = repo_data_folder / ("train_binary/" if binary_dir else "train/")
     os.makedirs(save_dir, exist_ok=True)
-
-    # Address randomness
-    random_state = gen_params["random_state"]
-    rng = np.random.RandomState(random_state)
+    binary = binary_dir or train_params.get("binary_outcome", False)
 
     # Configure scoring
-    # TODO: move this to a specific script
     scoring = {
         "neg_brier_score": "neg_brier_score",
         "roc_auc": "roc_auc",
@@ -404,13 +416,11 @@ def main(params_file: str = "./params.yaml"):
         "matthews_score": make_scorer(matthews_corrcoef),
     }
 
-    # %%
     # -- Start TeeOutput ----------------------------------------------
     original_stdout = sys.stdout
     tee = TeeOutput(save_dir / "output.log")
     sys.stdout = tee
 
-    # %%
     # -- Print params info --------------------------------------------
     print("Params used:", flush=True)
     for pname, pvalue in gen_params.items():
@@ -420,7 +430,6 @@ def main(params_file: str = "./params.yaml"):
     for pname, pvalue in train_params.items():
         print_params(pname, pvalue)
 
-    # %%
     # -- Read data ----------------------------------------------------
     print("Reading data...", flush=True)
     outcome_df = load_outcome(input_dir_outcome)
@@ -428,34 +437,34 @@ def main(params_file: str = "./params.yaml"):
 
     print("Preparing training data...", flush=True)
     X, y = prepare_training_data(feature_df, outcome_df)
+    strata = y
+    if binary:
+        # HCC against the rest, death without HCC merged into event-free, on the
+        # folds of the three-class model
+        y = (y == 1).astype(y.dtype)
+        print(" Binary outcome: HCC against the rest", flush=True)
     print(" Done!", flush=True)
 
     log_data_summary(outcome_df, X)
 
-    # %%
     # -- Configure pipeline -------------------------------------------
     print("Defining pipeline:", flush=True)
     clf = build_pipeline(train_params, gen_params, models, scoring, transformers)
     print(clf)
 
-    # %%
     # -- Train with cross_validate strategy ---------------------------
     print("Training model...", flush=True)
-    cv_results_all = train_cv_folds(clf, X, y, train_params, gen_params)
+    cv_results_all = train_cv_folds(clf, X, y, train_params, gen_params, strata)
 
-    # %%
     # -- Save ---------------------------------------------------------
     print(f"Saving to {save_dir}", flush=True, end="")
     save_results(cv_results_all, save_dir, X, y)
     print(" Done!", flush=True)
 
-    # %%
-    # -- Restore original stdout and close file -----------------------
     sys.stdout = original_stdout
     tee.close()
 
 
-# %%
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train using the dataset.")
     parser.add_argument(
@@ -464,7 +473,10 @@ if __name__ == "__main__":
         help="Parameters file. See guide.",
         default="./params.yaml",
     )
+    parser.add_argument(
+        "--binary",
+        action="store_true",
+        help="Train the binary model (HCC against the rest) into data/train_binary/.",
+    )
     args = parser.parse_args()
-    main(args.parameters_file)
-
-    # %%
+    main(args.parameters_file, args.binary)

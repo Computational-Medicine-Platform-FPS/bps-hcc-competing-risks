@@ -1,15 +1,13 @@
 # tests/test_combine_features.py
 import os
 import pathlib
-from typing import Any, Dict, List, Tuple
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import pandas as pd
 import pytest
 
 # Import the function to test
 from src.train import combine_features
-from src.utils.files import read_params
 
 
 def test_combine_features_single_table(test_data_dir, sample_sociodemo_age):
@@ -38,7 +36,7 @@ def test_combine_features_single_table(test_data_dir, sample_sociodemo_age):
 
 
 def test_combine_features_multiple_tables(
-    test_data_dir, sample_sociodemo_age, sample_sociodemo_cat
+    test_data_dir, sample_sociodemo_age, sample_sociodemo_gender
 ):
     """Test combining features from multiple tables."""
     # Mock data
@@ -46,7 +44,7 @@ def test_combine_features_multiple_tables(
     train_params = {
         "features_to_use": {
             "sociodemo_age": "sociodemo_age_prep",
-            "sociodemo_cat": "sociodemo_cat_prep",
+            "sociodemo_gender": "sociodemo_gender_prep",
         }
     }
 
@@ -63,8 +61,7 @@ def test_combine_features_multiple_tables(
     assert len(df) == 50
     # Check result - Verify that features column exists in the DataFrame
     assert "age_at_index_days" in df.columns
-    assert "gender_concept_id" in df.columns
-    assert "location_source_value" in df.columns
+    assert "Male" in df.columns
     # Check result - Verify that we have exactly 2 transformer entry
     assert len(transformers) == 2
 

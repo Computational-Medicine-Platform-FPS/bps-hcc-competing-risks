@@ -1,23 +1,14 @@
 """
-This script contains functions to generate the cohort of positive patients,
-defined as 'cases', ie outcome = 1.
-
-Related parameters are defined in the 'positive_outcome_params' section
-of 'params.yaml' file.
-
-Currently, the only option is to define cohorts by presence of a record.
-See genby_record_presence function docstring.
-
+Cases: patients with a record of the target concept (the HCC diagnosis), with
+its date as index date; everyone else is a control candidate.
 """
 
-# %%
 import pandas as pd
 import polars as pl
 
 from src.utils.tables import get_date_columns
 
 
-# %%
 def genby_record_presence(
     person_table: pl.DataFrame,
     target_table: pl.DataFrame,
@@ -54,15 +45,12 @@ def genby_record_presence(
         Series with the id of the records used to generate the outcome.
         These id will need to be removed from training data.
     """
-    # %%
     # == PREPARATION ==================================================
-    # Convert to polars if needed
     if isinstance(person_table, pd.DataFrame):
         person_table = pl.from_pandas(person_table)
     if isinstance(target_table, pd.DataFrame):
         target_table = pl.from_pandas(target_table)
 
-    # %%
     # == RETRIEVE PATIENTS SETS =======================================
     all_patients = set(person_table["person_id"])
 
@@ -78,21 +66,20 @@ def genby_record_presence(
         ~pl.col(target_column).is_in(target_concept_ids)
     ).get_column(target_id_column)
 
-    assert case_patients.issubset(
-        all_patients
-    ), "Some case patients are not in PERSON table"
+    assert case_patients.issubset(all_patients), (
+        "Some case patients are not in PERSON table"
+    )
 
     # -- Retrieve everyone else
     control_patients = set(person_table["person_id"]).difference(case_patients)
 
-    assert control_patients.issubset(
-        all_patients
-    ), "Some control patients are not in PERSON table"
-    assert control_patients.isdisjoint(
-        case_patients
-    ), "Some patients are both in case and control groups"
+    assert control_patients.issubset(all_patients), (
+        "Some control patients are not in PERSON table"
+    )
+    assert control_patients.isdisjoint(case_patients), (
+        "Some patients are both in case and control groups"
+    )
 
-    # %%
     # == CREATE OUTCOME TABLE =========================================
     # -- Cases
     # Get the diagnosis date for cases

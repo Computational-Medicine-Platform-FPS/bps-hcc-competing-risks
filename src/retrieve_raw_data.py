@@ -1,21 +1,17 @@
 """
-Data synchronization script to download files from remote server using rsync.
-Supports downloading from multiple remote folders in a single run.
+Copy the raw OMOP extract from the data server into data/raw/ with rsync, one
+run for every folder in general_params.remote_raw_data_folders.
 """
 
 import argparse
 import os
 
-from utils.files import read_params
-from utils.sync import get_sync_paths, sync_folder
+from src.utils.files import read_params
+from src.utils.sync import get_sync_paths, sync_folder
 
 
 def main(params_file: str = "./params.yaml") -> None:
-    """Main function."""
-
-    # -- Load parameters ----------------------------------------------
     print("Reading parameters...")
-    # -- Load yaml file and related info
     params = read_params(params_file)["general_params"]
 
     source_folders = [
@@ -24,14 +20,13 @@ def main(params_file: str = "./params.yaml") -> None:
     destination = get_sync_paths(f"{params['repo_data_folder']}raw/", False)
     os.makedirs(destination, exist_ok=True)
 
-    # Sync
     for folder in source_folders:
         sync_folder(folder, destination)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Generates the OMOP-CDM MEASUREMENT table from BPS data."
+        description="Copies the raw OMOP extract into data/raw/."
     )
     parser.add_argument(
         "--parameters_file",
@@ -41,5 +36,3 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     main(args.parameters_file)
-
-# %%

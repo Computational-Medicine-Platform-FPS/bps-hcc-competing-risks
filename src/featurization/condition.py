@@ -1,6 +1,7 @@
 """
-Example featurization script.
-Simple function that reads an omop table and count the number of occurrences.
+Diagnosis flags from ICD-10-CM codes (ICD-9-CM translated first): grouped by
+block or chapter (the reference model) or cut to n characters (full-feature
+variant).
 """
 
 import pandas as pd
@@ -8,176 +9,19 @@ import polars as pl
 from icdmappings import Mapper
 
 from src.utils.files import root_folder
+from src.utils.icd import translate_icd9
 
-
-# %%
-def count_non_chronic_condition(
-    col_to_count: str,
-    excluded_type_concepts: list,
-    input_dir: str = "data/history/",
-) -> pd.DataFrame:
-    """
-    Count occurrences of values in a specified column grouped by person_id,
-    then pivot to wide format.
-
-    Parameters
-    ----------
-    col_to_count : str
-        column of the table to count occurrences with.
-    excluded_type_concepts : list
-        List of type_concept_id that will be removed prior grouping.
-    input_dir : str, default = "data/history/"
-        Path to the data directory. Path is relative from git main directory.
-
-    Returns
-    -------
-    pd.DataFrame
-        Pivoted DataFrame with person_id as index and counts for each value in col_to_count
-    """
-    # Read the table
-    df = pl.read_parquet(root_folder / input_dir / "CONDITION_OCCURRENCE.parquet")
-    # df = read_history_table("CONDITION_OCCURRENCE")
-
-    # Validate required columns exist
-    required_cols = ["person_id", col_to_count]
-    missing_cols = [col for col in required_cols if col not in df.columns]
-    if missing_cols:
-        raise ValueError(f"Missing required columns: {missing_cols}")
-
-    # Remove instances of condition_type_concept_id
-    df = df.loc[~df["condition_type_concept_id"].isin(excluded_type_concepts)]
-
-    # Count occurrences by patient and specified column
-    df = df.groupby(["person_id", col_to_count]).size().reset_index(name="count")
-
-    # Pivot to wide format
-    df = df.pivot(index="person_id", columns=col_to_count, values="count")
-
-    # add suffix to avoid conflicts
-    df = df.add_suffix("_cond_count")
-
-    # Fill NaN values with 0 since these represent no events
-    df = df.fillna(0).astype(int)
-
-    # Reset index to make person_id a regular column
-    df = df.reset_index()
-
-    return df
-
-
-# %%
-def count_sliced_icd10cm_standard_codes(
-    n_char: int,
-    excluded_type_concepts=None,
-    included_type_concepts=None,
-    prefix=None,
-    input_dir: str = "data/history/",
-) -> pd.DataFrame:
-    """
-    Count occurrences of sliced ICD10CM codes by patient.
-
-    Maps standard condition_concept_ids to ICD10CM codes, slices them to specified
-    length, and returns patient-level counts in wide format.
-
-    Parameters
-    ----------
-    n_char : int
-        Number of characters to slice from ICD10CM codes (e.g., 3 for category level).
-    excluded_type_concepts : list, optional. By default None
-        List of condition_type_concept_ids to exclude from analysis. (ie. Black list)
-    included_type_concepts : list, optional. By default None
-        List of condition_type_concept_ids to include from analysis. (ie. White list)
-    prefix : str, optional. By default None
-        Prefix to append to column names. Useful to avoid column names conflicts.
-    input_dir : str, default = "data/history/"
-        Path to the data directory. Path is relative from git main directory.
-
-
-    Returns
-    -------
-    pd.DataFrame
-        Wide format DataFrame with person_id as index and sliced ICD10CM codes
-        as columns containing occurrence counts. Missing combinations are filled with 0.
-
-    Examples
-    --------
-    >>> # Count 3-character ICD10 categories, excluding certain condition types
-    >>> result = count_sliced_icd10_codes(n_char=3, excluded_type_concepts=[32020])
-    >>> result.head()
-         person_id  ICD10CM_A00  ICD10CM_B15  ICD10CM_I25  ...
-    0         1001           0           2           1   ...
-    1         1002           1           0           0   ...
-    """
-
-    # -- LOAD --
-    cond = pl.read_parquet(root_folder / input_dir / "CONDITION_OCCURRENCE.parquet")
-    concept = pl.read_parquet(root_folder / input_dir / "CONCEPT.parquet")
-    concept_rel = pl.read_parquet(
-        root_folder / input_dir / "CONCEPT_RELATIONSHIP.parquet"
-    )
-
-    # -- Clean CONDITION OCCURRENCE --
-    # Remove or keep instances of condition_type_concept_id
-    if excluded_type_concepts:
-        cond = cond.filter(
-            ~(pl.col("condition_type_concept_id").is_in(excluded_type_concepts))
-        )
-    if included_type_concepts:
-        cond = cond.filter(
-            (pl.col("condition_type_concept_id").is_in(included_type_concepts))
-        )
-
-    # -- CREATE CONCEPT MAP --
-    # Create a concept map that maps from the condition_concept_id
-    # To the ICD10CM vocabulary.
-    icd10_mapping = (
-        concept_rel.filter(
-            pl.col("concept_id_1").is_in(cond["condition_concept_id"].implode())
-        )
-        .join(
-            concept.select(["concept_id", "vocabulary_id", "concept_code"]),
-            left_on="concept_id_2",
-            right_on="concept_id",
-            how="left",
-        )
-        .filter(
-            (pl.col("vocabulary_id") == "ICD10CM")
-            & (pl.col("relationship_id") == "Mapped from"),
-        )
-        .with_columns(
-            pl.concat_str(
-                [pl.lit("ICD10CM_"), pl.col("concept_code").str.slice(0, n_char)]
-            ).alias("icd10_slice"),
-        )
-        .select(["concept_id_1", "icd10_slice"])
-        .unique()
-    )
-
-    # -- Join with icd10_mapping --
-    # Join condition_concept_id with the icd10_mapping to get the new column
-    cond = cond.join(
-        icd10_mapping,
-        left_on="condition_concept_id",
-        right_on="concept_id_1",
-        how="inner",
-    )
-
-    # -- Compute counting and return --
-    # Count occurrences by patient and specified column
-    cond = (
-        cond.group_by(["person_id", "icd10_slice"]).len()
-        # Pivot to wide format
-        .pivot(on="icd10_slice", index="person_id", values="len")
-        # Fill NaN values with 0 since these represent no events
-        .fill_null(0)
-    )
-
-    if prefix:
-        cond = cond.rename(
-            {col: f"{prefix}{col}" for col in cond.columns if col != "person_id"}
-        )
-
-    return cond.to_pandas()
+# icdmappings groups codes into blocks with the WHO ICD-10 table, so an
+# ICD-10-CM category with no WHO equivalent gets no block. Those found in the
+# chronic registry (0.3% of records) go to the WHO block of the same condition.
+# Z68 (body mass index) is not a diagnosis and stays unclassified.
+CM_ONLY_BLOCKS = {
+    "E08": "E10-E14",  # diabetes due to an underlying condition
+    "E09": "E10-E14",  # drug- or chemical-induced diabetes
+    "M1A": "M00-M25",  # chronic gout (gout, M10, is in M00-M25)
+    "G65": "G60-G64",  # sequelae of polyneuropathies
+    "C7A": "C00-C75",  # malignant neuroendocrine tumours
+}
 
 
 def _load_icd10cm_conditions(
@@ -190,7 +34,8 @@ def _load_icd10cm_conditions(
 
     Reads CONDITION_OCCURRENCE and CONCEPT parquets, optionally filters by
     condition type concepts, and keeps only rows whose source concept belongs
-    to the ICD10CM vocabulary.
+    to the ICD10CM vocabulary, or to ICD9CM (BPS until 2016) with the code
+    translated to ICD-10-CM (src/utils/icd.py).
 
     Parameters
     ----------
@@ -204,7 +49,7 @@ def _load_icd10cm_conditions(
     Returns
     -------
     pl.DataFrame
-        Filtered DataFrame containing only ICD10CM condition occurrences.
+        Filtered DataFrame containing only ICD-10-CM condition occurrences.
     """
     cond = pl.read_parquet(root_folder / input_dir / "CONDITION_OCCURRENCE.parquet")
     concept = pl.read_parquet(root_folder / input_dir / "CONCEPT.parquet")
@@ -218,86 +63,15 @@ def _load_icd10cm_conditions(
             pl.col("condition_type_concept_id").is_in(included_type_concepts)
         )
 
-    return cond.join(
-        concept["concept_id", "vocabulary_id"],
-        left_on="condition_source_concept_id",
-        right_on="concept_id",
-    ).filter(pl.col("vocabulary_id") == "ICD10CM")
-
-
-def count_sliced_icd10cm_source_codes(
-    n_char: int,
-    excluded_type_concepts=None,
-    included_type_concepts=None,
-    prefix=None,
-    input_dir: str = "data/history/",
-) -> pd.DataFrame:
-    """
-    Count occurrences of sliced ICD10CM codes by patient.
-
-    Retrieves only records whose source_condition_concept_ids are from
-    ICD10CM vocabulary, slices them to specified length, and returns
-    patient-level counts in wide format.
-
-    Parameters
-    ----------
-    n_char : int
-        Number of characters to slice from ICD10CM codes (e.g., 3 for category level).
-    excluded_type_concepts : list, optional. By default None
-        List of condition_type_concept_ids to exclude from analysis. (ie. Black list)
-    included_type_concepts : list, optional. By default None
-        List of condition_type_concept_ids to include from analysis. (ie. White list)
-    prefix : str, optional. By default None
-        Prefix to append to column names. Useful to avoid column names conflicts.
-    input_dir : str, default = "data/history/"
-        Path to the data directory. Path is relative from git main directory.
-
-    Returns
-    -------
-    pd.DataFrame
-        Wide format DataFrame with person_id as index and sliced ICD10CM codes
-        as columns containing occurrence counts. Missing combinations are filled with 0.
-
-    Examples
-    --------
-    >>> # Count 3-character ICD10 categories, excluding certain condition types
-    >>> result = count_sliced_icd10_codes(n_char=3, excluded_type_concepts=[32020])
-    >>> result.head()
-         person_id  ICD10CM_A00  ICD10CM_B15  ICD10CM_I25  ...
-    0         1001           0           2           1   ...
-    1         1002           1           0           0   ...
-    """
-    # -- LOAD --
-    cond = _load_icd10cm_conditions(
-        input_dir, excluded_type_concepts, included_type_concepts
-    )
-    concept = pl.read_parquet(root_folder / input_dir / "CONCEPT.parquet")
-
-    # -- COMPUTE --
-    # Count occurrences by patient and specified column
-    cond = (
-        cond.with_columns(
-            pl.concat_str(
-                [
-                    pl.lit("ICD10CM_"),
-                    pl.col("condition_source_value").str.slice(0, n_char),
-                ]
-            ).alias("icd10_slice")
+    return (
+        translate_icd9(cond, concept)
+        .join(
+            concept["concept_id", "vocabulary_id"],
+            left_on="condition_source_concept_id",
+            right_on="concept_id",
         )
-        .group_by(["person_id", "icd10_slice"])
-        .len()
-        # Pivot to wide format
-        .pivot(on="icd10_slice", index="person_id", values="len")
-        # Fill NaN values with 0 since these represent no events
-        .fill_null(0)
+        .filter(pl.col("vocabulary_id").is_in(["ICD10CM", "ICD9CM"]))
     )
-
-    if prefix:
-        cond = cond.rename(
-            {col: f"{prefix}{col}" for col in cond.columns if col != "person_id"}
-        )
-
-    return cond.to_pandas()
 
 
 def flag_sliced_icd10cm_source_codes(
@@ -346,7 +120,6 @@ def flag_sliced_icd10cm_source_codes(
     cond = _load_icd10cm_conditions(
         input_dir, excluded_type_concepts, included_type_concepts
     )
-    concept = pl.read_parquet(root_folder / input_dir / "CONCEPT.parquet")
 
     # -- COMPUTE --
     # Flag presence by patient and specified column
@@ -430,6 +203,11 @@ def _map_icd10cm_to_group(
     unique_codes = list(condition_occurrence["condition_source_value"].unique())
     block_codes = mapper.map(unique_codes, source=source, target=target)
     mapping_dict_raw = dict(zip(unique_codes, block_codes))
+    if target == "block":
+        mapping_dict_raw = {
+            k: CM_ONLY_BLOCKS.get(k[:3]) if v is None else v
+            for k, v in mapping_dict_raw.items()
+        }
 
     # Focus specified groups to category (ICD10 3 characters)
     if groups_to_separate:
@@ -453,6 +231,7 @@ def flag_icd10cm_groups(
     included_type_concepts: list | None = None,
     prefix: str | None = None,
     input_dir: str = "data/history/",
+    groups_to_keep: list | None = None,
 ) -> pd.DataFrame:
     """
     Flag presence of ICD10CM group codes by patient.
@@ -478,6 +257,9 @@ def flag_icd10cm_groups(
         Prefix to append to column names. Useful to avoid column name conflicts.
     input_dir : str, default "data/history/"
         Path to the data directory. Path is relative from git main directory.
+    groups_to_keep : list, optional. By default None
+        Groups (before the prefix) to keep as features; the others are dropped
+        after flagging, so every patient keeps a row.
 
     Returns
     -------
@@ -497,7 +279,6 @@ def flag_icd10cm_groups(
     cond = _load_icd10cm_conditions(
         input_dir, excluded_type_concepts, included_type_concepts
     )
-    concept = pl.read_parquet(root_folder / input_dir / "CONCEPT.parquet")
 
     # -- COMPUTE --
     # Map raw codes to the requested grouping level
@@ -512,6 +293,21 @@ def flag_icd10cm_groups(
         .pivot(on="icd10_group", index="person_id", values="present")
         .fill_null(0)
     )
+
+    # Only the groups listed are kept (the disease blocks, params.yaml). They
+    # are selected after the pivot, so a patient whose codes all fall in
+    # dropped groups reads 0 (has chronic records, none of these), not missing
+    # (has none at all).
+    # A group absent from these patients is left out with a note; the landmark
+    # features are reindexed to the training columns
+    # (src/run_score_comparison.py).
+    if groups_to_keep is not None:
+        absent = [g for g in groups_to_keep if g not in cond_features.columns]
+        if absent:
+            print(f"  groups to keep not in the data: {absent}", flush=True)
+        cond_features = cond_features.select(
+            "person_id", *(g for g in groups_to_keep if g not in absent)
+        )
 
     if prefix:
         cond_features = cond_features.rename(
