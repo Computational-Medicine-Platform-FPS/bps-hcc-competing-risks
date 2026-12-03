@@ -284,6 +284,25 @@ stages:
     - decision_curve_params
     outs:
     - ${general_params.repo_data_folder}/decision_curve/
+  crf_comparison:
+    cmd: pixi run python src/crf_comparison.py --all
+    deps:
+    - src/crf_comparison.py
+    - src/run_score_comparison.py
+    - src/train.py
+    - src/preprocessors/
+    - src/models/
+    - ${general_params.repo_data_folder}/score_comparison/
+    - ${general_params.repo_data_folder}/train/
+    params:
+    - general_params.repo_data_folder
+    - general_params.random_state
+    - train_params
+    - score_comparison_params
+    - crf_comparison_params
+    - params_segmentation.yaml:
+    outs:
+    - ${general_params.repo_data_folder}/crf_comparison/
   flow_counts:
     cmd: pixi run python scripts/Analysis/Flow_counts.py
     deps:

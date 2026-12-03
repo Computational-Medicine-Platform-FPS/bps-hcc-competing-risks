@@ -12,6 +12,7 @@ from src.crf_comparison import (
     forest_out_of_fold,
     forest_settings,
     preprocess,
+    runs,
 )
 from src.run_score_comparison import evaluate
 from src.utils.files import read_params
@@ -181,3 +182,13 @@ def test_a_variant_replaces_settings_and_names_the_outputs():
     assert ccfg["forest"]["splitrule"] == "logrankCR"  # not modified in place
     with pytest.raises(SystemExit, match="not in"):
         forest_settings(ccfg, "nonexistent")
+
+
+def test_all_runs_the_main_run_then_every_variant():
+    ccfg = {"forest": FOREST, "variants": {"b": {}, "a": {}}}
+    assert runs(ccfg) == [None, "b", "a"]  # in params order
+    assert runs({"forest": FOREST}) == [None]
+    # The stage's runs: each one's outputs carry a distinct tag
+    ccfg = read_params("params.yaml")["crf_comparison_params"]
+    tags = [forest_settings(ccfg, v)[1] for v in runs(ccfg)]
+    assert tags[0] == "" and len(set(tags)) == len(tags)

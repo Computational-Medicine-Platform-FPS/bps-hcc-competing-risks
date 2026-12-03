@@ -139,7 +139,7 @@ score_comparison_params:
   # The released recalibration (src/train_final.py) is fitted on lab visits:
   # the first per patient in each window of this length, stacked
   visit_window_months: 6
-# -- Black-box comparison (src/crf_comparison.py; outside DVC for now) --
+# -- Black-box comparison (src/crf_comparison.py, stage crf_comparison) --
 crf_comparison_params:
   # The landmark, folds and features of this score's comparison
   # (score_comparison outputs)
@@ -150,8 +150,8 @@ crf_comparison_params:
     n_estimators: 500
     splitrule: logrankCR # composite competing-risks log-rank
     min_samples_leaf: 15 # each leaf's incidence rests on 15 patients or more
-  # Sensitivity analyses, one per run (--variant NAME): settings that replace
-  # the forest's above; outputs carry the name
+  # Sensitivity analyses (--variant NAME; the stage runs each after the main
+  # run): settings that replace the forest's above; outputs carry the name
   variants:
     # Cause-specific log-rank on HCC (event 1): splits follow HCC alone, where
     # the composite one pools it with death, four times as frequent here

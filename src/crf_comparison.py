@@ -32,12 +32,13 @@ marker_horizon months. Two runs of run_score_comparison.evaluate follow:
 A sensitivity analysis (--variant NAME) replaces some of the forest's
 settings with those of crf_comparison_params.variants[NAME] and adds the name
 to every output (output_NAME.log, {score}_crf_NAME_vs_*.csv), so it never
-overwrites the main run.
+overwrites the main run. --all runs the main run and then every variant, which
+is what the DVC stage crf_comparison does: its output directory holds them all.
 
-Outside DVC for now: it reads the outputs of the train and score_comparison
-stages and writes to {repo_data_folder}/crf_comparison/: the aggregates at
-the top level, the forest's per-patient predictions in {score}/, which
-sync.sh pull (top-level files only) never copies.
+It reads the outputs of the train and run_score_comparison stages and writes
+to {repo_data_folder}/crf_comparison/: the aggregates at the top level, the
+forest's per-patient predictions in {score}/, which sync.sh pull (top-level
+files only) never copies.
 """
 
 import argparse
@@ -168,6 +169,11 @@ def forest_settings(ccfg, variant=None):
     return {**forest, **variants[variant]}, f"_{variant}"
 
 
+def runs(ccfg):
+    """The runs of --all, in order: the main run (None), then every variant."""
+    return [None, *ccfg.get("variants", {})]
+
+
 def main(params_file, params_segment_file, n_repeats=None, variant=None):
     params = read_params(params_file)
     segmentation = read_params(params_segment_file)["score_segmentation"]
@@ -255,17 +261,28 @@ if __name__ == "__main__":
         default=None,
         help="run only the first N CV repeats (default: all)",
     )
-    parser.add_argument(
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument(
         "--variant",
         type=str,
         default=None,
         help="a sensitivity analysis from crf_comparison_params.variants "
         "(default: the main run)",
     )
-    args = parser.parse_args()
-    main(
-        args.parameters_file,
-        args.parameters_file_segmentation,
-        args.repeats,
-        args.variant,
+    which.add_argument(
+        "--all",
+        action="store_true",
+        help="the main run, then every variant (the DVC stage)",
     )
+    args = parser.parse_args()
+    if args.all:
+        variants = runs(read_params(args.parameters_file)["crf_comparison_params"])
+    else:
+        variants = [args.variant]
+    for variant in variants:
+        main(
+            args.parameters_file,
+            args.parameters_file_segmentation,
+            args.repeats,
+            variant,
+        )

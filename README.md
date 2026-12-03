@@ -67,6 +67,8 @@ flowchart TD
   train --> province_validation
   run_score_comparison --> decision_curve
   train_final --> decision_curve
+  run_score_comparison --> crf_comparison
+  train --> crf_comparison
   initial_clean --> flow_counts
   retrieve_raw_data --> flow_counts
   set_population --> flow_counts
@@ -97,6 +99,7 @@ flowchart TD
 | calibration_sensitivity | `src/calibration_sensitivity.py` | `data/calibration_sensitivity` |
 | province_validation | `src/province_validation.py` | `data/province_validation` |
 | decision_curve | `src/decision_curve.py` | `data/decision_curve` |
+| crf_comparison | `src/crf_comparison.py` | `data/crf_comparison` |
 | flow_counts | `scripts/Analysis/Flow_counts.py` | `data/analysis/paper/Figure1_flow_counts.csv` |
 | table1 | `scripts/Analysis/Generate_description_table.py` | `data/analysis/paper/Table_R1.xlsx`, `data/analysis/paper/Table_R1_diagnoses.csv`, `data/analysis/paper/Table_R1_missing.csv` |
 | extract_glassbox | `scripts/Analysis/Extract_glassbox.py` | `data/analysis/paper/glassbox` |
@@ -111,13 +114,14 @@ it is out of date.
 1. `pixi run dvc repro`: cohort, cross-validated models, the comparison with the
    scores, the deployment model, the sensitivity analyses (recalibration by sex
    and at time zeros without a lab visit; leave-one-province-out validation;
-   decision curves), Table 1, the flow counts and the glass-box aggregates.
+   decision curves; a competing-risks random forest as black-box comparator),
+   Table 1, the flow counts and the glass-box aggregates.
 2. `bash exprun_helper_scripts/exprun_model_variants.sh`: the binary,
    pair-interaction and full-record variants as DVC experiments, then
    `pixi run python scripts/Analysis/Compare_models.py` for their comparison.
 3. Bring the aggregates out of the secure environment into `remote_results/`
    (`score_comparison/`, the CSVs of `final_model/`, `calibration_sensitivity/`,
-   `province_validation/`, `decision_curve/`, `paper/` from
+   `province_validation/`, `decision_curve/`, `crf_comparison/`, `paper/` from
    `data/analysis/paper/`, `glassbox/`) and draw the figures locally with
    `scripts/Analysis/Plot_paper_{design,glassbox,deploy}.py` and
    `Plot_score_comparison.py --input remote_results/score_comparison`; each
