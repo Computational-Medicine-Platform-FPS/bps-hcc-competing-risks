@@ -137,9 +137,15 @@ def panel_flagged(ax, d, label):
     )
 
 
+def one(x):
+    """x to one decimal, without the "-0.0" a small negative value rounds to."""
+    s = f"{x:.1f}"
+    return "0.0" if s == "-0.0" else s
+
+
 def fmt(g):
     """Median [min, max] over repeats of one column."""
-    return f"{g.median():.1f} [{g.min():.1f}, {g.max():.1f}]"
+    return f"{one(g.median())} [{one(g.min())}, {one(g.max())}]"
 
 
 def table_rows(src, score, label):
