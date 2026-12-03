@@ -123,9 +123,11 @@ it is out of date.
    (`score_comparison/`, the CSVs of `final_model/`, `calibration_sensitivity/`,
    `province_validation/`, `decision_curve/`, `crf_comparison/`, `paper/` from
    `data/analysis/paper/`, `glassbox/`) and draw the figures locally with
-   `scripts/Analysis/Plot_paper_{design,glassbox,deploy}.py` and
-   `Plot_score_comparison.py --input remote_results/score_comparison`; each
-   script's `--help` lists its inputs.
+   `scripts/Analysis/Plot_paper_{design,glassbox,deploy}.py`,
+   `Plot_score_comparison.py --input remote_results/score_comparison
+   --decision-curve remote_results/decision_curve` (net benefit is in its main
+   figure) and `Plot_decision_curve.py --input remote_results/decision_curve`;
+   each script's `--help` lists its inputs.
 
 ## Using the model
 
@@ -135,12 +137,14 @@ it is out of date.
 ```python
 import hcc_ebm
 model = hcc_ebm.load("hcc_ebm_model.json.gz")
-proba = hcc_ebm.predict_proba(model, features)     # event-free, HCC, death
-risk = hcc_ebm.hcc_risk(model, proba, 12, years)   # absolute risk of HCC by 12 months
-parts = hcc_ebm.contributions(model, features)     # each feature's share
+proba = hcc_ebm.predict_proba(model, features)  # event-free, HCC, death or transplant
+risk = hcc_ebm.hcc_risk(model, proba, 12, years_since_diagnosis)  # HCC by 12 months
+parts = hcc_ebm.contributions(model, features)  # each feature's share
 ```
 
-The module docstring gives the input conventions. Another health system should
+`years_since_diagnosis` runs from the cirrhosis diagnosis to the prediction
+date, and the horizon is 6, 12 or 24 months. The module docstring gives the
+input conventions. Another health system should
 refit the recalibration (at least its baseline risk) before use.
 
 ## Layout
@@ -166,12 +170,23 @@ outputs, which may hold patient data.
 
 Isidoro Gutiérrez-Álvarez [![ORCID](https://img.shields.io/badge/orcid-0000--0002--9078--3007-A6CE39?style=for-the-badge&logo=orcid&logoColor=white)](https://orcid.org/0000-0002-9078-3007)
 
+Victor Manuel de la Oliva Roque [![ORCID](https://img.shields.io/badge/orcid-0000--0002--1444--3465-A6CE39?style=for-the-badge&logo=orcid&logoColor=white)](https://orcid.org/0000-0002-1444-3465)
+
+Alberto Esteban-Medina [![ORCID](https://img.shields.io/badge/orcid-0000--0003--2265--0410-A6CE39?style=for-the-badge&logo=orcid&logoColor=white)](https://orcid.org/0000-0003-2265-0410)
+
 ### Scientific Management
+
 Carlos Loucera [![ORCID](https://img.shields.io/badge/orcid-0000--0001--9598--6965-A6CE39?style=for-the-badge&logo=orcid&logoColor=white)](https://orcid.org/0000-0001-9598-6965)
 
 ### Management
+
 Joaquin Dopazo [![ORCID](https://img.shields.io/badge/orcid-0000--0003--3318--120X-A6CE39?style=for-the-badge&logo=orcid&logoColor=white)](https://orcid.org/0000-0003-3318-120X)
 
 ### Clinical Management
-Manuel romero [![ORCID](https://img.shields.io/badge/orcid-0000--0001--8494--8947-A6CE39?style=for-the-badge&logo=orcid&logoColor=white)](https://orcid.org/0000-0001-8494-8947)
+
+Manuel Romero-Gómez [![ORCID](https://img.shields.io/badge/orcid-0000--0001--8494--8947-A6CE39?style=for-the-badge&logo=orcid&logoColor=white)](https://orcid.org/0000-0001-8494-8947)
+
+Ángela Rojas [![ORCID](https://img.shields.io/badge/orcid-0000--0003--0853--4800-A6CE39?style=for-the-badge&logo=orcid&logoColor=white)](https://orcid.org/0000-0003-0853-4800)
+
+Luis Calzadilla-Bertot [![ORCID](https://img.shields.io/badge/orcid-0000--0001--9221--0272-A6CE39?style=for-the-badge&logo=orcid&logoColor=white)](https://orcid.org/0000-0001-9221-0272)
 
