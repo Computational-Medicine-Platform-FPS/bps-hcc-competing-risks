@@ -121,7 +121,8 @@ def main(
     print(f" Censored:                   {val:>7} ({val / remaining * 100:>4.1f}%)")
 
     print("Saving data...", flush=True)
-    events.write_parquet(save_dir / "events.parquet")
+    # Sorted: the cohort's joins keep no row order
+    events.sort("person_id").write_parquet(save_dir / "events.parquet")
     # Written through pandas: reading polars' own file of it gave errors
     df_scores.to_pandas().to_parquet(save_dir / "scores.parquet")
 

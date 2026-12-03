@@ -58,20 +58,33 @@ def pivot_data(df_raw, req_measurements):
     # == Reformat it so we have a wide format
     # We aggregate by "mean", some days have more than 1 measurement.
     # This will give us a table with every measurement for patient,
-    # showing when all 'measurement_concept_name' were done at the same time
-    return df.pivot(
-        on="measurement_concept_shortname",
-        values="value_as_number",
-        index=[
+    # showing when all 'measurement_concept_name' were done at the same time.
+    # The rows are sorted first, so a mean of several values sums them in one
+    # order in every run, and the columns are sorted rather than in the order
+    # the tests are found.
+    return (
+        df.sort(
             "person_id",
-            "gender_concept_name",
-            "age_years",
-            "toronto_etiology",
-            "toronto_etiology_hcv_cured",
             "measurement_date",
-        ],
-        aggregate_function="mean",
-    ).sort(["person_id", "measurement_date"])
+            "measurement_concept_shortname",
+            "value_as_number",
+        )
+        .pivot(
+            on="measurement_concept_shortname",
+            values="value_as_number",
+            index=[
+                "person_id",
+                "gender_concept_name",
+                "age_years",
+                "toronto_etiology",
+                "toronto_etiology_hcv_cured",
+                "measurement_date",
+            ],
+            aggregate_function="mean",
+            sort_columns=True,
+        )
+        .sort(["person_id", "measurement_date"])
+    )
 
 
 def calculate_amap_score(df: pl.DataFrame) -> pl.DataFrame:

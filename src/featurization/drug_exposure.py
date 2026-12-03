@@ -219,10 +219,12 @@ def create_drug_concept_map(
     last_concept_class = f"concept_class_id_{max_depth}"
     sort_order = [f"concept_id_{i}" for i in np.arange(1, max_depth + 1)]
 
+    # Sorted before unique(), so the path kept for a drug and ingredient, and
+    # with it the row order, is the same in every run
     drug_map_cleaned = (
         drug_map.filter(pl.col(last_concept_class) == "Ingredient")
-        .unique(["concept_id_1", last_concept_id])
         .sort(sort_order)
+        .unique(["concept_id_1", last_concept_id], keep="first", maintain_order=True)
     )
 
     # Check for concepts without matching RxNorm ingredients
@@ -333,7 +335,7 @@ def count_active_ingredient(
         df.group_by(["person_id", "ingredient"])
         .len()
         # Pivot to wide format
-        .pivot(on="ingredient", index="person_id", values="len")
+        .pivot(on="ingredient", index="person_id", values="len", sort_columns=True)
         # Fill NaN values with 0 since these represent no events
         .fill_null(0)
     )

@@ -19,7 +19,9 @@ def count_visit_concepts(prefix=None, input_dir: str = "data/history/") -> pd.Da
     df = (
         df.group_by(["person_id", "visit_concept_name"])
         .len()
-        .pivot(on="visit_concept_name", index="person_id", values="len")
+        .pivot(
+            on="visit_concept_name", index="person_id", values="len", sort_columns=True
+        )
         .fill_null(0)
     )
 

@@ -48,7 +48,7 @@ def count_sliced_icd10pcs_source_codes(
         )
         .group_by(["person_id", "icd10_slice"])
         .len()
-        .pivot(on="icd10_slice", index="person_id", values="len")
+        .pivot(on="icd10_slice", index="person_id", values="len", sort_columns=True)
         .fill_null(0)
     )
 

@@ -159,7 +159,12 @@ def main(params):
 
         start_date_col, _end_date_col = get_date_columns(df)
 
-        df = df.join(outcome, on="person_id", how="inner").with_columns(
+        # In the clean table's row order, so the history is the same file in
+        # every run (a join keeps none by default) and the featurizers
+        # aggregate each patient's rows in one order.
+        df = df.join(
+            outcome, on="person_id", how="inner", maintain_order="left"
+        ).with_columns(
             days_to_index=(
                 pl.col("index_date") - pl.col(start_date_col)
             ).dt.total_days()

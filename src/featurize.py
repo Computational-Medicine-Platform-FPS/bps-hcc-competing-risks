@@ -37,7 +37,8 @@ def generate_features(input_dir: str | pathlib.Path, feat_params: dict) -> dict:
     Returns
     -------
     dict
-        Mapping of ``output_name`` to the corresponding featurizer output.
+        Mapping of ``output_name`` to the corresponding featurizer output,
+        sorted by ``person_id``.
 
     Raises
     ------
@@ -58,7 +59,11 @@ def generate_features(input_dir: str | pathlib.Path, feat_params: dict) -> dict:
             " (!) No output_name for this function"
         )
         output_name = func_params.pop("output_name")
-        features[output_name] = func(**func_params)
+        # One row order in every run: the featurizers' group_by and pivot
+        # keep none
+        features[output_name] = func(**func_params).sort_values(
+            "person_id", ignore_index=True
+        )
 
     return features
 

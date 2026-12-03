@@ -155,6 +155,7 @@ def visit_landmarks(visits, events, window_starts, window_months):
             .with_columns(
                 T_MONTHS, landmark_year=pl.col("index_date").dt.year().cast(pl.String)
             )
+            .sort("person_id")  # group_by keeps no order
         )
     return out
 
@@ -368,8 +369,9 @@ def main(params_file: str = "./params.yaml"):
         "transport": "refit b1, b2, b3 and F0 (at least F0) in the target population",
     }
     model_path = save_dir / "hcc_ebm_model.json.gz"
-    with gzip.open(model_path, "wt", encoding="utf-8") as fh:
-        json.dump(bundle, fh)
+    # mtime=0: gzip.open stamps the time of writing in the header, so the same
+    # model gave a different file in every run
+    model_path.write_bytes(gzip.compress(json.dumps(bundle).encode("utf-8"), mtime=0))
     (save_dir / "deployment.json").write_text(
         json.dumps({k: v for k, v in bundle.items() if k != "terms"}, indent=2)
     )

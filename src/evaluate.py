@@ -171,7 +171,9 @@ def main(params_file: str = "./params.yaml"):
     with Live(dir=str(save_dir), report="md") as live:
         logged_metrics = metrics_df.filter(pl.col("split") == "test").drop("split")
 
-        for class_name in logged_metrics["class"].unique().to_list():
+        # In the order the classes were evaluated, so metrics.json and the
+        # report list them alike in every run
+        for class_name in logged_metrics["class"].unique(maintain_order=True).to_list():
             for metric in metric_order:
                 values = (
                     logged_metrics.filter(

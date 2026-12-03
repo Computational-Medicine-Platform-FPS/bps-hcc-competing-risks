@@ -100,8 +100,9 @@ def letter(ax, s, dx_mm=-7.0, dy_mm=1.5):
 
 
 def save(fig, out, name):
-    """Vector PDF and 600 dpi PNG, at the drawn size (no tight cropping)."""
+    """Vector PDF and 600 dpi PNG, at the drawn size (no tight cropping). The
+    PDF carries no creation date, so the same figure is the same file."""
     out.mkdir(parents=True, exist_ok=True)
-    for ext in ("pdf", "png"):
-        fig.savefig(out / f"{name}.{ext}")
+    fig.savefig(out / f"{name}.pdf", metadata={"CreationDate": None})
+    fig.savefig(out / f"{name}.png")
     plt.close(fig)

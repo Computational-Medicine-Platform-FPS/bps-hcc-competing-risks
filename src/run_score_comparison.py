@@ -153,6 +153,9 @@ def build_landmark(scores, events, score):
         .agg(pl.all().sort_by("measurement_date").first())
         .rename({"measurement_date": "index_date"})
         .with_columns(T_MONTHS)
+        # group_by returns the patients in no fixed order; every frame built
+        # on the landmark follows it
+        .sort("person_id")
     )
     attrition = {
         "score": score,
@@ -266,7 +269,10 @@ def landmark_features(lm, data, work_dir, params):
                 continue
             df = pl.read_parquet(input_dir / f).drop("__index_level_0__", strict=False)
             start_date_col, _ = get_date_columns(df)
-            df = df.join(index, on="person_id", how="inner").with_columns(
+            # In the clean table's row order, as in set_history
+            df = df.join(
+                index, on="person_id", how="inner", maintain_order="left"
+            ).with_columns(
                 days_to_index=(
                     pl.col("index_date") - pl.col(start_date_col)
                 ).dt.total_days()
