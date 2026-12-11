@@ -1,4 +1,4 @@
-# bps-pred-hcc
+# bps-hcc-competing-risks
 
 Short-term prediction of hepatocellular carcinoma (HCC) in adults with cirrhosis
 from the Andalusian Population Health Database (BPS), standardised to the
