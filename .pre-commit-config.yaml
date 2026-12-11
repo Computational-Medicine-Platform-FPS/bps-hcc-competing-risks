@@ -12,6 +12,7 @@ repos:
     - id: check-yaml # To make yaml pretty
     - id: check-added-large-files # Prevent commiting large files
       args: ['--maxkb=500'] # This is default, modify at discretion
+      exclude: ^deploy/hcc_ebm_model\.json\.gz$ # the released model (~0.9 MB)
     - id: detect-private-key # check no private keys are committed
 
 - repo: https://github.com/thoughtworks/talisman

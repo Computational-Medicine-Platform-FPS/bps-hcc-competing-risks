@@ -131,8 +131,11 @@ it is out of date.
 
 ## Using the model
 
-`train_final` writes `data/final_model/hcc_ebm_model.json.gz`, scored by
-`deploy/hcc_ebm.py` with numpy alone:
+The released model is `deploy/hcc_ebm_model.json.gz`, the file `train_final`
+writes to `data/final_model/`. It holds the preprocessing statistics, the bin
+cut points and scores of the 104 shape functions, the intercepts and the
+recalibration, and no patient-level data. `deploy/hcc_ebm.py` scores it with
+numpy alone:
 
 ```python
 import hcc_ebm
@@ -143,7 +146,7 @@ parts = hcc_ebm.contributions(model, features)  # each feature's share
 ```
 
 `years_since_diagnosis` runs from the cirrhosis diagnosis to the prediction
-date, and the horizon is 6, 12 or 24 months. The module docstring gives the
+date, and the horizon is 6, 12, 24 or 36 months. The module docstring gives the
 input conventions. Another health system should
 refit the recalibration (at least its baseline risk) before use.
 
