@@ -164,6 +164,11 @@ files, private keys and patient identifiers, and a git filter strips notebook
 outputs, which may hold patient data.
 
 
+## License and citation
+
+MIT; see [LICENSE](LICENSE). To cite the code, use the metadata in
+[CITATION.cff](CITATION.cff) (GitHub's "Cite this repository").
+
 ## Personnel
 
 ### Contributors
