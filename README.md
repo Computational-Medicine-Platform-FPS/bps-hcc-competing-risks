@@ -2,8 +2,9 @@
 
 Short-term prediction of hepatocellular carcinoma (HCC) in adults with cirrhosis
 from the Andalusian Population Health Database (BPS), standardised to the
-OMOP Common Data Model. An Explainable Boosting Machine (EBM) predicts, from one
-year of routine records, whether the next 12 months bring HCC, death or liver
+OMOP Common Data Model. TriHEPAR (Three-class HEPatocellular-carcinoma Additive
+Risk), an Explainable Boosting Machine (EBM), predicts, from one year of routine
+records, whether the next 12 months bring HCC, death or liver
 transplantation without HCC, or neither. It is compared with aMAP and the
 Toronto HCC Risk Index (THRI) under competing risks, and recalibrated to an
 absolute risk of HCC.
