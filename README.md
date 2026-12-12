@@ -1,5 +1,7 @@
 # TriHEPAR
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25122530.svg)](https://doi.org/10.5281/zenodo.25122530)
+
 **Three-class HEPatocellular-carcinoma Additive Risk**: interpretable prediction of
 hepatocellular carcinoma under competing risks in cirrhosis.
 
@@ -174,6 +176,9 @@ outputs, which may hold patient data.
 
 MIT; see [LICENSE](LICENSE). To cite the code, use the metadata in
 [CITATION.cff](CITATION.cff) (GitHub's "Cite this repository").
+Every release is archived on Zenodo: [10.5281/zenodo.25122530](https://doi.org/10.5281/zenodo.25122530)
+resolves to the latest version, and v1.0.0 is
+[10.5281/zenodo.25122531](https://doi.org/10.5281/zenodo.25122531).
 
 ## Personnel
 
